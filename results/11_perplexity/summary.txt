@@ -1,0 +1,57 @@
+Step 11 -- GPT-2 perplexity on WikiText-2 with INT8 FFNs (8 quantisation configurations)
+======================================================================================
+Date: 2026-11-14   Machine: Apple M2 Pro, PyTorch CPU, 8 threads (python_env.txt: torch 2.15.0,
+  transformers 5.23.0, pyarrow 26.0.1, huggingface_hub 2.4.0, numpy 2.5.4)
+Method (decisions.md D-56): WikiText-2 raw test split (Hugging Face Salesforce/wikitext, parquet,
+  sha256 5f1bea06...d91 in perplexity.csv), joined with "\n\n", GPT-2 tokenizer (287 644 tokens),
+  280 non-overlapping 1024-token windows (remainder dropped), 286 440 scored tokens, perplexity =
+  exp(mean NLL). Every block's FFN is replaced by an emulation of the C++ INT8 pipeline
+  (scripts/perplexity.py: same scales, zero points, rounding, integer GEMM, GELU rewrite);
+  attention, layer norms, embeddings and the LM head stay FP32. "per_tensor" activation scales
+  cover the whole 1024-token window (prefill); "per_token" is also what decode (M = 1) does.
+Script: 11_perplexity.sh   Commands: commands.txt   Logs: logs/   CSV: perplexity.csv
+
+0. Emulation check (logs/validate.stdout.log): Python INT8 FFN vs the C++ opt_int8 outputs of step 10
+   (6 layers x 8 configs, 256 tokens): relative difference <= 1.1e-7 in 42 of 48 cases, <= 2.4e-4 in
+   the other 6 (one hidden activation rounds to the neighbouring int8 step after a 1-ulp FP
+   difference); the resulting error vs FP32 agrees with C++ to 4-5 digits.
+
+1. Perplexity (change vs FP32)
+   weights / activations          GPT-2 small (124M)       GPT-2 medium (355M)
+   FP32                            29.950                   21.712
+   per_tensor  sym  per_tensor     50.047  (+67.1%)         24.807  (+14.3%)
+   per_tensor  sym  per_token      33.492  (+11.8%)         23.075  ( +6.3%)
+   per_tensor  asym per_tensor     36.988  (+23.5%)         24.023  (+10.6%)
+   per_tensor  asym per_token      33.386  (+11.5%)         23.052  ( +6.2%)
+   per_channel sym  per_tensor     39.401  (+31.6%)         23.121  ( +6.5%)   <- benchmark default
+   per_channel sym  per_token      30.058  ( +0.36%)        21.727  ( +0.07%)
+   per_channel asym per_tensor     31.729  ( +5.9%)         22.291  ( +2.7%)
+   per_channel asym per_token      29.986  ( +0.12%)        21.729  ( +0.08%)  <- best
+
+Findings
+  a. With per-channel weights and per-token activation scales, INT8 FFNs cost almost nothing:
+     +0.1-0.4% perplexity (small), +0.07-0.08% (medium). Asymmetric activations add little once
+     scales are per token (0.36% -> 0.12% on small).
+  b. The configuration used for the speed measurements (per-channel / symmetric / per-tensor) is
+     the costly one: +31.6% on small. In prefill one activation scale covers 1024 tokens, so the
+     outlier tokens and channels found in step 10 decide the scale for all of them. Decode is
+     per-token by construction, so the measured decode speeds come with ~+0.4% (small) / +0.07%
+     (medium) perplexity; for prefill, per-token scales cost one max-reduction per row in quantize_act
+     (the kernels are unchanged -- scales enter only the epilogue).
+  c. Per-tensor weights are the worst single choice (+11-67%), as in step 10.
+  d. GPT-2 medium is 1.5-5x less sensitive than small in every configuration (relative perplexity
+     increase), although its per-layer FFN error (step 10) is of the same size: the larger model
+     absorbs the same relative noise better.
+  e. The ordering of configurations matches the FFN-error ordering of step 10, so step 10's cheap
+     per-layer error is a usable proxy -- but not its magnitude (default configuration: prefill FFN
+     error 0.05-0.23 per layer -> +31.6% perplexity on small, +6.5% on medium).
+
+Caveats
+  * FFN-only quantisation; attention and the LM head stay FP32 (the project's scope).
+  * Non-overlapping windows: absolute perplexities are higher than with a sliding window (FP32 small
+    29.95), the FP32 vs INT8 comparison is like for like.
+  * Wall times in perplexity.csv are not measurements: one medium run (per_tensor/sym/per_tensor) took
+    8821 s instead of ~210 s, most likely the Mac sleeping or being loaded during that window; the
+    perplexity itself does not depend on time.
+  * The tokenizer's "sequence longer than 1024" warning in logs/*.stderr.log is expected: the whole
+    test set is tokenised once and then cut into 1024-token windows.

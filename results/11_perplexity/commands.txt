@@ -1,0 +1,6 @@
+$ .venv/bin/python -I scripts/perplexity.py --validate gpt2\,gpt2-medium
+  -> exit 0  [logs/validate.*.log]
+$ .venv/bin/python -I scripts/perplexity.py --model gpt2 --configs all --csv results/11_perplexity/perplexity.csv
+  -> exit 0  [logs/ppl_gpt2.*.log]
+$ .venv/bin/python -I scripts/perplexity.py --model gpt2-medium --configs all --csv results/11_perplexity/perplexity.csv
+  -> exit 0  [logs/ppl_gpt2-medium.*.log]

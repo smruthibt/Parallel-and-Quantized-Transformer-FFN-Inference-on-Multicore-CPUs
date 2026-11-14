@@ -1,0 +1,11 @@
+# dataset Salesforce/wikitext/wikitext-2-raw-v1/test-00000-of-00001.parquet sha256=5f1bea067869d04849c0f975a2b29c4ff47d867f484f5010ea5e861eab246d91 tokens=287644
+# torch 2.15.0 threads 8 seq_len 1024
+gpt2-medium  fp32                                 ppl    21.7117  (280 windows, 286440 tokens, 227 s)
+gpt2-medium  int8:per_tensor:sym:per_tensor       ppl    24.8068  (280 windows, 286440 tokens, 8821 s)
+gpt2-medium  int8:per_tensor:sym:per_token        ppl    23.0751  (280 windows, 286440 tokens, 211 s)
+gpt2-medium  int8:per_tensor:asym:per_tensor      ppl    24.0226  (280 windows, 286440 tokens, 210 s)
+gpt2-medium  int8:per_tensor:asym:per_token       ppl    23.0517  (280 windows, 286440 tokens, 213 s)
+gpt2-medium  int8:per_channel:sym:per_tensor      ppl    23.1206  (280 windows, 286440 tokens, 207 s)
+gpt2-medium  int8:per_channel:sym:per_token       ppl    21.7269  (280 windows, 286440 tokens, 208 s)
+gpt2-medium  int8:per_channel:asym:per_tensor     ppl    22.2905  (280 windows, 286440 tokens, 209 s)
+gpt2-medium  int8:per_channel:asym:per_token      ppl    21.7289  (280 windows, 286440 tokens, 215 s)
