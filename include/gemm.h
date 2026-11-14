@@ -56,11 +56,16 @@ void gemm_s8_parallel(const int8_t* A, int lda, const int8_t* B, int32_t* C, int
 // ---------------------------------------------------------------------------
 // Optimised INT8 kernels.
 enum class Int8Kernel {
-  Auto,       // best available on this build
-  Scalar,     // portable packed dot-product kernel (compiler auto-vectorised)
-  NeonDot,    // ARMv8.2 SDOT     (__ARM_FEATURE_DOTPROD)
-  NeonI8mm,   // ARMv8.6 SMMLA    (__ARM_FEATURE_MATMUL_INT8)
-  X86,        // AVX2 maddubs, or VNNI vpdpbusd when compiled with AVX-VNNI / AVX512-VNNI
+  Auto,        // best available on this build
+  Scalar,      // portable packed dot-product kernel (compiler auto-vectorised)
+  NeonDot,     // ARMv8.2 SDOT     (__ARM_FEATURE_DOTPROD)
+  NeonI8mm,    // ARMv8.6 SMMLA    (__ARM_FEATURE_MATMUL_INT8)
+  X86,         // first x86 kernel (D-12..D-14): 2x4 dot-product layout, |a|*sign(b,a), 256-bit; AVX2
+               // maddubs, or vpdpbusd when compiled with VNNI. Kept for comparison (D-46).
+  X86Avx2,     // 4x16 broadcast kernel, k-quad packed weights, |a|*sign(b,a) + maddubs/madd (D-46)
+  X86Vnni256,  // 4x32 broadcast kernel, unsigned activations (a+128) x signed weights, 256-bit
+               // EVEX vpdpbusd, compensation 128*colsum (AVX512-VNNI + VL; D-46)
+  X86Vnni512,  // as X86Vnni256 with 512-bit registers, 4x64 (AVX512-VNNI + BW; D-46)
 };
 const char* kernel_name(Int8Kernel k);
 bool kernel_available(Int8Kernel k);
@@ -74,13 +79,19 @@ const char* x86_kernel_flavor();
 //                           are contiguous in K, so the kernel is a dot product.
 //   NeonI8mm:               pairs of B^T rows interleaved in 8-byte chunks, the
 //                           operand layout SMMLA expects.
+//   X86Avx2 / X86Vnni*:     column panels of NR columns; inside a panel, for each
+//                           group of 4 k ("k-quad") the 4 bytes of every column are
+//                           adjacent: panel[k/4][c][k%4]. One vector load gives
+//                           (vector bytes / 4) columns x 4 k, which the kernel
+//                           multiplies by 4 bytes of an A row broadcast to every lane.
 // Kp = K rounded up to 32 (zero padded); Np = N rounded up to the kernel's NR.
 struct PackedB {
   Int8Kernel kernel = Int8Kernel::Scalar;
   int K = 0, N = 0, Kp = 0, Np = 0;
   Buffer<int8_t> data;
   Buffer<int8_t> zero_row;  // Kp zeros; stands in for missing rows at the M edge
-  size_t bytes() const { return data.bytes(); }
+  Buffer<int32_t> comp;     // [Np] 128 * sum_k B[k, j]  (X86Vnni* only: undoes the +128 on A)
+  size_t bytes() const { return data.bytes() + comp.bytes(); }
 };
 int packed_k(int K);  // padded K used for activations fed to the packed kernels
 void pack_b(const int8_t* B_kn, int K, int N, Int8Kernel kernel, PackedB* out);
@@ -97,10 +108,21 @@ struct Epilogue {
   bool asym = false;
   bool gelu = false;
 
-  inline float apply(int32_t acc, int i, int j) const {
-    const int32_t a = asym ? acc - zx[i] * colsum[j] : acc;
-    const float v = sx[i] * sw[j] * static_cast<float>(a) + bias[j];
-    return gelu ? gelu_tanh(v) : v;
+  // out[0..n) for row i, columns j0..j0+n; acc[0..n) are that row's accumulators. One loop per
+  // step so each vectorises; fused (per micro-tile) and unfused (per 256-column chunk) callers run
+  // the same code and get bit-identical results (explicit fma, see gelu_tanh).
+  inline void apply_row(const int32_t* __restrict acc, int i, int j0, int n, float* __restrict out) const {
+    const float s = sx[i];
+    const float* __restrict w = sw + j0;
+    const float* __restrict b = bias + j0;
+    if (asym) {
+      const int32_t z = zx[i];
+      const int32_t* __restrict cs = colsum + j0;
+      for (int j = 0; j < n; ++j) out[j] = std::fma(s * w[j], static_cast<float>(acc[j] - z * cs[j]), b[j]);
+    } else {
+      for (int j = 0; j < n; ++j) out[j] = std::fma(s * w[j], static_cast<float>(acc[j]), b[j]);
+    }
+    if (gelu) gelu_inplace(out, n);
   }
 };
 

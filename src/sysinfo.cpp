@@ -51,6 +51,9 @@ std::string simd_features() {
 #if defined(__AVX512BW__)
   s += "avx512bw ";
 #endif
+#if defined(__AVX512VL__)
+  s += "avx512vl ";
+#endif
 #if defined(__AVX512VNNI__)
   s += "avx512vnni ";
 #endif
@@ -140,7 +143,7 @@ std::string omp_schedule_string() {
     case omp_sched_auto: k = "auto"; break;
     default: k = "other"; break;
   }
-  return chunk > 0 ? k + "," + std::to_string(chunk) : k;
+  return chunk > 0 ? k + ":" + std::to_string(chunk) : k;  // ":" not ",": this goes into CSV fields
 #else
   return "none";
 #endif

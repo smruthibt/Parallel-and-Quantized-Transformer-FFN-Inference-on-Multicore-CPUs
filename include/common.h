@@ -119,10 +119,44 @@ class Rng {
   bool has_spare_ = false;
 };
 
-// GPT-2's activation ("gelu_new" in HuggingFace): tanh approximation.
+// GPT-2's activation ("gelu_new" in HuggingFace), the tanh approximation
+//   0.5 x (1 + tanh(u)),  u = sqrt(2/pi) (x + 0.044715 x^3),
+// evaluated through the identity 0.5 (1 + tanh(u)) = 1 / (1 + e^(-2u)), so it needs one exp and one
+// division and no libm call: loops over it vectorise (decisions.md D-45). e^y is the Cephes expf
+// scheme (y = n ln2 + r, degree-6 polynomial for e^r, 2^n built in the exponent bits), with y
+// clamped to [-87, 88] so 2^n stays a normal float; relative error of the result is a few ulp.
+//
+// Every multiply-add is written as an explicit std::fma and no other multiply feeds an add, so
+// -ffp-contract has nothing left to fuse: the vectorised loop body and its scalar remainder compute
+// bit-identical results, which the INT8 tests rely on (fused vs unfused epilogue, any thread count).
 inline float gelu_tanh(float x) {
-  const float kC = 0.7978845608028654f;  // sqrt(2/pi)
-  return 0.5f * x * (1.0f + std::tanh(kC * (x + 0.044715f * x * x * x)));
+  const float inner = std::fma(0.044715f * x, x * x, x);  // x + 0.044715 x^3
+  float y = -1.5957691216057308f * inner;                  // -2u = -2 sqrt(2/pi) inner
+  y = y < -87.0f ? -87.0f : y;
+  y = y > 88.0f ? 88.0f : y;
+  const float kMagic = 12582912.0f;                        // 1.5 * 2^23: adding it rounds to an integer
+  const float t = std::fma(y, 1.44269504088896341f, kMagic);
+  const float n = t - kMagic;                              // n = round(y / ln 2)
+  float r = std::fma(n, -0.693359375f, y);                 // r = y - n ln 2 (ln 2 in two parts)
+  r = std::fma(n, 2.12194440e-4f, r);
+  float p = 1.9875691500e-4f;
+  p = std::fma(p, r, 1.3981999507e-3f);
+  p = std::fma(p, r, 8.3334519073e-3f);
+  p = std::fma(p, r, 4.1665795894e-2f);
+  p = std::fma(p, r, 1.6666665459e-1f);
+  p = std::fma(p, r, 5.0000001201e-1f);
+  p = std::fma(p, r * r, r) + 1.0f;                        // e^r
+  int32_t tb;
+  std::memcpy(&tb, &t, sizeof(tb));                        // low mantissa bits of t hold n
+  const uint32_t eb = (static_cast<uint32_t>(tb - 0x4B400000) + 127u) << 23;
+  float two_n;
+  std::memcpy(&two_n, &eb, sizeof(two_n));                 // 2^n
+  return x / std::fma(p, two_n, 1.0f);                     // x / (1 + e^(-2u))
+}
+
+// x[0..n) = gelu_tanh(x[0..n)), vectorised by the compiler.
+inline void gelu_inplace(float* __restrict x, int n) {
+  for (int j = 0; j < n; ++j) x[j] = gelu_tanh(x[j]);
 }
 
 }  // namespace ffn

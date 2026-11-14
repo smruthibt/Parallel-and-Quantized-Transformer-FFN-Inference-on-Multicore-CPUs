@@ -114,14 +114,14 @@ in the same change as the code. Superseded entries are kept and marked
 - **Date:** 2026-11-13
 - **Status:** Active
 - **Area:** `src/gemm_int8_opt.cpp` (`pack_b`)
-- **Decision:** Scalar / NEON SDOT / x86: Bᵀ as [Np, Kp] (each output column's K values contiguous). NEON SMMLA: pairs of Bᵀ rows interleaved in 8-byte chunks (the 2×8 operand layout SMMLA reads). Kp = K rounded up to 32, Np = N rounded up to the kernel's NR, zero padded. Activations are stored with the same padded K.
+- **Decision:** Scalar / NEON SDOT / x86 (first kernel): Bᵀ as [Np, Kp] (each output column's K values contiguous). (Broadcast x86 kernels: k-quad panels, D-46.) NEON SMMLA: pairs of Bᵀ rows interleaved in 8-byte chunks (the 2×8 operand layout SMMLA reads). Kp = K rounded up to 32, Np = N rounded up to the kernel's NR, zero padded. Activations are stored with the same padded K.
 - **Alternatives:** Keep [K, N] (dot-product instructions reduce along K in groups of 4/8 bytes, so [K, N] would need gathers).
 - **Trade-off accepted:** One-time repack (in `prep_ms`); activations padded to Kp (no padding for GPT-2 sizes, which are multiples of 32).
 - **Source:** documentation (instruction semantics: ARM ACLE `vdotq_s32`, `vmmlaq_s32`; Intel intrinsics guide `vpmaddubsw`, `vpdpbusd`) — from memory; correctness verified by bit-exact tests (results/00_build_and_tests).
 
 ### D-12: Micro-kernel register blocking (MR × NR)
 - **Date:** 2026-11-13
-- **Status:** Active (not tuned)
+- **Status:** Active (not tuned) for scalar / NEON / the first x86 kernel; the x86 broadcast kernels use 4×16 / 4×32 / 4×64 with one instance per row count (D-46)
 - **Area:** `src/gemm_int8_opt.cpp`
 - **Decision:** SDOT 4×4 (16 accumulators), SMMLA 4×8 (8 accumulators of 2×2), x86 2×4 (8 accumulators), scalar 4×4.
 - **Alternatives:** Larger blocks (more reuse, register pressure), smaller (less reuse).
@@ -130,7 +130,7 @@ in the same change as the code. Superseded entries are kept and marked
 
 ### D-13: x86 signed×signed INT8 via |a| · sign(b, a)
 - **Date:** 2026-11-13
-- **Status:** Active
+- **Status:** Active on AVX2 (`x86`, `x86_avx2`); the VNNI kernels use the +128 shift with compensation instead (D-46) — possible there because `vpdpbusd` accumulates in int32 and does not saturate
 - **Area:** `src/gemm_int8_opt.cpp` (`uk_x86_2x4`)
 - **Decision:** `vpmaddubsw`/`vpdpbusd` multiply unsigned×signed bytes, so use `abs(a)` and `sign(b, a)`. `vpmaddubsw` saturates its int16 pair sums, but |a| ≤ 128 and |b| ≤ 127 give ≤ 32512 < 32767.
 - **Alternatives:** Shift activations by +128 and subtract 128·Σb (pair sums reach 2·255·127 = 64770 → saturates on AVX2).
@@ -139,7 +139,7 @@ in the same change as the code. Superseded entries are kept and marked
 
 ### D-14: VNNI path = 256-bit `vpdpbusd` (AVX512-VNNI+VL or AVX-VNNI)
 - **Date:** 2026-11-13
-- **Status:** Active — tested 2026-11-13 on ARC turin (results/00_build_and_tests-turin: bit-exact, 1923 checks). Measured to be slow: 85 GOP/s on one Zen 5 core, only 1.1–1.8× faster than the best FP32 for M ≥ 8 (results/02_decomposition-turin, results/03_midterm_fp32-turin). Kernel redesign pending.
+- **Status:** Replaced by D-46 as the default VNNI kernel (still selectable as `--kernel=x86`). Tested 2026-11-13 on ARC turin (results/00_build_and_tests-turin: bit-exact, 1923 checks). Measured to be slow: 85 GOP/s on one Zen 5 core for the whole FFN, only 1.1–1.8× faster than the best FP32 for M ≥ 8 (results/02_decomposition-turin, results/03_midterm_fp32-turin). **Correction (2026-11-14):** most of that gap was not this kernel: at M = 256 the fused scalar-`tanh` GELU took ~21 of the 29.9 ms of `gemm1` on one turin core (gemm2, same MACs without GELU: 8.4 ms, i.e. ~254 GOP/s for the GEMM itself; results/04_model_size-turin stages) — see D-45.
 - **Area:** `src/gemm_int8_opt.cpp` (`dot_acc`)
 - **Decision:** When compiled with VNNI, replace `vpmaddubsw + vpmaddwd + vpaddd` by one `vpdpbusd` on 256-bit registers; everything else identical to the tested AVX2 kernel.
 - **Alternatives:** 512-bit AVX-512 kernel (needs a mask-based sign trick — AVX-512 has no `vpsignb` — and a separate untested code path).
@@ -157,7 +157,7 @@ in the same change as the code. Superseded entries are kept and marked
 
 ### D-16: GELU = tanh approximation (`gelu_new`)
 - **Date:** 2026-11-13
-- **Status:** Active
+- **Status:** Active as the function; its evaluation (scalar `std::tanh`) replaced by D-45
 - **Area:** `include/common.h`
 - **Decision:** 0.5·x·(1 + tanh(√(2/π)(x + 0.044715x³))), scalar `std::tanh`.
 - **Alternatives:** erf-based GELU (not what GPT-2 uses); vectorised tanh approximation (faster, changes numerics).
@@ -231,7 +231,7 @@ in the same change as the code. Superseded entries are kept and marked
 - **Date:** 2026-11-13
 - **Status:** Active
 - **Area:** `src/test_main.cpp`
-- **Decision:** All INT8 GEMMs (basic, every packed kernel, all decompositions, thread counts 1/2/3/4/7/max) must equal an int64 reference bit for bit; the INT8 FFN output must be bit-identical across kernels, fusion and thread counts; parallel FP32 must be bit-identical to serial FP32; FP32 FFN within 1e-5 rel-L2 of FP64; INT8 FFN within 5e-2 (synthetic) / 0.25 (GPT-2 layer 0).
+- **Decision:** (2026-11-14: + GELU vs FP64 and vectorised-vs-scalar bit identity, D-45; + the x86 broadcast kernels and shapes with several 64-column panels, D-46.) All INT8 GEMMs (basic, every packed kernel, all decompositions, thread counts 1/2/3/4/7/max) must equal an int64 reference bit for bit; the INT8 FFN output must be bit-identical across kernels, fusion and thread counts; parallel FP32 must be bit-identical to serial FP32; FP32 FFN within 1e-5 rel-L2 of FP64; INT8 FFN within 5e-2 (synthetic) / 0.25 (GPT-2 layer 0).
 - **Alternatives:** Tolerance-only checks (would hide indexing bugs that happen to be small).
 - **Trade-off accepted:** Bit-exact FP32 checks depend on D-05 (same contraction in serial and parallel code).
 - **Source:** inferred (integer accumulation is exact and associative); verified results/00_build_and_tests (2403 checks native, 376 under Rosetta, including the midterm kernel: bit-identical to serial FP32 for tiles 16/48/64/256 at every thread count, AVX2 original and NEON port).
@@ -416,3 +416,34 @@ in the same change as the code. Superseded entries are kept and marked
 - **Alternatives:** A public repo without `midterm_ref/` (the adapted kernel would still be public); committing the old result folders, some of which summaries cite (e.g. the failed turin run in D-41).
 - **Trade-off accepted:** Folders such as `results/00_build_and_tests-turin.old-20261113-232110/` that summaries and D-41 refer to exist only locally (and on ARC), not in the repository.
 - **Source:** user (2026-11-14: make the repo private before pushing; leave out the old result folders).
+
+### D-45: Vectorised GELU, epilogue and range scans, shared by all variants
+- **Date:** 2026-11-14
+- **Status:** Active
+- **Area:** `include/common.h` (`gelu_tanh`, `gelu_inplace`), `include/gemm.h` (`Epilogue::apply_row`), `src/quant.cpp` (`absmax_of`, `minmax_of`, `bias_gelu_inplace`, `dequant_epilogue`)
+- **Decision:** GELU keeps the GPT-2 tanh form but is evaluated through the exact identity 0.5·(1 + tanh u) = 1 / (1 + e^(−2u)), with a Cephes-style `expf` (y = n·ln2 + r, degree-6 polynomial, 2^n built in the exponent bits, y clamped to [−87, 88]) and one division — no libm call, so the loop vectorises. Every multiply-add is an explicit `std::fma` and no other multiply feeds an add, so `-ffp-contract=fast` cannot fuse differently in the vector body and the scalar remainder: results are bit-identical (tested). The INT8 epilogue is applied per row segment (`apply_row`: dequantise + bias loop, then the GELU loop) by both the fused micro-tile path and the unfused pass, so the two stay bit-identical. Activation range scans use integer max/min on the float bit patterns (|x|: bits without the sign; signed: low 31 bits flipped for negatives), which is exact and vectorises without `-ffast-math`.
+- **Alternatives:** Keep `std::tanh` (scalar; at M = 256 GELU was 17.3 of 37.3 ms of OpenBLAS on one turin core and 27.4 of 73.5 ms on rome — results/04_model_size-*, stage `bias_gelu` — and ~21 of 29.9 ms inside `opt_int8`'s fused `gemm1`); `-ffast-math` (changes numerics everywhere, breaks the bit-identity tests); `#pragma omp simd reduction(max)` for the scans (clang still refused to vectorise the float select).
+- **Trade-off accepted:** Different rounding from PyTorch's `tanh` in the last bits (FP32 FFN vs PyTorch rel-L2 on GPT-2 layer 0: 5.85e-7, was 5.8e-7). Relative error vs FP64 ≤ 1e-6 for x ≥ −3 and ≤ 5e-6 where |gelu| ≥ 1e-6; for x ≪ 0 a 1-ulp error of the float argument u becomes a relative error of the tiny result — inherent to evaluating u in float, as PyTorch does. All variants' timings change, so every ARC step was re-run (2026-11-14).
+- **Source:** measured (stage times above; Mac M = 256 bias_gelu after the change: 0.71 ms on one core, results/00_build_and_tests + ad-hoc run); Cephes `expf` coefficients from memory (S. Moshier's Cephes library), accuracy verified by `test_gelu`.
+
+### D-46: x86 INT8 kernel redesign: broadcast layout, unsigned activations for VNNI, 512-bit, 4-row tiles
+- **Date:** 2026-11-14
+- **Status:** Active — `x86_avx2` verified bit-exact under Rosetta 2 (results/00_build_and_tests); the VNNI kernels were compiled but not run locally (no AVX-512 on the Mac) and are tested on ARC turin (results/00_build_and_tests-turin)
+- **Area:** `src/gemm_int8_opt.cpp`, `include/gemm.h` (`Int8Kernel`, `PackedB::comp`)
+- **Decision:** Three new kernels in a "broadcast" formulation: weights packed in panels of NR columns, inside a panel [k/4][column][k%4] (k-quads), so one vector load holds (vector bytes / 4) columns × 4 k and is multiplied by 4 bytes of one A row broadcast to every lane; each accumulator lane is one output element (no horizontal sums).
+  `x86_avx2` 4×16 (2 ymm): keeps |a|·sign(b, a) + `vpmaddubsw`/`vpmaddwd`, because the +128 shift saturates `vpmaddubsw` (D-13).
+  `x86_vnni256` 4×32 (4 ymm, EVEX, 32 registers) and `x86_vnni512` 4×64 (4 zmm): A is made unsigned on the fly (a ^ 0x80 = a + 128, on the broadcast int32), multiplied with signed weights by `vpdpbusd`, and pack_b stores comp[j] = 128·Σ_k b[k, j], subtracted once per tile — exact in int32 for Kp < 66 000.
+  One template instance per row count R = 1..4 (no work on padding rows at M = 1, unlike D-12's zero rows), and R = 1 / 2 use 4 / 2 interleaved accumulator sets so ≥ 16 / 8 dependency chains are in flight. Auto picks vnni512 > vnni256 > avx2; the first kernel (D-12–D-14) stays as `--kernel=x86` for the comparison (step 05). The `avx2`/`vnni` aliases of `--kernel` were removed (they now name distinct kernels).
+- **Alternatives:** Unsigned weights (b + 128) with A as the embedded-broadcast memory operand of `vpdpbusd` (saves the broadcast and the xor, but needs per-row activation sums per call); K-blocking of the B panel for L1 (not needed for these sizes: a 64×3072 int8 panel is 192 KB, L2-resident); int16 widening (`vpmaddwd` only, 2 bytes per weight).
+- **Trade-off accepted:** On Zen 2 (AVX2) the new kernel issues the same number of multiply instructions per MAC as the first one (2 per 32 MACs), so the gain there is only at small M (no padding rows); a larger gain needs VNNI. Not tuned (MR, NR, KU from register counts).
+- **Source:** inferred (instruction semantics: Intel intrinsics guide for `vpdpbusd`/`vpmaddubsw`, from memory); disassembly of the AVX-512 build checked (4 loads, 4 broadcasts, 16 `vpdpbusd` per k-quad, no spills in the micro-kernels).
+
+### D-47: Bug fix — OMP_SCHEDULE chunk written with ':' in the CSV
+- **Date:** 2026-11-14
+- **Status:** Active
+- **Area:** `src/sysinfo.cpp` (`omp_schedule_string`)
+- **Decision:** `dynamic:1` instead of `dynamic,1`: the comma split the CSV field and shifted every later column (the median became 0). No earlier run set `OMP_SCHEDULE`, so no recorded CSV was affected.
+- **Alternatives:** CSV quoting (the table scripts use Python's csv module, but other readers may not).
+- **Trade-off accepted:** None.
+- **Source:** measured (smoke run of step 09, 2026-11-14).
+

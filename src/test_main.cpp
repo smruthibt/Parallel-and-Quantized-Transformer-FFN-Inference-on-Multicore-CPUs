@@ -52,9 +52,50 @@ void fill_int8(Rng& r, int8_t* p, size_t n, int lo, int hi) {
 
 std::vector<Int8Kernel> available_kernels() {
   std::vector<Int8Kernel> k;
-  for (Int8Kernel c : {Int8Kernel::Scalar, Int8Kernel::NeonDot, Int8Kernel::NeonI8mm, Int8Kernel::X86})
+  for (Int8Kernel c : {Int8Kernel::Scalar, Int8Kernel::NeonDot, Int8Kernel::NeonI8mm, Int8Kernel::X86,
+                       Int8Kernel::X86Avx2, Int8Kernel::X86Vnni256, Int8Kernel::X86Vnni512})
     if (kernel_available(c)) k.push_back(c);
   return k;
+}
+
+// ------------------------------------------------------------------------
+// GELU (exp-based evaluation of the tanh form, D-45) against FP64, and the
+// vectorised array version against the scalar function, bit for bit.
+void test_gelu() {
+  std::printf("[gelu]\n");
+  const int n = 200001;
+  std::vector<float> x(n), y(n);
+  for (int i = 0; i < n; ++i) x[i] = -12.f + 24.f * static_cast<float>(i) / (n - 1);
+  x[0] = -1e30f, x[1] = 1e30f, x[2] = 0.f, x[3] = -0.f, x[4] = 1e-30f, x[5] = -1e-30f;
+  y = x;
+  gelu_inplace(y.data(), n);
+  double worst_rel = 0, worst_rel_core = 0, worst_abs = 0;
+  bool same = true, finite = true;
+  for (int i = 0; i < n; ++i) {
+    volatile float xi = x[i];  // volatile: the scalar call below must not be vectorised
+    const float s = gelu_tanh(xi);
+    same &= std::memcmp(&s, &y[i], sizeof(float)) == 0;
+    finite &= std::isfinite(y[i]);
+    // FP64 reference in the same exact rewrite: 0.5 x (1 + tanh u) cancels to 0 in double for x < -6.
+    const double xd = x[i];
+    const double u = 0.7978845608028654 * (xd + 0.044715 * xd * xd * xd);
+    const double ref = xd / (1.0 + std::exp(-2.0 * u));
+    const double err = std::fabs(static_cast<double>(y[i]) - ref);
+    // For x << 0, e^(-2u) is huge and a 1-ulp error in the float argument u (|-2u| * 6e-8) becomes
+    // the same relative error of the (tiny) result -- inherent to evaluating u in float, as PyTorch
+    // does. Hence a tight bound for x >= -3 and a looser one down to |gelu| = 1e-6 (x ~ -5.7).
+    const double rel = std::fabs(ref) > 0 ? err / std::fabs(ref) : 0;
+    if (std::fabs(ref) >= 1e-6) worst_rel = std::max(worst_rel, rel);
+    if (x[i] >= -3.f) worst_rel_core = std::max(worst_rel_core, rel);
+    worst_abs = std::max(worst_abs, err);
+  }
+  std::printf("  max rel err vs fp64 = %.3g (x >= -3), %.3g (|gelu| >= 1e-6); max abs err = %.3g (|x| <= 12)\n",
+              worst_rel_core, worst_rel, worst_abs);
+  CHECK(same, "vectorised gelu_inplace differs bitwise from scalar gelu_tanh");
+  CHECK(finite, "gelu produced a non-finite value");
+  CHECK(worst_rel_core < 1e-6, "gelu relative error %.3g for x >= -3", worst_rel_core);
+  CHECK(worst_rel < 5e-6, "gelu relative error %.3g for |gelu| >= 1e-6", worst_rel);
+  CHECK(worst_abs < 2e-6, "gelu absolute error %.3g", worst_abs);
 }
 
 // ------------------------------------------------------------------------
@@ -127,7 +168,8 @@ void test_int8_gemm() {
     int M, K, N;
   };
   const Shape shapes[] = {{1, 32, 4},   {3, 64, 8},     {5, 96, 13},  {17, 128, 100},
-                          {4, 768, 64}, {33, 200, 77},  {64, 3072, 48}, {2, 7, 3}};
+                          {4, 768, 64}, {33, 200, 77},  {64, 3072, 48}, {2, 7, 3},
+                          {9, 96, 200}, {6, 64, 129}};  // several 64-column panels + edges (D-46)
   Rng rng(2);
   for (const Shape& s : shapes) {
     const int lda = packed_k(s.K);
@@ -380,6 +422,7 @@ int main() {
   std::printf("ffn_test -- threads tested:");
   for (int t : thread_counts()) std::printf(" %d", t);
   std::printf("\n");
+  test_gelu();
   test_fp32_gemm();
   test_int8_gemm();
   test_quant();

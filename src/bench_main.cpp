@@ -44,7 +44,8 @@ void usage() {
       "  --wq=per_tensor|per_channel     weight scale granularity (default per_channel)\n"
       "  --aq=sym|asym                   activation scheme (default sym)\n"
       "  --agran=per_tensor|per_token    activation scale granularity (default per_tensor)\n"
-      "  --kernel=auto|scalar|neon_dot|neon_i8mm|x86   opt_int8 micro-kernel (default auto)\n"
+      "  --kernel=auto|scalar|neon_dot|neon_i8mm|x86|x86_avx2|x86_vnni256|x86_vnni512\n"
+      "                        opt_int8 micro-kernel (default auto = best available; see --list-kernels)\n"
       "  --no-fuse             opt_int8: separate dequant/bias/GELU pass instead of fused epilogue\n"
       "  --decomp=auto|rows|tiles  parallel decomposition of the GEMMs (default auto)\n"
       "  --tile=T              midterm_fp32 tile edge (default 64; midterm-tuned: 256 Rome, 48 Turin)\n"
@@ -54,7 +55,8 @@ void usage() {
       "  --csv=PATH            append one row per configuration to PATH\n"
       "  --label=STR           free-form label stored in the CSV (e.g. machine name)\n"
       "  --stages              also print per-stage median times\n"
-      "  --omp-overhead        measure OpenMP fork/join and barrier cost per thread count, then exit\n");
+      "  --omp-overhead        measure OpenMP fork/join and barrier cost per thread count, then exit\n"
+      "  --list-kernels        print the opt_int8 kernels available in this build, one per line, then exit\n");
 }
 
 std::vector<std::string> split(const std::string& s, char sep) {
@@ -127,6 +129,12 @@ bool parse_args(int argc, char** argv, Options* o) {
     else if (key == "--label") o->label = val;
     else if (key == "--stages") o->stages = true;
     else if (key == "--omp-overhead") o->omp_overhead = true;
+    else if (key == "--list-kernels") {
+      for (Int8Kernel k : {Int8Kernel::Scalar, Int8Kernel::NeonDot, Int8Kernel::NeonI8mm, Int8Kernel::X86,
+                           Int8Kernel::X86Avx2, Int8Kernel::X86Vnni256, Int8Kernel::X86Vnni512})
+        if (kernel_available(k)) std::printf("%s\n", kernel_name(k));
+      std::exit(0);
+    }
     else {
       std::fprintf(stderr, "unknown option '%s' (see --help)\n", a.c_str());
       return false;

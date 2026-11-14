@@ -23,6 +23,42 @@ void sym_params(float amax, float* s, int32_t* z) {
   *z = 0;
 }
 
+// Range scans (D-45). Float min/max reductions do not vectorise without -ffast-math (NaN rules),
+// so they run on the bit patterns as integers: for |x| the bits without the sign are ordered like
+// the values; for signed x, flipping the 31 low bits of negative numbers makes signed-int order
+// equal float order (the map is its own inverse). Exact for any data without NaNs, any order.
+inline int32_t float_bits(float f) {
+  int32_t b;
+  std::memcpy(&b, &f, sizeof(b));
+  return b;
+}
+inline float bits_float(int32_t b) {
+  float f;
+  std::memcpy(&f, &b, sizeof(f));
+  return f;
+}
+inline int32_t ordered(int32_t b) { return b ^ ((b >> 31) & 0x7FFFFFFF); }
+
+inline float absmax_of(const float* __restrict x, int K) {
+  int32_t m = 0;
+  for (int k = 0; k < K; ++k) {
+    const int32_t b = float_bits(x[k]) & 0x7FFFFFFF;
+    m = b > m ? b : m;
+  }
+  return bits_float(m);
+}
+
+inline void minmax_of(const float* __restrict x, int K, float* mn_out, float* mx_out) {
+  int32_t mn = ordered(float_bits(FLT_MAX)), mx = ordered(float_bits(-FLT_MAX));
+  for (int k = 0; k < K; ++k) {
+    const int32_t o = ordered(float_bits(x[k]));
+    mn = o < mn ? o : mn;
+    mx = o > mx ? o : mx;
+  }
+  *mn_out = bits_float(ordered(mn));
+  *mx_out = bits_float(ordered(mx));
+}
+
 void asym_params(float mn, float mx, float* s, int32_t* z) {
   mn = std::min(mn, 0.f);  // range must contain 0 so that 0 is exactly representable
   mx = std::max(mx, 0.f);
@@ -111,28 +147,19 @@ void quantize_act(const float* X, int M, int K, int ldx, const QuantConfig& cfg,
     for (int i = 0; i < M; ++i) {
       const float* x = X + static_cast<size_t>(i) * ldx;
       if (cfg.asym) {
-        float mn = FLT_MAX, mx = -FLT_MAX;
-        for (int k = 0; k < K; ++k) {
-          mn = std::fmin(mn, x[k]);
-          mx = std::fmax(mx, x[k]);
-        }
+        float mn, mx;
+        minmax_of(x, K, &mn, &mx);
         asym_params(mn, mx, &sc[i], &zp[i]);
       } else {
-        float amax = 0.f;
-        for (int k = 0; k < K; ++k) amax = std::fmax(amax, std::fabs(x[k]));
-        sym_params(amax, &sc[i], &zp[i]);
+        sym_params(absmax_of(x, K), &sc[i], &zp[i]);
       }
     }
   } else {
     float mn = FLT_MAX, mx = -FLT_MAX;
 #pragma omp parallel for schedule(static) reduction(min : mn) reduction(max : mx) if (par)
     for (int i = 0; i < M; ++i) {
-      const float* x = X + static_cast<size_t>(i) * ldx;
-      float lmn = FLT_MAX, lmx = -FLT_MAX;
-      for (int k = 0; k < K; ++k) {
-        lmn = std::fmin(lmn, x[k]);
-        lmx = std::fmax(lmx, x[k]);
-      }
+      float lmn, lmx;
+      minmax_of(X + static_cast<size_t>(i) * ldx, K, &lmn, &lmx);
       mn = std::min(mn, lmn);
       mx = std::max(mx, lmx);
     }
@@ -172,7 +199,9 @@ void bias_gelu_inplace(float* H, const float* bias, int M, int N, [[maybe_unused
     for (int c = 0; c < nchunks; ++c) {
       float* h = H + static_cast<size_t>(i) * N;
       const int j1 = std::min(N, (c + 1) * kColChunk);
-      for (int j = c * kColChunk; j < j1; ++j) h[j] = gelu_tanh(h[j] + bias[j]);
+      const int j0 = c * kColChunk;
+      for (int j = j0; j < j1; ++j) h[j] += bias[j];
+      gelu_inplace(h + j0, j1 - j0);
     }
   }
 }
@@ -195,10 +224,9 @@ void dequant_epilogue(const int32_t* acc, int M, int N, const Epilogue& e, float
 #pragma omp parallel for collapse(2) schedule(static) if (go_parallel(parallel, static_cast<long>(M) * N))
   for (int i = 0; i < M; ++i) {
     for (int c = 0; c < nchunks; ++c) {
-      const int32_t* a = acc + static_cast<size_t>(i) * N;
-      float* o = out + static_cast<size_t>(i) * N;
-      const int j1 = std::min(N, (c + 1) * kColChunk);
-      for (int j = c * kColChunk; j < j1; ++j) o[j] = e.apply(a[j], i, j);
+      const int j0 = c * kColChunk, j1 = std::min(N, (c + 1) * kColChunk);
+      const size_t row = static_cast<size_t>(i) * N;
+      e.apply_row(acc + row + j0, i, j0, j1 - j0, out + row + j0);
     }
   }
 }

@@ -40,7 +40,8 @@ Mac:  fetch_results.sh ── rsync arc:results/ → results/  (no deletes; ARC 
 main
 ├─ parse_args ──────────────── parse_variant / parse_ints / parse_wgran / parse_agran /
 │                               parse_kernel / parse_decomp / physical_cores / kernel_available
-│                               (--help → usage, exit 0; bad option → return 2)
+│                               (--help → usage, exit 0; --list-kernels → available kernels, exit 0;
+│                                bad option → return 2)
 ├─ normalize_omp_schedule      runtime schedule := static unless OMP_SCHEDULE is set
 ├─ print_system_info(stdout)   cpu_model, physical_cores, caches, compiler+flags (build_info.h),
 │                               SIMD macros, resolve_kernel, OpenMP ICVs, OMP_* env, blas_info
@@ -69,10 +70,15 @@ main
 Stage timers (`kQuantX … kBias2`) wrap each step.
 
 ```
+bias_gelu_inplace = per (row, 256-column chunk): h += b1 loop, then gelu_inplace (vectorised gelu_tanh, D-45)
+
 serial_fp32    gemm_f32_serial(X·W1→H) → bias_gelu_inplace(H, serial) → gemm_f32_serial(H·W2→Y) → bias_add_inplace(Y, serial)
 parallel_fp32  gemm_f32_parallel(...)  → bias_gelu_inplace(par)        → gemm_f32_parallel(...)  → bias_add_inplace(par)
 midterm_fp32   gemm_midterm(..., g_midterm_tile, zero_c) → bias_gelu_inplace(par) → gemm_midterm(...) → bias_add_inplace(par)
 openblas       cblas_sgemm(...)        → bias_gelu_inplace(par)        → cblas_sgemm(...)        → bias_add_inplace(par)
+
+quantize_act   = ranges (absmax_of / minmax_of: integer max/min on float bits, D-45) → scales → quantise loop
+dequant_epilogue = per (row, 256-column chunk): Epilogue::apply_row (dequantise+bias loop, then gelu_inplace)
 
 serial_int8 /  quantize_act(X→qx) → gemm_s8_{serial|parallel}(qx·W1q→acc1) → dequant_epilogue(acc1→H, +b1, GELU)
 parallel_int8  → quantize_act(H→qh) → gemm_s8_{serial|parallel}(qh·W2q→acc2) → dequant_epilogue(acc2→Y, +b2)
@@ -90,9 +96,13 @@ gemm_f32_parallel / gemm_s8_parallel → ikj_parallel → choose_tiling(g_decomp
 gemm_f32_serial   / gemm_s8_serial   → ikj_block (whole matrix)
 gemm_midterm → [omp tile×tile loop, collapse(2) schedule(static)] → zero own C tile (zero_c)
                → for k block: for 4-row group: kernel_4x16 (AVX2 original | NEON port) + edge; leftover rows: edge
-gemm_s8_packed → choose_tiling(g_decomp, MR, NR) → [omp tile loop, if parallel]
-                 → for column panel, for row group: ukernel → Epilogue::apply (→ gelu_tanh) | store int32
-  ukernel = uk_neon_i8mm_4x8 | uk_neon_dot_4x4 | uk_x86_2x4 (dot_acc: maddubs+madd or vpdpbusd) | uk_scalar<4,4>
+gemm_s8_packed → info_of(kernel) (MR, NR, uk[R-1]) → choose_tiling(g_decomp, MR, NR) → [omp tile loop, if parallel]
+                 → for column panel, for row group of R ≤ MR rows: uk[R-1](rows, panel, Kp, comp+j, acc)
+                   → per row: Epilogue::apply_row (fused) | memcpy int32 (unfused)
+  dot layout (rows < MR fed as zero rows): uk_neon_i8mm_4x8 | uk_neon_dot_4x4 | uk_x86_2x4 (dot_acc) | uk_scalar<4,4>
+  broadcast layout (k-quad panels, one instance per R = 1..4, D-46):
+      uk_avx2_bcast<R> (4x16, |a|·sign(b,a) + maddubs/madd) | uk_vnni256_bcast<R> (4x32) | uk_vnni512_bcast<R> (4x64)
+      VNNI: A row quad ^ 0x80 broadcast → vpdpbusd with packed B → acc − comp (128·colsum, from pack_b)
 ```
 
 ## Threads and parallel regions
@@ -117,9 +127,11 @@ each ends in an implicit barrier.
 
 ```
 main → normalize_omp_schedule; g_par_threshold = 1 (force parallel paths)
+     → test_gelu        (gelu_inplace vs scalar gelu_tanh bitwise; vs FP64 x/(1+e^-2u), D-45)
      → test_fp32_gemm   (serial vs FP64; parallel bit-identical to serial; decomp auto/rows/tiles × threads;
                          gemm_midterm bit-identical to serial for tiles 16/48/64/256 × threads, accumulate mode = 2·A·B)
-     → test_int8_gemm   (basic + every available packed kernel vs int64 reference, bit-exact)
+     → test_int8_gemm   (basic + every available packed kernel, incl. x86_avx2 / x86_vnni256 / x86_vnni512,
+                         vs int64 reference, bit-exact)
      → test_quant       (activation + weight round-trip, ranges, padding, column sums)
      → test_ffn         (all variants vs FP64 FFN; INT8 bit-identical across kernels/fusion/threads)
      → test_real_data   (data/gpt2/layer0.* vs PyTorch, skipped if absent)
