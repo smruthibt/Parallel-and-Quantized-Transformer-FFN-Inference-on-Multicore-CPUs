@@ -1,0 +1,2 @@
+$ build/ffn_accuracy --weights=data/gpt2/layer0.ffnw\,data/gpt2/layer6.ffnw\,data/gpt2/layer11.ffnw\,data/gpt2-medium/layer0.ffnw\,data/gpt2-medium/layer12.ffnw\,data/gpt2-medium/layer23.ffnw --csv=results/10_accuracy/accuracy.csv --dump-dir=data/acc_dumps
+  -> exit 0  [logs/accuracy.*.log]

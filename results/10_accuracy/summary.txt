@@ -1,0 +1,71 @@
+Step 10 -- INT8 FFN accuracy: 6 GPT-2 layers x 8 quantisation configurations
+============================================================================
+Date: 2026-11-14   Machine: Apple M2 Pro (accuracy is machine-independent: integer accumulation is
+  exact and the FP32 parts agree to ~1e-6 between machines, decisions.md D-24; the error columns of
+  the ARC runs match the Mac to 5-6 digits)
+Tool: build/ffn_accuracy (src/accuracy_main.cpp, decisions.md D-50); kernel opt_int8 (neon_i8mm,
+  bit-identical to every other INT8 kernel, results/00_build_and_tests)
+Data: GPT-2 small layers 0/6/11 (768 x 3072), medium layers 0/12/23 (1024 x 4096); 256 captured
+  tokens per layer (results/data_export_gpt2)
+Script: 10_accuracy.sh   Commands: commands.txt   Log: logs/accuracy.stdout.log (full table)
+CSV: accuracy.csv (one row per layer x config x mode x quantised tensors)
+Dumps: data/acc_dumps/*.f32 (int8/prefill outputs, not versioned), sha256 in dump_hashes.txt --
+  used by step 11 to check the Python emulation
+
+Definitions
+  prefill  opt_int8 on all 256 tokens in one call; with agran = per_tensor one activation scale
+           covers the whole batch (X and H separately)
+  decode   opt_int8 on each token alone (M = 1, 256 calls) -- every scale is per token
+  error    relative L2 of the FFN output vs the FP32 FFN, over all tokens (vs PyTorch: same to 3-4
+           digits, accuracy.csv); tok_* = distribution of the per-token relative error
+  W / W+X / W+X+H  FP32 FFN with only those tensors quantised and dequantised (attribution)
+
+1. INT8 error, prefill | decode (relative L2 vs FP32; weights / activations / activation scale)
+                         small L0      small L6      small L11     med L0        med L12       med L23
+  w:T  a:sym/tensor   .219|.179     .242|.141     .140|.118     .067|.055     .224|.164     .300|.210
+  w:T  a:sym/token    .179|.179     .141|.141     .118|.118     .055|.055     .164|.164     .210|.210
+  w:T  a:asym/tensor  .187|.175     .167|.126     .119|.112     .054|.052     .176|.154     .228|.204
+  w:T  a:asym/token   .175|.175     .126|.126     .112|.112     .052|.052     .154|.154     .204|.204
+  w:C  a:sym/tensor   .131|.051     .211|.079     .092|.049     .046|.023     .169|.071     .233|.058   <- default
+  w:C  a:sym/token    .051|.051     .079|.079     .049|.049     .023|.023     .071|.071     .058|.058
+  w:C  a:asym/tensor  .073|.034     .120|.048     .048|.032     .020|.013     .094|.044     .099|.036
+  w:C  a:asym/token   .034|.034     .048|.048     .032|.032     .013|.013     .044|.044     .036|.036   <- best
+  (w:T = per-tensor weights, w:C = per-channel; decode with per-tensor scales = prefill with per-token
+   scales to all printed digits, as expected: a 1-token tensor is a token)
+
+2. Attribution, prefill (W only -> W+X -> W+X+H)
+                         small L0      small L6      small L11     med L0        med L12       med L23
+  w:T  sym/tensor     .173 .176 .219  .118 .230 .242  .109 .112 .140  .051 .052 .067  .149 .212 .224  .202 .210 .300
+  w:C  sym/tensor     .023 .039 .131  .024 .197 .211  .021 .032 .092  .006 .012 .046  .021 .151 .169  .018 .057 .233
+  w:C  sym/token      .023 .027 .051  .024 .066 .079  .021 .026 .049  .006 .007 .023  .021 .055 .071  .018 .031 .058
+  w:C  asym/token     .023 .025 .034  .024 .042 .048  .021 .024 .032  .006 .007 .013  .021 .037 .044  .018 .029 .036
+  (W+X+H equals the INT8 result to 3-4 digits: the fake-quantised FP32 FFN is the INT8 computation up
+   to FP32 rounding of the accumulation)
+
+Findings
+  a. Weight granularity first: per-tensor weights alone cost 0.05-0.20 (one scale for 2.4-4.2 M
+     weights whose column ranges differ widely); per-channel weights alone cost 0.006-0.024.
+     Everything below assumes per-channel weights.
+  b. Activation outliers decide the rest. The middle layers' FFN inputs have max|X| / p99.9|X| of
+     5.8 (small L6) and 6.9 (medium L12): one per-tensor scale for X wastes most of the int8 range,
+     and quantising X raises the error from 0.024 to 0.197 (small L6). In the first/last layers the
+     hidden activations H carry the outliers instead (|H| max/p99.9: small L0 5.1, medium L23 9.4),
+     and quantising H is the big step (medium L23: 0.057 -> 0.233).
+  c. Per-token scales fix most of it (small L6 0.211 -> 0.079, medium L23 0.233 -> 0.058), and
+     asymmetric (zero-point) activations halve the remainder (H is a GELU output, mostly >= -0.17,
+     so a symmetric range wastes almost half the codes): best configuration per-channel weights +
+     asymmetric per-token activations, 0.013-0.048 over the six layers.
+  d. Decode is naturally per-token: at M = 1 every configuration's activation scales are per token,
+     so the default configuration's decode error (0.023-0.079) is 2-4x lower than its prefill error
+     (0.046-0.233). The prefill error grows with the batch because one outlier token sets the scale
+     for all of them.
+  e. Token 0 is the outlier. The earlier "M = 1" error columns of ffn_bench (e.g. 0.273 for small L6,
+     0.541 for medium L12) were token 0 alone -- GPT-2's first token has very large activations; its
+     decode error is the per-token maximum here (small L6 0.273 @ token 0, medium L12 0.541 @ token 0),
+     while the median token is at 0.064 / 0.068.
+  f. FFN output error is not model quality -- see step 11 (perplexity) for what these errors cost.
+
+Caveats
+  * 256 tokens of one public-domain text per layer; the scales are dynamic (computed from each call's
+    own data), so no calibration set is involved.
+  * The error is of one FFN in isolation (FP32 input); in the full model errors compound across layers.
