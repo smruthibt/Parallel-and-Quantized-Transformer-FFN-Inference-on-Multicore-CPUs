@@ -60,3 +60,15 @@ record() {
   echo "  $name: exit $rc"
   return $rc
 }
+
+# pcores BUILD   physical core count as ffn_bench sees it (SMT siblings excluded; D-29)
+pcores() {
+  "$1"/ffn_bench --omp-overhead --threads=1 2>/dev/null | awk '/^# cores/{print $4; exit}'
+}
+
+# thread_list N  1,2,4,...,N (the ffn_bench default list, D-29)
+thread_list() {
+  local n=$1 t=1 out=""
+  while (( t < n )); do out+="$t,"; t=$((t * 2)); done
+  echo "${out}$n"
+}

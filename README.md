@@ -7,7 +7,8 @@ See `decisions.md` for every design choice and `flow.md` for the call flow.
 ## Build and test
 
 ```sh
-make            # build/ffn_bench, build/ffn_test   (macOS: needs `brew install libomp openblas`)
+make            # build/ffn_bench, ffn_test, ffn_accuracy, ffn_peak, ffn_membw, stream
+                #   (macOS: needs `brew install libomp openblas`)
 make test       # run the tests
 make OPENBLAS=0 # without the OpenBLAS reference
 ```
@@ -18,7 +19,8 @@ make OPENBLAS=0 # without the OpenBLAS reference
 scripts/arc/sync_to_arc.sh                       # on the Mac: copy source + data to ~/Parallel_Project on ARC
 ssh arc.csc.ncsu.edu
 cd ~/Parallel_Project
-scripts/arc/submit.sh "rome turin" 00_build_and_tests 02_decomposition 03_midterm_fp32
+scripts/arc/submit.sh "rome turin" 00_build_and_tests 02_decomposition 03_midterm_fp32 04_model_size \
+  05_int8_kernels 06_cold_cache 07_machine 08_variance_numa 09_fusion_schedule 12_cold_numa
 squeue -u $USER                                  # job output: results/slurm/ffn-<partition>-<jobid>.out
 scripts/arc/fetch_results.sh                     # on the Mac: copy results/*-<partition>/ back
 ```
@@ -30,7 +32,7 @@ CPUs), then the listed steps, writing `results/<step>-<partition>/`.
 ## Data
 
 ```sh
-uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python torch transformers numpy matplotlib
+uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python torch transformers numpy matplotlib pyarrow
 .venv/bin/python scripts/export_gpt2.py --model gpt2          # layers 0, 6, 11 -> data/gpt2/
 .venv/bin/python scripts/export_gpt2.py --model gpt2-medium   # layers 0, 12, 23 -> data/gpt2-medium/
 ```
@@ -44,8 +46,17 @@ uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python torch tr
 
 Variants: `serial_fp32`, `parallel_fp32` (same i-k-j loop), `midterm_fp32` (the midterm's
 `gemm_simd.c` adapted to FFN shapes, `--tile=T`), `serial_int8`, `parallel_int8` (same i-k-j
-loop on int8), `opt_int8` (packed weights + SDOT/SMMLA/AVX2/VNNI micro-kernels, fused
-epilogue), `openblas`. The midterm source is kept verbatim in `midterm_ref/`.
+loop on int8), `opt_int8` (packed weights + SIMD micro-kernels, fused epilogue), `openblas`.
+The midterm source is kept verbatim in `midterm_ref/`.
+
+`opt_int8` kernels (`--kernel=`, `ffn_bench --list-kernels`): `neon_dot` (SDOT 4×4), `neon_i8mm`
+(SMMLA 4×8), `x86` (first x86 kernel, 2×4 dot-product layout), `x86_avx2` (4×16 broadcast),
+`x86_vnni256` (4×32, unsigned activations + compensation), `x86_vnni512` (4×64), `scalar`.
+Auto picks the best available (decisions.md D-46).
+
+Other tools: `ffn_accuracy` (INT8 error per layer and quantisation config, prefill/decode, W/X/H
+attribution), `ffn_peak` (measured compute peaks), `ffn_membw` (read bandwidth vs working set),
+`stream` (the course STREAM), `scripts/perplexity.py` (WikiText-2 perplexity with emulated INT8 FFNs).
 
 ## Experiments
 
@@ -61,4 +72,15 @@ ARC runs write `results/<step>-<partition>/` (see ARC above).
 | 01_openblas_interference | OpenBLAS timing stability on the Mac |
 | 02_decomposition | rows vs tiles vs auto decomposition across M and threads |
 | 03_midterm_fp32 | Midterm FP32 kernel: tile sweep on FFN shapes; vs serial FP32, opt_int8, OpenBLAS |
-| 04_model_size | GPT-2 small layer 6 vs medium layer 12: serial/midterm FP32, opt_int8, OpenBLAS |
+| 04_model_size | GPT-2 small layer 6 vs medium layer 12: tuned FP32 (parallel, midterm tiles, OpenBLAS) vs opt_int8 |
+| 05_int8_kernels | Every opt_int8 kernel side by side (old vs redesigned x86 kernels; NEON on the Mac) |
+| 06_cold_cache | Warm vs cold cache (256 MB flush before every repetition) |
+| 07_machine | STREAM, read bandwidth vs working set, measured compute peaks, OpenMP overhead |
+| 08_variance_numa | Spread across processes; NUMA placement (rome) |
+| 09_fusion_schedule | Fused vs unfused epilogue; OMP_SCHEDULE static vs dynamic |
+| 10_accuracy | INT8 error for 6 layers × 8 quantisation configs, prefill/decode, attribution (Mac) |
+| 11_perplexity | WikiText-2 perplexity, GPT-2 small/medium, FP32 vs 8 INT8 configs (Mac) |
+| 12_cold_numa | Cold cache × NUMA page placement × decomposition (rome; turin as control) |
+
+Tables for every step folder: `scripts/make_tables.sh results/<step>[-<partition>] ...`; roofline:
+`python3 scripts/roofline.py results/07_machine-<p> results/06_cold_cache-<p>/cold.csv`.

@@ -1,6 +1,7 @@
 # Parallel and Quantized Transformer FFN Inference -- build
 #
-#   make                 build build/ffn_bench and build/ffn_test
+#   make                 build build/ffn_bench, ffn_test, ffn_accuracy, ffn_peak, ffn_membw
+#                        (+ build/stream, the course STREAM from midterm_ref/tools, OpenMP builds)
 #   make test            build and run the unit tests
 #   make OPENBLAS=0      build without the OpenBLAS reference variant
 #   make OPENMP=0        serial-only build (OpenMP pragmas ignored)
@@ -56,13 +57,31 @@ LIB_OBJS  = $(LIB_SRCS:src/%.cpp=$(BUILD)/%.o)
 HEADERS   = $(wildcard include/*.h) $(BUILD)/build_info.h
 
 .PHONY: all test clean FORCE
-all: $(BUILD)/ffn_bench $(BUILD)/ffn_test
+TOOLS = $(BUILD)/ffn_bench $(BUILD)/ffn_test $(BUILD)/ffn_accuracy $(BUILD)/ffn_peak $(BUILD)/ffn_membw
+ifeq ($(OPENMP),1)
+  TOOLS += $(BUILD)/stream
+endif
+all: $(TOOLS)
 
 $(BUILD)/ffn_bench: $(LIB_OBJS) $(BUILD)/bench_main.o
 	$(CXX) $(ALL_CXXFLAGS) -o $@ $^ $(LDLIBS)
 
 $(BUILD)/ffn_test: $(LIB_OBJS) $(BUILD)/test_main.o
 	$(CXX) $(ALL_CXXFLAGS) -o $@ $^ $(LDLIBS)
+
+$(BUILD)/ffn_accuracy: $(LIB_OBJS) $(BUILD)/accuracy_main.o
+	$(CXX) $(ALL_CXXFLAGS) -o $@ $^ $(LDLIBS)
+
+$(BUILD)/ffn_peak: $(LIB_OBJS) $(BUILD)/peak_main.o
+	$(CXX) $(ALL_CXXFLAGS) -o $@ $^ $(LDLIBS)
+
+$(BUILD)/ffn_membw: $(LIB_OBJS) $(BUILD)/membw_main.o
+	$(CXX) $(ALL_CXXFLAGS) -o $@ $^ $(LDLIBS)
+
+# The course's STREAM (midterm_ref/tools/stream.c, unchanged; decisions.md D-49). CC: a C compiler
+# with OpenMP (ARC jobs export CC=gcc from the gnu12 module).
+$(BUILD)/stream: midterm_ref/tools/stream.c | $(BUILD)
+	$(CC) $(OPT) $(ARCH) $(OMP_CFLAGS) -o $@ $< $(OMP_LIBS)
 
 $(BUILD)/%.o: src/%.cpp $(HEADERS) | $(BUILD)
 	$(CXX) $(ALL_CXXFLAGS) -c -o $@ $<

@@ -34,8 +34,18 @@ for dir in "$@"; do
     run "$dir/model_size_table.txt" python3 scripts/summarize.py "$dir/model_size.csv"
     run "$dir/model_size_table_stages.txt" python3 scripts/summarize.py "$dir/model_size.csv" --stages
     run "$dir/best_table.txt" python3 scripts/best_table.py "$dir/model_size.csv" \
-      --variants serial_fp32,midterm_fp32,openblas,opt_int8 \
+      --variants serial_fp32,parallel_fp32,midterm_fp32,openblas,opt_int8 \
       --ratio midterm_fp32/opt_int8 --ratio openblas/opt_int8
+    run "$dir/best_vs_best.txt" python3 scripts/best_vs_best.py "$dir/model_size.csv"
   fi
+  # steps 05-09 (D-55)
+  [[ -f $dir/kernels.csv ]] && run "$dir/kernels_table.txt" python3 scripts/step_tables.py kernels "$dir/kernels.csv"
+  [[ -f $dir/cold.csv ]] && run "$dir/cold_table.txt" python3 scripts/step_tables.py cold "$dir/cold.csv"
+  [[ -f $dir/variance.csv ]] && run "$dir/variance_table.txt" python3 scripts/step_tables.py variance "$dir/variance.csv"
+  [[ -f $dir/numa.csv ]] && run "$dir/numa_table.txt" python3 scripts/step_tables.py numa "$dir/numa.csv"
+  [[ -f $dir/fusion.csv ]] && run "$dir/fusion_table.txt" python3 scripts/step_tables.py fusion "$dir/fusion.csv"
+  [[ -f $dir/schedule.csv ]] && run "$dir/schedule_table.txt" python3 scripts/step_tables.py schedule "$dir/schedule.csv"
+  [[ -f $dir/cold_numa.csv ]] && run "$dir/cold_numa_table.txt" python3 scripts/step_tables.py coldnuma "$dir/cold_numa.csv"
+  [[ $dir == *07_machine* ]] && run "$dir/machine_table.txt" python3 scripts/step_tables.py machine "$dir"
   echo "tables written for $dir"
 done

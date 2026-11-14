@@ -11,7 +11,7 @@ module load gnu12/12.4.0 openblas/0.3.21     # GCC 12.4 + OpenBLAS 0.3.21 (libgo
 set -u
 [[ -n ${OPENBLAS_DIR:-} ]] || { echo "module openblas/0.3.21 did not load"; exit 1; }
 P=${SLURM_JOB_PARTITION:?}
-export CXX=g++
+export CXX=g++ CC=gcc                         # module GCC 12.4 for C++ and for STREAM (D-49)
 # ARC's assembler (binutils 2.30) rejects AVX-VNNI ({vex} vpdpbusd), which GCC 12 emits when
 # -march=native enables avxvnni (Zen 5). Then build without AVX-VNNI; AVX512-VNNI (EVEX vpdpbusd,
 # same instruction) stays enabled (D-41).
