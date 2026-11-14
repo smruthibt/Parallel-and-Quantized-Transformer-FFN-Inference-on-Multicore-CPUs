@@ -1,0 +1,25 @@
+Step 00 -- clean build and correctness tests on ARC rome
+=======================================================
+Date: 2026-11-13   Job 341129 (results/slurm/ffn-rome-341129.out, submissions.txt), node c57, exclusive
+Machine: AMD EPYC 7302P 16-core (Zen 2), 1 socket, SMT on (32 logical CPUs; the job's affinity is
+  CPUs 0-15 = one hardware thread on each of the 16 physical cores), 4 NUMA nodes (NPS4, 4 cores each),
+  L2 512 KB/core, L3 16 MB per 4-core CCX, max 3.0 GHz
+Toolchain: GCC 12.4.0 (module gnu12/12.4.0), OpenBLAS 0.3.21 (module; DYNAMIC_ARCH, USE_OPENMP, "Zen"
+  kernels), one OpenMP runtime (libgomp) for both. Flags: -O3 -march=native -ffp-contract=fast
+Script: 00_build_and_tests.sh   Commands: commands.txt   Logs: logs/   Snapshot: env.txt
+
+Results
+  build: 0 warnings (logs/build.stderr.log is empty)
+  tests: 1923 checks passed, 0 failed (logs/test.stdout.log). Fewer than the Mac's 2403 because the
+         NEON kernels do not exist here; the packed INT8 kernels tested are scalar and x86.
+  x86 INT8 path compiled: AVX2 vpmaddubsw + vpmaddwd (no VNNI on Zen 2). The disassembly of
+         build-rome/gemm_int8_opt.o has 8 vpmaddubsw and 0 vpdpbusd.
+
+What this adds to the Mac run (results/00_build_and_tests)
+  * The AVX2 INT8 kernel, until now tested only single-threaded under Rosetta, is bit-exact against
+    the int64 reference natively and with OpenMP: every decomposition, thread counts 1,2,3,4,7,16.
+  * The midterm's original AVX2+FMA micro-kernel, compiled by GCC as in the midterm, is bit-identical
+    to serial FP32 for tiles 16/48/64/256 at every thread count.
+  * Real GPT-2 small layer 0 vs PyTorch: FP32 variants rel-L2 5.87e-07 (Mac 5.75e-07), OpenBLAS
+    1.00e-06, INT8 8.615e-02 (same as the Mac to 4 digits; see 02_decomposition-rome for why the
+    last digits can differ between platforms).

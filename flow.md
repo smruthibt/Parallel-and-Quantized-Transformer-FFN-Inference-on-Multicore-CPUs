@@ -1,0 +1,163 @@
+# Program flow
+
+Kept in sync with the code: any change that adds, removes or reorders function
+calls, threads, entry/exit points or files updates this file in the same change.
+
+## Entry points
+
+| Entry | File | Purpose |
+|---|---|---|
+| `ffn_bench` `main` | `src/bench_main.cpp` | Time FFN variants over token counts × thread counts; print + CSV |
+| `ffn_test` `main` | `src/test_main.cpp` | Unit + integration tests (exit 1 on any failure) |
+| `export_gpt2.py` `main` | `scripts/export_gpt2.py` | Download GPT-2, capture FFN inputs/outputs, write `data/<model>/layer<L>.ffnw/.ffna` |
+| `scripts/steps/*.sh` | `scripts/steps/` | One experiment each (`NN_*.sh`, `data_export_gpt2.sh`); records into `results/<step>$STEP_SUFFIX/` via `scripts/lib_record.sh` |
+| `sync_to_arc.sh`, `fetch_results.sh` | `scripts/arc/` | Run on the Mac: copy source + data to ARC; copy `results/*-<partition>/` and `results/slurm/` back |
+| `submit.sh` → `job.sbatch` | `scripts/arc/` | Run on the ARC login node: one exclusive Slurm job per partition, running step scripts in order |
+| `summarize.py` `main` | `scripts/summarize.py` | Tables from `ffn_bench` CSVs |
+| `best_table.py` `main` | `scripts/best_table.py` | Per shape and M: 1-thread and best-thread medians per variant, ratios |
+| `best_vs_best.py` `main` | `scripts/best_vs_best.py` | Fastest FP32 vs fastest INT8 configuration per shape and M, pooled over CSVs |
+| `make_tables.sh` | `scripts/make_tables.sh` | Regenerate a step folder's tables from its CSVs (summarize.py, best_table.py), log commands |
+
+## ARC runs (`scripts/arc/`)
+
+```
+Mac:  sync_to_arc.sh ── rsync source, scripts, midterm_ref/, data/ → arc:~/Parallel_Project/
+ARC login node:  submit.sh "<partitions>" <step> ... ── per partition: sbatch --exclusive --mem=0 job.sbatch <steps>
+                                                     └─ append command + job id to results/slurm/submissions.txt
+compute node (job.sbatch):
+  module load gnu12 openblas (set +u; no OPENBLAS_DIR → exit 1); CXX=g++ BUILD=build-<p> STEP_SUFFIX=-<p>
+  as rejects `{vex} vpdpbusd` → ARCH="-march=native -mno-avxvnni" (D-41); OMP_PLACES=cores OMP_PROC_BIND=spread
+  ├─ scripts/steps/00_build_and_tests.sh  → make (-march=native) + ffn_test [+ build-<p>-novnni on VNNI CPUs]
+  │    └─ any failing command → exit 1 (later steps skipped)
+  └─ scripts/steps/<next>.sh ...          → results/<step>-<p>/
+  job stdout → results/slurm/ffn-<p>-<jobid>.out
+Mac:  fetch_results.sh ── rsync arc:results/ → results/  (no deletes; ARC folders carry the -<p> suffix)
+```
+
+## `ffn_bench`
+
+```
+main
+├─ parse_args ──────────────── parse_variant / parse_ints / parse_wgran / parse_agran /
+│                               parse_kernel / parse_decomp / physical_cores / kernel_available
+│                               (--help → usage, exit 0; bad option → return 2)
+├─ normalize_omp_schedule      runtime schedule := static unless OMP_SCHEDULE is set
+├─ print_system_info(stdout)   cpu_model, physical_cores, caches, compiler+flags (build_info.h),
+│                               SIMD macros, resolve_kernel, OpenMP ICVs, OMP_* env, blas_info
+├─ [--omp-overhead] omp_overhead_bench → return 0
+├─ load_ffn_weights | synthetic_weights
+├─ load_ffn_acts    | synthetic_acts      (errors → return 1)
+├─ FFNRunner(serial_fp32).run(X, max_M) → Yref         FP32 reference for error columns
+├─ open CSV (header if new)
+├─ for variant:
+│   ├─ FFNRunner ctor ── INT8: quantize_linear(W1), quantize_linear(W2)
+│   │                         └─ basic: keep q[K,N]; opt: pack_b(kernel)   (timed → prep_ms)
+│   │                       QAct::allocate(x), QAct::allocate(h)
+│   └─ for M in tokens, for t in threads (serial variants: t = 1 only):
+│       ├─ set_threads(t); openblas: set_blas_threads(t)
+│       ├─ warmup × runner.run
+│       ├─ reps × { [--flush] flush_caches; now_ms; runner.run(..., stage_ms); now_ms }
+│       ├─ stats_of(total), stats_of(each stage) → medians
+│       ├─ rel_l2 / max_abs_err vs Yref and vs PyTorch Y
+│       ├─ runner.memory(M), peak_rss_bytes
+│       └─ print row (+ stages), append CSV row
+└─ print peak RSS → return 0
+```
+
+## `FFNRunner::run` (src/ffn.cpp) — per variant
+
+Stage timers (`kQuantX … kBias2`) wrap each step.
+
+```
+serial_fp32    gemm_f32_serial(X·W1→H) → bias_gelu_inplace(H, serial) → gemm_f32_serial(H·W2→Y) → bias_add_inplace(Y, serial)
+parallel_fp32  gemm_f32_parallel(...)  → bias_gelu_inplace(par)        → gemm_f32_parallel(...)  → bias_add_inplace(par)
+midterm_fp32   gemm_midterm(..., g_midterm_tile, zero_c) → bias_gelu_inplace(par) → gemm_midterm(...) → bias_add_inplace(par)
+openblas       cblas_sgemm(...)        → bias_gelu_inplace(par)        → cblas_sgemm(...)        → bias_add_inplace(par)
+
+serial_int8 /  quantize_act(X→qx) → gemm_s8_{serial|parallel}(qx·W1q→acc1) → dequant_epilogue(acc1→H, +b1, GELU)
+parallel_int8  → quantize_act(H→qh) → gemm_s8_{serial|parallel}(qh·W2q→acc2) → dequant_epilogue(acc2→Y, +b2)
+
+opt_int8       quantize_act(X→qx) → gemm_s8_packed(qx, W1 packed, Epilogue{+b1, GELU} → H)
+  (fused)      → quantize_act(H→qh) → gemm_s8_packed(qh, W2 packed, Epilogue{+b2} → Y)
+opt_int8       as above but gemm_s8_packed writes int32 acc, then dequant_epilogue (same as basic INT8)
+  (--no-fuse)
+```
+
+Inside the GEMMs:
+
+```
+gemm_f32_parallel / gemm_s8_parallel → ikj_parallel → choose_tiling(g_decomp) → [omp tile loop] → ikj_block
+gemm_f32_serial   / gemm_s8_serial   → ikj_block (whole matrix)
+gemm_midterm → [omp tile×tile loop, collapse(2) schedule(static)] → zero own C tile (zero_c)
+               → for k block: for 4-row group: kernel_4x16 (AVX2 original | NEON port) + edge; leftover rows: edge
+gemm_s8_packed → choose_tiling(g_decomp, MR, NR) → [omp tile loop, if parallel]
+                 → for column panel, for row group: ukernel → Epilogue::apply (→ gelu_tanh) | store int32
+  ukernel = uk_neon_i8mm_4x8 | uk_neon_dot_4x4 | uk_x86_2x4 (dot_acc: maddubs+madd or vpdpbusd) | uk_scalar<4,4>
+```
+
+## Threads and parallel regions
+
+All threading is OpenMP (LLVM libomp on macOS, GCC libgomp on Linux) except OpenBLAS's own pool.
+
+| Region | Function | Iteration space | Forks when |
+|---|---|---|---|
+| GEMM tiles | `ikj_parallel` (gemm_basic.cpp), `gemm_s8_packed` (gemm_int8_opt.cpp) | `collapse(2)` row-block × column-block tiles, `schedule(runtime)` | parallel variants (packed: `parallel == true`) |
+| Midterm GEMM tiles | `gemm_midterm` (gemm_midterm.cpp) | `collapse(2)` tile×tile C blocks, `schedule(static)` (ignores `--decomp`, `OMP_SCHEDULE`) | `midterm_fp32` (always; 1 thread = serial) |
+| Activation ranges | `quantize_act` (quant.cpp) | per-token: rows; per-tensor: rows with `reduction(min,max)` | M·K ≥ `g_par_threshold` |
+| Quantise | `quantize_act` | `collapse(2)` rows × 256-column chunks | same |
+| Bias+GELU / bias / dequantise | `bias_gelu_inplace`, `bias_add_inplace`, `dequant_epilogue` | `collapse(2)` rows × 256-column chunks | M·N ≥ `g_par_threshold` |
+| Cache flush | `flush_caches` (bench_main.cpp) | 64-byte strides, `num_threads(omp_get_num_procs())` | `--flush` |
+| Overhead probe | `omp_overhead_bench` | empty regions, barriers | `--omp-overhead` |
+| OpenBLAS | inside `cblas_sgemm` | OpenBLAS internal (libgomp in the Homebrew build) | `openblas` variant; size via `openblas_set_num_threads` |
+
+Per inference, a parallel INT8 pipeline forks up to 6 regions (opt_int8 fused: 4), an FP32 pipeline (parallel, midterm) up to 4;
+each ends in an implicit barrier.
+
+## `ffn_test`
+
+```
+main → normalize_omp_schedule; g_par_threshold = 1 (force parallel paths)
+     → test_fp32_gemm   (serial vs FP64; parallel bit-identical to serial; decomp auto/rows/tiles × threads;
+                         gemm_midterm bit-identical to serial for tiles 16/48/64/256 × threads, accumulate mode = 2·A·B)
+     → test_int8_gemm   (basic + every available packed kernel vs int64 reference, bit-exact)
+     → test_quant       (activation + weight round-trip, ranges, padding, column sums)
+     → test_ffn         (all variants vs FP64 FFN; INT8 bit-identical across kernels/fusion/threads)
+     → test_real_data   (data/gpt2/layer0.* vs PyTorch, skipped if absent)
+     → exit 0 if all checks pass, else 1
+```
+
+## Exit points
+
+| Program | Code | Meaning |
+|---|---|---|
+| `ffn_bench` | 0 | success (also after `--help`, `--omp-overhead`) |
+| | 1 | cannot load data / open CSV / no usable token count |
+| | 2 | bad command-line option |
+| | abort | `FFNRunner::run` called with M > max_tokens (programming error) |
+| `ffn_test` | 0 / 1 | all checks passed / at least one failed |
+| step scripts | — | each `record` notes its command's exit code in `commands.txt`; scripts continue on failure |
+
+## Files
+
+| Path | Role |
+|---|---|
+| `include/common.h` | `Buffer` (aligned), timers, thread helpers, `Rng`, `gelu_tanh`, `g_par_threshold` decl |
+| `include/gemm.h`, `src/gemm_basic.cpp` | Tiling/decomposition, FP32 + basic INT8 i-k-j GEMMs |
+| `src/gemm_midterm.cpp` | Midterm `gemm_simd.c` adapted to rectangular shapes (+ NEON port), `g_midterm_tile` |
+| `src/gemm_int8_opt.cpp` | Packed INT8 kernels (scalar, NEON SDOT, NEON SMMLA, x86 AVX2/VNNI), `pack_b`, `gemm_s8_packed` |
+| `include/quant.h`, `src/quant.cpp` | Weight/activation quantisation, element-wise passes |
+| `include/ffn.h`, `src/ffn.cpp` | Variants, `FFNRunner`, memory accounting, error metrics |
+| `src/io.cpp` | `.ffnw` / `.ffna` loaders, synthetic data |
+| `include/sysinfo.h`, `src/sysinfo.cpp` | CPU/cache/compiler/OpenMP info, peak RSS, schedule normalisation |
+| `src/bench_main.cpp` | `ffn_bench` |
+| `src/test_main.cpp` | `ffn_test` |
+| `build/build_info.h` | Generated by `make` (compiler + flags) |
+| `scripts/export_gpt2.py` | GPT-2 weight/activation export |
+| `scripts/lib_record.sh`, `scripts/steps/*.sh` | Experiment recording (`BUILD`, `STEP_SUFFIX` from the environment) |
+| `scripts/arc/sync_to_arc.sh`, `fetch_results.sh`, `submit.sh`, `job.sbatch` | Running the steps on ARC (D-35–D-38) |
+| `scripts/summarize.py`, `scripts/best_table.py`, `scripts/best_vs_best.py`, `scripts/make_tables.sh` | CSV → tables (full; best per thread count; best FP32 vs best INT8; per-folder driver) |
+| `midterm_ref/` | Verbatim copy of the midterm GEMM project (reference only, not built); `PROVENANCE.txt` |
+| `data/` | Exported GPT-2 data (not source) |
+| `results/NN_*/` | One folder per experiment (Mac); `results/NN_*-<partition>/` on ARC; `results/slurm/` ARC job logs |
+| `build/`, `build-x86/`, `build-<partition>[-novnni]/` | Build outputs (Mac native, Mac x86/Rosetta, ARC per partition) |
+| `decisions.md`, `flow.md` | This documentation |

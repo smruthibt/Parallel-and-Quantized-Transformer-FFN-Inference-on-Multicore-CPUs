@@ -1,0 +1,52 @@
+Step 03 -- the midterm FP32 kernel on FFN shapes, and best FP32 vs best INT8, on ARC rome
+=======================================================================================
+Date: 2026-11-13   Job 341129, node c57, exclusive (machine: 00_build_and_tests-rome/summary.txt)
+Kernel: midterm_fp32 = midterm gemm_simd.c with its ORIGINAL AVX2+FMA 4x16 micro-kernel (D-23, D-32).
+Data: GPT-2 small layer 6 (768 x 3072), captured activations, warm cache, one variant per process.
+Settings: A) tile sweep 16..256 at M = 1, 8, 64, 256 and threads 1, 8, 16 (SWEEP_THREADS);
+  B) serial_fp32, midterm_fp32 with tile 256 (the midterm's Rome-tuned tile, TILE_B, D-33),
+  opt_int8 (AVX2), openblas (0.3.21, libgomp) at M = 1..256, threads 1..16. 20 reps, 3 warm-up.
+Script: 03_midterm_fp32.sh   Commands: commands.txt   Logs: logs/   CSVs: tile_sweep.csv, compare.csv
+Tables: tile_sweep_table.txt, compare_table.txt, best_table.txt (scripts/make_tables.sh, commands in
+  tables_commands.txt); best_vs_best.txt (scripts/best_vs_best.py over this step + 02_decomposition-rome,
+  same job and node; command on its first line)
+
+A) Tile sweep (median ms)
+     M  thr    t16     t32     t48     t64     t96    t128    t256   best
+     1   1    4.106   2.874   3.079   3.003   2.941   2.953   3.260   32
+     1  16    0.169   0.199   0.217   0.225   0.244   0.298   0.399   16
+     8  16    0.209   0.200   0.247   0.228   0.235   0.286   0.391   32
+    64  16    1.418   1.268   1.604   1.890   1.779   2.116   2.804   32
+   256   1   93.808  71.713  69.675  68.261  69.529  70.059  76.236   64
+   256  16    9.435   6.150   5.339   4.280   5.487   5.283  11.901   64
+  * The tile the midterm tuned on this machine for square N = 2048-4096 GEMMs (256) is the slowest or
+    nearly the slowest at every FFN shape here: 2.8x slower than tile 64 at M = 256 on 16 threads
+    (11.90 vs 4.28 ms). With tile 256, the 256 x 3072 output has 1 x 12 = 12 tiles for 16 threads,
+    so 4 threads idle; for the second GEMM (256 x 768) it has 3 tiles.
+  * Best tiles are 16-64, which give enough C tiles to occupy 16 threads at these shapes.
+
+B) Best FP32 vs best INT8 (best_vs_best.txt; fastest over threads, tiles, decompositions; median ms)
+     M    best FP32                                   best INT8 (opt_int8)        INT8 faster by
+     1    0.121  parallel_fp32 (tiles, 16 thr)        0.056 (auto, 16 thr)        2.17x
+     8    0.200  midterm_fp32 (tile 32, 16 thr)       0.176 (auto, 16 thr)        1.14x
+    64    1.268  midterm_fp32 (tile 32, 16 thr)       0.959 (rows, 16 thr)        1.32x
+   256    4.280  midterm_fp32 (tile 64, 16 thr)       3.607 (tiles, 16 thr)       1.19x
+     (M = 32 and 128 were not in the tile sweep, so there the midterm kernel ran only with tile 256 and
+      the best-FP32 entries in best_vs_best.txt are not tuned; they are left out here.)
+  OpenBLAS: 0.238 / 0.384 / 2.108 / 4.443 ms at M = 1 / 8 / 64 / 256 -- the midterm kernel with a good
+  tile matches or beats OpenBLAS 0.3.21 here, and both lose to the naive loop split into tiles at M = 1.
+
+  -> With the current x86 INT8 kernel, a well-tuned FP32 kernel is only 1.1-1.3x slower for M >= 8 on
+     this machine, and 2.2x slower at M = 1. The INT8 advantage seen against the naive loop does not
+     survive against tuned FP32 for prefill-sized M. The kernel analysis in 02_decomposition-rome
+     (40 instructions per 256 multiply-adds) says why: the AVX2 kernel, not the INT8 format, is the limit.
+
+C) Midterm kernel at M = 1 (1 thread): 2.9-4.1 ms vs 1.10 ms for the naive serial loop (2.6-3.7x
+   slower), the same edge-code effect as on the Mac (results/03_midterm_fp32), larger on this machine.
+
+Caveats
+  * Warm cache; with 16 threads spread over 8 CCXs, all weights can stay in L3 (02_decomposition-rome).
+  * Part B used the Rome-tuned tile 256 by design (the midterm kernel "as delivered"); tables in
+    compare_table.txt/best_table.txt therefore understate the midterm kernel. Use best_vs_best.txt.
+  * serial_fp32 at M = 1 measured 1.098 ms here and 0.862 ms in step 02 on the same node (other process);
+    the cause (NUMA placement of the weight pages is a guess) is not yet known.

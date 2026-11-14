@@ -1,0 +1,59 @@
+Step 03 -- the adapted midterm FP32 kernel on FFN shapes (development run on the Mac)
+====================================================================================
+Date: 2026-11-13   Machine: Apple M2 Pro (8P + 4E), macOS, not exclusive (background load, see
+  results/02_decomposition/background_load.txt; 8-thread medians vary roughly +-20%)
+Kernel: midterm_fp32 = midterm gemm_simd.c adapted to rectangular shapes (decisions.md D-23, D-31,
+  D-32); on the M2 this is the NEON port of the 4x16 micro-kernel.
+Data: GPT-2 small layer 6 FFN (768 x 3072), captured activations. Warm cache, one variant per process.
+Script: 03_midterm_fp32.sh   Commands: commands.txt   Logs: logs/
+CSVs: tile_sweep.csv, compare.csv   Tables: tile_sweep_table.txt, compare_table.txt (with stage times)
+
+A) Tile sweep (midterm_fp32, median ms; full table in tile_sweep_table.txt)
+     M  thr   t16     t32     t48     t64     t96     t128    t256    best
+     1   1    0.954   0.764   0.754   0.829   0.971   0.988   1.120   48
+     1   8    0.201   0.221   0.196   0.228   0.246   0.259   0.396   48
+     8   8    0.346   0.365   0.310   0.305   0.285   0.298   0.436   96
+    64   8    2.509   2.541   2.206   2.140   2.317   2.121   2.560   128
+   256   1   46.519  38.767  39.172  38.291  36.998  36.795  35.851   256
+   256   8    8.566   6.798   6.397   5.959   5.841   6.032   9.057   96
+  * No single tile is best: small tiles win at M = 1, large tiles at M = 256 on one thread, mid-size
+    tiles with 8 threads.
+  * The midterm's Rome-tuned tile (256) is the worst choice at M = 256 with 8 threads (9.06 vs 5.84 ms):
+    with tile 256 the 256 x 3072 output has only 1 x 12 = 12 tiles for 8 threads (static schedule ->
+    4 threads do 2 tiles, 4 do 1). Square N = 2048-4096 has hundreds of tiles, so the midterm never
+    saw this. The Turin-tuned tile (48) is near-best at M = 1 on this machine.
+
+B) Same-session comparison (median ms; x = speedup vs serial_fp32 at the same M)
+                     serial_fp32   midterm_fp32 (tile 64)        opt_int8 (SMMLA, auto)
+     M                1 thr        1 thr    8 thr   best         1 thr    8 thr   best
+     1                0.342        0.849    0.204   0.204 (8)    0.178    0.123   0.090 (4)
+     8                2.887        1.620    0.486   0.486 (8)    0.530    0.227   0.194 (4)
+    64               23.696       10.008    2.087   1.960 (12)   4.286    1.108   1.108 (8)
+   256               92.524       37.671    5.910   5.910 (8)   16.397    2.554   2.554 (8)
+
+  Optimised INT8 vs optimised FP32 (opt_int8 / midterm_fp32):
+     same thread count:   M=1: 4.8x (1 thr), 1.7x (8 thr);  M=8: 3.1x, 2.1x;  M=64: 2.3x, 1.9x;  M=256: 2.3x, 2.3x
+     best vs best:        M=1: 2.3x;  M=8: 2.5x;  M=64: 1.8x;  M=256: 2.3x
+  -> Against a tuned FP32 kernel, INT8 gives ~2-2.5x on this machine -- not the 36x seen against the
+     naive serial loop (step 02). This is the comparison the report should lead with.
+
+  The midterm kernel at M = 1 is 2.5x SLOWER than the naive serial loop (0.849 vs 0.342 ms, 1 thread):
+     its 4x16 micro-kernel needs 4 rows, so a single row runs the edge code, which for each 4-wide
+     column strip walks down k with stride ldb -- one 16-byte load per 12 KB row of B -- whereas the
+     naive i-k-j loop streams each row of B contiguously. A kernel built for square, compute-bound
+     GEMM is the wrong shape for decode (M = 1). From M = 8 up it is 1.8-2.5x faster than naive on one
+     thread (M=256: 37.7 vs 92.5 ms, ~64 GFLOP/s).
+
+  Scaling: midterm_fp32 at M = 256 reaches 15.7x over serial_fp32 at 8 threads (efficiency vs its
+     own 1-thread run 0.80); at M = 1, 1 -> 8 threads gives 4.2x only because its 1-thread run is so
+     slow. opt_int8 at M = 1 and M = 8 is fastest with 4 threads (8 threads slower), as in step 02.
+
+Caveats
+  * Mac development numbers (background load, no pinning, mixed P/E cores at 12 threads).
+  * midterm_fp32 on the M2 is the NEON port; on x86 nodes it runs the original AVX2 micro-kernel.
+  * Warm cache; opt_int8 uses the default (lossy) quantisation -- accuracy is a separate step.
+
+Follow-ups
+  * Repeat A and B on ARC (Rome: tile 256 tuned; Turin: tile 48 tuned) with exclusive nodes.
+  * For the report's best FP32 baseline at each M, use the per-M best tile from sweep A (or OpenBLAS
+    on ARC, whichever is faster).

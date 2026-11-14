@@ -1,0 +1,8 @@
+build/
+build-x86/
+build-*/
+.venv/
+data/
+__pycache__/
+*.old-*/
+.DS_Store

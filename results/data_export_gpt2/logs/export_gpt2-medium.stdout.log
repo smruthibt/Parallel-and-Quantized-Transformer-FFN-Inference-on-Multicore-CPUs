@@ -1,0 +1,4 @@
+gpt2-medium layer  0: d_model=1024 d_ff=4096 tokens=256 |x|max=3.35 |x|p99.9=1.43 (max/p99.9 ratio 2.3x)
+gpt2-medium layer 12: d_model=1024 d_ff=4096 tokens=256 |x|max=9.62 |x|p99.9=1.41 (max/p99.9 ratio 6.8x)
+gpt2-medium layer 23: d_model=1024 d_ff=4096 tokens=256 |x|max=6.32 |x|p99.9=2.82 (max/p99.9 ratio 2.2x)
+wrote 3 layer(s) to data/gpt2-medium

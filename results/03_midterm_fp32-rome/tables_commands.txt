@@ -1,0 +1,3 @@
+$ python3 scripts/summarize.py results/03_midterm_fp32-rome/tile_sweep.csv > results/03_midterm_fp32-rome/tile_sweep_table.txt
+$ python3 scripts/summarize.py results/03_midterm_fp32-rome/compare.csv --stages > results/03_midterm_fp32-rome/compare_table.txt
+$ python3 scripts/best_table.py results/03_midterm_fp32-rome/compare.csv --variants serial_fp32\,midterm_fp32\,openblas\,opt_int8 --ratio midterm_fp32/opt_int8 --ratio openblas/opt_int8 > results/03_midterm_fp32-rome/best_table.txt

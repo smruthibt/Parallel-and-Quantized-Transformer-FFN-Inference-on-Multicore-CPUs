@@ -1,0 +1,13 @@
+Verbatim copy of the midterm GEMM project, for reference only (not compiled by this project's Makefile).
+
+Copied: 2026-11-13 from arc.csc.ncsu.edu:~/midterm/GEMM/ (include/, src/, tools/, Makefile, README.md)
+Method: ssh arc.csc.ncsu.edu 'cd ~/midterm/GEMM && tar cf - include src tools Makefile README.md' | tar xf - -C midterm_ref
+Files are unmodified.
+
+Used by: src/gemm_midterm.cpp adapts src/gemm_simd.c (Part 1d) as the optimised FP32 baseline
+(variant midterm_fp32). Changes are listed at the top of src/gemm_midterm.cpp and in decisions.md
+D-23, D-31, D-32, D-33.
+
+Midterm-tuned tile sizes (from ~/gemm-runs/*/summary.csv on ARC, stage "simd", 16 threads):
+  full-01 (Rome, AMD EPYC 7302P)  tile 256: 566 GFLOP/s at N=2048, 532 at N=4096
+  turin-full-01 (Turin)           tile 48 : 725 GFLOP/s at N=2048, 608 at N=4096

@@ -1,0 +1,10 @@
+$ ./build/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,64 --threads=1\,8 --reps=30 --warmup=5 --stages --label=mac --variants=openblas --csv=results/01_openblas_interference/alone.csv
+  -> exit 0  [logs/alone.*.log]
+$ ./build/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,64 --threads=1\,8 --reps=30 --warmup=5 --stages --label=mac --variants=all --csv=results/01_openblas_interference/all_variants.csv
+  -> exit 0  [logs/all_variants.*.log]
+$ ./build/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,64 --threads=1\,8 --reps=30 --warmup=5 --stages --label=mac --variants=all --csv=results/01_openblas_interference/all_variants_repeat.csv
+  -> exit 0  [logs/all_variants_repeat.*.log]
+$ env KMP_BLOCKTIME=0 ./build/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,64 --threads=1\,8 --reps=30 --warmup=5 --stages --label=mac --variants=parallel_int8\,openblas --csv=results/01_openblas_interference/kmp_blocktime0.csv
+  -> exit 0  [logs/kmp_blocktime0.*.log]
+$ env OMP_WAIT_POLICY=passive ./build/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,64 --threads=1\,8 --reps=30 --warmup=5 --stages --label=mac --variants=parallel_int8\,openblas --csv=results/01_openblas_interference/wait_passive.csv
+  -> exit 0  [logs/wait_passive.*.log]

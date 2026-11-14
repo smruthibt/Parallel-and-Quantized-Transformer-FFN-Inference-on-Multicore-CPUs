@@ -1,0 +1,418 @@
+# Decisions log
+
+Every meaningful choice made while writing or changing code is recorded here,
+in the same change as the code. Superseded entries are kept and marked
+"Replaced by D-NN".
+
+## Template
+
+```
+### D-NN: <short title>
+- **Date:** YYYY-MM-DD
+- **Status:** Active | Replaced by D-NN | Pending (<what is missing>)
+- **Area:** <files / component>
+- **Decision:** <what was chosen>
+- **Alternatives:** <what else was considered and why not>
+- **Trade-off accepted:** <what we give up>
+- **Source:** <user | teammate | professor | proposal | course handout | documentation (<which>) |
+              measured (results/<step>) | inferred (my reasoning, not verified)>
+```
+
+---
+
+### D-01: Project scope — INT8 FFN study built on the midterm's FP32 work
+- **Date:** 2026-11-13
+- **Status:** Active
+- **Area:** whole project
+- **Decision:** Study INT8 vs FP32 GPT-2 FFN inference on multicore CPUs, explaining which hardware limit INT8 relieves at each token count, how kernel / data layout / parallel decomposition must change, and the accuracy cost (FFN error and GPT-2 perplexity). FP32 optimisation is not re-derived: the midterm's optimised kernel and OpenBLAS are the FP32 baselines. Attention is a stretch goal.
+- **Alternatives:** Pivot to attention (more novel, more new code, leaves the professor's comment unanswered); keep the proposal unchanged (overlaps midterm problem 1).
+- **Trade-off accepted:** FFN GEMMs still resemble the midterm; novelty rests on the INT8-specific analysis.
+- **Source:** user + teammate (2026-11-13); professor's comment on the proposal (2026-09-29) about overlap with midterm problem 1.
+
+### D-02: C++17 + OpenMP + plain Makefile
+- **Date:** 2026-11-13
+- **Status:** Active
+- **Area:** `Makefile`, all sources
+- **Decision:** C++17, OpenMP, one Makefile. macOS: Apple clang + Homebrew libomp (`-Xpreprocessor -fopenmp`). Linux/ARC: `-fopenmp` with the system/module compiler. `OPENMP=0` and `OPENBLAS=0` switches; `BUILD=` for side-by-side builds (e.g. x86 under Rosetta).
+- **Alternatives:** CMake (heavier; OpenMP discovery on macOS needs hints anyway); C (the midterm language — templates make the shared FP32/INT8 loop of D-04 simpler in C++).
+- **Trade-off accepted:** Midterm C code has to be adapted, not linked unchanged.
+- **Source:** proposal (C++ + OpenMP); Makefile over CMake inferred (midterm also used Make).
+
+### D-03: FP32 / basic-INT8 weights stored [K, N] row-major (GPT-2 Conv1D layout)
+- **Date:** 2026-11-13
+- **Status:** Active
+- **Area:** `scripts/export_gpt2.py`, `src/gemm_basic.cpp`
+- **Decision:** Keep HuggingFace Conv1D layout (`W1` = [d_model, d_ff], `W2` = [d_ff, d_model]); y = x·W + b.
+- **Alternatives:** nn.Linear layout [out, in] (would need a transpose at export; makes the FP32 kernel a reduction, see D-05).
+- **Trade-off accepted:** The optimised INT8 kernels need a one-time repack to [N, K] (D-11).
+- **Source:** inferred.
+
+### D-04: One i-k-j loop template for FP32 and basic INT8
+- **Date:** 2026-11-13
+- **Status:** Active
+- **Area:** `src/gemm_basic.cpp` (`ikj_block`)
+- **Decision:** `serial_fp32`/`parallel_fp32` and `serial_int8`/`parallel_int8` instantiate the same template; only element types differ (float/float/float vs int8/int8/int32).
+- **Alternatives:** Separate hand-written loops.
+- **Trade-off accepted:** Neither is a tuned kernel; tuned versions are separate variants (midterm FP32 kernel, OpenBLAS, `opt_int8`).
+- **Source:** inferred (experimental control: isolates the data-type effect from the optimisation effect).
+
+### D-05: `-ffp-contract=fast` explicitly, no `-ffast-math`
+- **Date:** 2026-11-13
+- **Status:** Active
+- **Area:** `Makefile`
+- **Decision:** Allow FMA contraction on every compiler; never enable `-ffast-math`. The i-k-j loop vectorises over j without reassociating any floating-point sum.
+- **Alternatives:** Compiler default (GCC in ISO mode `-std=c++17` does not contract; clang does — FP32 kernels would differ between the Mac and ARC); `-ffast-math` (lets the compiler reorder FP sums, changes numerics).
+- **Trade-off accepted:** FP32 results round once per multiply-add (≈1e-7 differences vs a non-FMA reference).
+- **Source:** documentation (GCC manual, `-ffp-contract` defaults — from memory, not re-checked); not yet verified on ARC's GCC.
+
+### D-06: OpenMP `schedule(runtime)`, normalised to static
+- **Date:** 2026-11-13
+- **Status:** Active
+- **Area:** `src/gemm_basic.cpp`, `src/gemm_int8_opt.cpp`, `src/sysinfo.cpp` (`normalize_omp_schedule`)
+- **Decision:** GEMM tile loops use `schedule(runtime)`; at start-up the program sets the runtime schedule to `static` unless `OMP_SCHEDULE` is set. The schedule in use is printed and stored in every CSV row.
+- **Alternatives:** Hard-coded `schedule(static)` (no way to study dynamic/guided without recompiling).
+- **Trade-off accepted:** Tiny dispatch overhead of runtime scheduling.
+- **Source:** documentation (libgomp's default run-sched-var is `dynamic,1`, LLVM libomp's is `static` — from memory; the printed schedule confirms what each machine uses).
+
+### D-07: Dynamic activation quantisation inside the timed path; weight quantisation timed separately
+- **Date:** 2026-11-13
+- **Status:** Active
+- **Area:** `src/ffn.cpp`, `src/quant.cpp`
+- **Decision:** Activation ranges are computed from each input at run time and their cost (quantise X, dequantise, requantise H) is in the timed inference. Weight quantisation + packing happens once in the `FFNRunner` constructor and is reported as `prep_ms`.
+- **Alternatives:** Static (calibrated) activation scales — cheaper, but needs a calibration set.
+- **Trade-off accepted:** Per-tensor dynamic scales need a reduction over the whole activation (a synchronisation point).
+- **Source:** proposal §4.2 ("include activation quantization, requantization, and dequantization in timed inference; report one-time weight preparation separately").
+
+### D-08: Symmetric INT8 weights restricted to [-127, 127]
+- **Date:** 2026-11-13
+- **Status:** Active
+- **Area:** `src/quant.cpp`
+- **Decision:** Weight q = clamp(round(w/s), -127, 127); symmetric activations also clamp to -127. Asymmetric activations use the full [-128, 127].
+- **Alternatives:** Full [-128, 127] for weights.
+- **Trade-off accepted:** One code (of 256) unused.
+- **Source:** inferred — required by the x86 sign trick (D-13: negating -128 overflows) and keeps the range symmetric.
+
+### D-09: Default quantisation = per-channel weights, symmetric per-tensor activations
+- **Date:** 2026-11-13
+- **Status:** Active (expected to be revisited by the accuracy experiment)
+- **Area:** `include/quant.h` (`QuantConfig` defaults)
+- **Decision:** Defaults as above; per-tensor weights, per-token activations and asymmetric activations are CLI options (`--wq`, `--agran`, `--aq`).
+- **Alternatives:** Per-token activations as default.
+- **Trade-off accepted:** On real GPT-2 data the default is lossy: layer 0 rel-L2 8.6e-2 vs PyTorch (results/00_build_and_tests, test log); layer 6 ≈0.2–0.27 in a first smoke run (not saved — to be re-measured in the accuracy step). Outlier activations dominate per-tensor scales.
+- **Source:** inferred (simplest common baseline) + measured (results/00_build_and_tests).
+
+### D-10: Asymmetric activations via zero point + weight column sums
+- **Date:** 2026-11-13
+- **Status:** Active
+- **Area:** `src/quant.cpp`, `include/gemm.h` (`Epilogue`)
+- **Decision:** x ≈ s(q - z); y = s_x·s_w·(Σ q_x q_w − z·Σ_k q_w) + b with Σ_k q_w precomputed per output column. The range always includes 0 so 0 is exact. Granularity per tensor or per token.
+- **Alternatives:** uint8 activations (would need different kernels per ISA).
+- **Trade-off accepted:** One extra int32 multiply-subtract per output in the epilogue; N int32 column sums stored.
+- **Source:** inferred (standard zero-point formulation).
+
+### D-11: Packed weight layouts for the optimised INT8 kernels
+- **Date:** 2026-11-13
+- **Status:** Active
+- **Area:** `src/gemm_int8_opt.cpp` (`pack_b`)
+- **Decision:** Scalar / NEON SDOT / x86: Bᵀ as [Np, Kp] (each output column's K values contiguous). NEON SMMLA: pairs of Bᵀ rows interleaved in 8-byte chunks (the 2×8 operand layout SMMLA reads). Kp = K rounded up to 32, Np = N rounded up to the kernel's NR, zero padded. Activations are stored with the same padded K.
+- **Alternatives:** Keep [K, N] (dot-product instructions reduce along K in groups of 4/8 bytes, so [K, N] would need gathers).
+- **Trade-off accepted:** One-time repack (in `prep_ms`); activations padded to Kp (no padding for GPT-2 sizes, which are multiples of 32).
+- **Source:** documentation (instruction semantics: ARM ACLE `vdotq_s32`, `vmmlaq_s32`; Intel intrinsics guide `vpmaddubsw`, `vpdpbusd`) — from memory; correctness verified by bit-exact tests (results/00_build_and_tests).
+
+### D-12: Micro-kernel register blocking (MR × NR)
+- **Date:** 2026-11-13
+- **Status:** Active (not tuned)
+- **Area:** `src/gemm_int8_opt.cpp`
+- **Decision:** SDOT 4×4 (16 accumulators), SMMLA 4×8 (8 accumulators of 2×2), x86 2×4 (8 accumulators), scalar 4×4.
+- **Alternatives:** Larger blocks (more reuse, register pressure), smaller (less reuse).
+- **Trade-off accepted:** Sizes chosen from register counts (32 NEON / 16 AVX2 vector registers), not measured; rows beyond M are fed from a zero row (wasted work when M < MR, e.g. 3/4 of the SDOT work at M = 1).
+- **Source:** inferred.
+
+### D-13: x86 signed×signed INT8 via |a| · sign(b, a)
+- **Date:** 2026-11-13
+- **Status:** Active
+- **Area:** `src/gemm_int8_opt.cpp` (`uk_x86_2x4`)
+- **Decision:** `vpmaddubsw`/`vpdpbusd` multiply unsigned×signed bytes, so use `abs(a)` and `sign(b, a)`. `vpmaddubsw` saturates its int16 pair sums, but |a| ≤ 128 and |b| ≤ 127 give ≤ 32512 < 32767.
+- **Alternatives:** Shift activations by +128 and subtract 128·Σb (pair sums reach 2·255·127 = 64770 → saturates on AVX2).
+- **Trade-off accepted:** Two extra instructions (abs once per row, sign per row×column pair) per 32 bytes.
+- **Source:** inferred (saturation arithmetic); verified bit-exact under Rosetta 2 (results/00_build_and_tests).
+
+### D-14: VNNI path = 256-bit `vpdpbusd` (AVX512-VNNI+VL or AVX-VNNI)
+- **Date:** 2026-11-13
+- **Status:** Active — tested 2026-11-13 on ARC turin (results/00_build_and_tests-turin: bit-exact, 1923 checks). Measured to be slow: 85 GOP/s on one Zen 5 core, only 1.1–1.8× faster than the best FP32 for M ≥ 8 (results/02_decomposition-turin, results/03_midterm_fp32-turin). Kernel redesign pending.
+- **Area:** `src/gemm_int8_opt.cpp` (`dot_acc`)
+- **Decision:** When compiled with VNNI, replace `vpmaddubsw + vpmaddwd + vpaddd` by one `vpdpbusd` on 256-bit registers; everything else identical to the tested AVX2 kernel.
+- **Alternatives:** 512-bit AVX-512 kernel (needs a mask-based sign trick — AVX-512 has no `vpsignb` — and a separate untested code path).
+- **Trade-off accepted:** Does not use 512-bit width on CPUs that have it. No local hardware runs this path (Rosetta 2 emulates AVX2 only); must be validated on an ARC VNNI node with `ffn_test`.
+- **Source:** inferred.
+
+### D-15: Fused dequantise + bias + GELU epilogue in `opt_int8`
+- **Date:** 2026-11-13
+- **Status:** Active
+- **Area:** `src/gemm_int8_opt.cpp`, `src/ffn.cpp`
+- **Decision:** `opt_int8` applies the epilogue while each micro-tile is in registers (no int32 M×N buffer). `--no-fuse` restores the separate pass for comparison.
+- **Alternatives:** Separate pass only (basic INT8 does this).
+- **Trade-off accepted:** GELU time is attributed to `gemm1` when fused.
+- **Source:** inferred.
+
+### D-16: GELU = tanh approximation (`gelu_new`)
+- **Date:** 2026-11-13
+- **Status:** Active
+- **Area:** `include/common.h`
+- **Decision:** 0.5·x·(1 + tanh(√(2/π)(x + 0.044715x³))), scalar `std::tanh`.
+- **Alternatives:** erf-based GELU (not what GPT-2 uses); vectorised tanh approximation (faster, changes numerics).
+- **Trade-off accepted:** `std::tanh` is not vectorised — bias+GELU is visible in stage timings at large M.
+- **Source:** GPT-2 config `activation_function = "gelu_new"` (checked by `export_gpt2.py`); measured agreement with PyTorch 5.8e-7 rel-L2 (results/00_build_and_tests).
+
+### D-17: Element-wise stages parallelised over (row, 256-column chunk) above 8192 elements
+- **Date:** 2026-11-13
+- **Status:** Active (threshold not yet measured)
+- **Area:** `src/quant.cpp` (`g_par_threshold`, `kColChunk`)
+- **Decision:** Bias/GELU, quantise, dequantise use `collapse(2)` over rows × 256-column chunks so M = 1 still parallelises; they fork threads only when M·N ≥ 8192 (`--par-threshold`).
+- **Alternatives:** Parallel over rows only (no parallelism at M = 1); always fork.
+- **Trade-off accepted:** 8192 is a guess; to be checked against the measured fork/join cost (`ffn_bench --omp-overhead`).
+- **Source:** inferred.
+
+### D-18: Data — GPT-2 small layers 0/6/11, 256 captured tokens
+- **Date:** 2026-11-13
+- **Status:** Active
+- **Area:** `scripts/export_gpt2.py`, `data/`
+- **Decision:** Export FP32 FFN weights and the FFN input/output of a real forward pass over a fixed public-domain text (Dickens, Austen, Melville), 256 tokens, for the first, middle and last layer. GPT-2 medium uses the same script (`--model gpt2-medium`).
+- **Alternatives:** Synthetic inputs only (kept for debugging via `--synthetic`).
+- **Trade-off accepted:** One text; per-layer results may vary with input. Layer 6 has a 5.8× max/p99.9 activation outlier ratio (results/data_export_gpt2).
+- **Source:** proposal §3 (GPT-2 small/medium, 1–256 tokens); layers and text inferred.
+
+### D-19: Python environment — uv venv, Python 3.12
+- **Date:** 2026-11-13
+- **Status:** Active
+- **Area:** `.venv/`
+- **Decision:** `uv venv --python 3.12` with torch 2.15, transformers 5.23, numpy 2.5, matplotlib.
+- **Alternatives:** System Python 3.14 (wheel availability risk).
+- **Trade-off accepted:** ~1 GB local environment.
+- **Source:** inferred.
+
+### D-20: Own deterministic RNG for synthetic data
+- **Date:** 2026-11-13
+- **Status:** Active
+- **Area:** `include/common.h` (`Rng`)
+- **Decision:** splitmix64 + Box–Muller.
+- **Alternatives:** `std::normal_distribution` (implementation-defined: libc++ on the Mac and libstdc++ on ARC would generate different "fixed" inputs).
+- **Trade-off accepted:** None significant.
+- **Source:** inferred.
+
+### D-21: Timing methodology
+- **Date:** 2026-11-13
+- **Status:** Active
+- **Area:** `src/bench_main.cpp`
+- **Decision:** Per configuration: `--warmup` untimed runs, then `--reps` timed runs; report median, p10, p90, mean, std, min, CV. Warm caches by default; `--flush=MB` touches a large buffer on all cores before each timed run.
+- **Alternatives:** Mean only (sensitive to outliers); always cold (unrealistic for repeated layers within one model? — both are reported).
+- **Trade-off accepted:** Warm-cache single-layer numbers favour INT8 more than a full model would: one GPT-2 small FFN layer is 18.9 MB in FP32 but 4.7 MB in INT8, so INT8 weights can stay cache-resident between repetitions. Final runs should include `--flush`.
+- **Source:** inferred.
+
+### D-22: Error references — serial FP32 output and PyTorch output
+- **Date:** 2026-11-13
+- **Status:** Active
+- **Area:** `src/bench_main.cpp`
+- **Decision:** Every run reports rel-L2 and max-abs error vs the serial FP32 output (same inputs) and vs the PyTorch FFN output captured at export.
+- **Alternatives:** FP64 reference only (used in unit tests).
+- **Trade-off accepted:** FFN output error is not model quality — perplexity is a separate step (D-01).
+- **Source:** proposal §4.4.
+
+### D-23: FP32 optimised baseline = adapted midterm kernel + OpenBLAS
+- **Date:** 2026-11-13
+- **Status:** Active (implemented 2026-11-13 after the VPN was reconnected; earlier the same day the copy was blocked by `arc.csc.ncsu.edu` returning NXDOMAIN)
+- **Area:** `src/gemm_midterm.cpp`, `midterm_ref/` (verbatim copy, see `midterm_ref/PROVENANCE.txt`), variant `midterm_fp32`
+- **Decision:** Adapt the midterm `gemm_simd.c` (square, C += A·B, n a multiple of 32) to rectangular M×K×N with M down to 1. Kept unchanged: tile³ blocking, `collapse(2) schedule(static)` over 2-D C tiles, in-order k blocks, the 4×16 FMA micro-kernel, the edge code. Changes: separate leading dimensions; per-tile zeroing (D-32); NEON port (D-31).
+- **Alternatives:** Use only OpenBLAS as optimised FP32 (loses the "built on the midterm" link); call the midterm `gemm()` unchanged on padded square matrices (pads M = 1 to 768+, absurd cost).
+- **Trade-off accepted:** On the M2 the variant runs a port, not the code that was graded; on x86 it runs the midterm micro-kernel as written.
+- **Source:** user + teammate; midterm code read from ARC `~/midterm/GEMM/src/gemm_simd.c`.
+
+### D-24: Test invariants
+- **Date:** 2026-11-13
+- **Status:** Active
+- **Area:** `src/test_main.cpp`
+- **Decision:** All INT8 GEMMs (basic, every packed kernel, all decompositions, thread counts 1/2/3/4/7/max) must equal an int64 reference bit for bit; the INT8 FFN output must be bit-identical across kernels, fusion and thread counts; parallel FP32 must be bit-identical to serial FP32; FP32 FFN within 1e-5 rel-L2 of FP64; INT8 FFN within 5e-2 (synthetic) / 0.25 (GPT-2 layer 0).
+- **Alternatives:** Tolerance-only checks (would hide indexing bugs that happen to be small).
+- **Trade-off accepted:** Bit-exact FP32 checks depend on D-05 (same contraction in serial and parallel code).
+- **Source:** inferred (integer accumulation is exact and associative); verified results/00_build_and_tests (2403 checks native, 376 under Rosetta, including the midterm kernel: bit-identical to serial FP32 for tiles 16/48/64/256 at every thread count, AVX2 original and NEON port).
+
+### D-25: OpenBLAS reference build on macOS
+- **Date:** 2026-11-13
+- **Status:** Active
+- **Area:** `Makefile`, `src/ffn.cpp`
+- **Decision:** Use Homebrew OpenBLAS 0.3.29 (DYNAMIC_ARCH, USE_OPENMP, selects `neoversen1` kernels on the M2). It links GCC's libgomp while our code uses LLVM libomp — two OpenMP runtimes in one process. Thread count set per configuration with `openblas_set_num_threads`.
+- **Alternatives:** Apple Accelerate (not OpenBLAS, which the proposal names); building OpenBLAS against libomp.
+- **Trade-off accepted:** OpenBLAS multi-threaded timings on the Mac are bimodal (M = 64, 8 threads, run alone: median 24.6 ms, p10 2.9 ms, p90 46 ms). The two-runtime interference hypothesis was not supported — the worst run had no libomp work before it. Mac OpenBLAS numbers are not reported; measure it on ARC (D-28).
+- **Source:** measured (`otool -L`, `openblas_get_config()`; results/01_openblas_interference).
+
+### D-26: One variant per process for final measurements
+- **Date:** 2026-11-13
+- **Status:** Active
+- **Area:** `scripts/steps/*.sh`
+- **Decision:** Experiment scripts run each variant in its own `ffn_bench` process (CSV rows appended to one file).
+- **Alternatives:** All variants in one process (faster to run).
+- **Trade-off accepted:** More process start-ups (negligible).
+- **Source:** documentation (`getrusage` `ru_maxrss` is a process-lifetime maximum, so per-variant peak memory needs separate processes) + measured: the cross-variant interference that first motivated this was not confirmed (results/01_openblas_interference — OpenBLAS was as erratic alone), so isolation is a precaution, not a demonstrated fix.
+
+### D-27: Default parallel decomposition = `auto`
+- **Date:** 2026-11-13
+- **Status:** Active
+- **Area:** `src/gemm_basic.cpp` (`choose_tiling`)
+- **Decision:** Row blocks first (full-width rows, at most one per thread), then just enough column blocks that the tile count is a multiple of the thread count. `rows` (never split a row) and `tiles` (fine 2-D, ≥4 tiles/thread, ≤512 columns wide) remain selectable with `--decomp`.
+- **Correction (2026-11-13):** This entry first called `rows` "midterm-style". That was wrong — after reading the midterm source, its kernel parallelises over 2-D tile×tile blocks of C (`collapse(2)` over row and column blocks), so at M = 1 it does split columns. `rows` is a generic row-only baseline. The same wording was corrected in `include/gemm.h` and `scripts/steps/02_decomposition.sh`; `results/02_decomposition/summary.txt` carries a correction note.
+- **Alternatives:** `tiles` (first default): good at M = 1 but its narrow column tiles slow the i-k-j kernels (parallel_fp32, M = 256, 1 thread: 118.4 ms vs 93.4 ms auto); `rows`: no speedup at M = 1 (opt_int8 0.180 ms at 1 thread → 0.211 ms at 8).
+- **Trade-off accepted:** One tile per thread → no slack for load imbalance (relevant on the M2's mixed P/E cores beyond 8 threads); `OMP_SCHEDULE=dynamic` with `tiles` is the alternative to measure.
+- **Source:** measured (results/02_decomposition; an earlier ad-hoc run that prompted the change was not saved).
+
+### D-28: Mac numbers are development data; final numbers come from ARC
+- **Date:** 2026-11-13
+- **Status:** Active
+- **Area:** experiment plan
+- **Decision:** Use the M2 Pro for development, correctness and ARM-specific (SDOT/SMMLA) results; report scaling/latency conclusions from exclusive ARC nodes (Rome = AVX2 only; a VNNI partition).
+- **Alternatives:** Mac only.
+- **Trade-off accepted:** macOS has no thread pinning and the M2 Pro mixes 8 performance + 4 efficiency cores; other applications use ~1.3–1.9 cores even with no benchmark running (8-thread medians vary ±20% between equivalent configurations). The load averages in env.txt are not a clean measure of this — they include our own preceding runs.
+- **Source:** measured (results/02_decomposition/background_load.txt, summary.txt caveats) + inferred.
+
+### D-29: Default thread list = 1, 2, 4, …, physical cores
+- **Date:** 2026-11-13
+- **Status:** Active
+- **Area:** `src/bench_main.cpp`, `src/sysinfo.cpp` (`physical_cores`)
+- **Decision:** Powers of two up to the physical core count, plus the count itself (M2 Pro: 1,2,4,8,12; Linux counts unique physical/core ids in /proc/cpuinfo, so SMT siblings are excluded).
+- **Alternatives:** Logical CPUs (would include SMT threads on ARC's x86 nodes).
+- **Trade-off accepted:** On the M2 Pro, 12 threads includes the 4 efficiency cores.
+- **Source:** proposal §4.1 ("1, 2, 4, and additional available physical-core counts").
+
+### D-30: Experiment recording layout
+- **Date:** 2026-11-13
+- **Status:** Active
+- **Area:** `scripts/lib_record.sh`, `scripts/steps/`, `results/`
+- **Decision:** Each experiment is a script `scripts/steps/NN_name.sh` that writes `results/NN_name/` containing: a copy of the script, `commands.txt` (each exact command, shell-quoted, with exit code), `logs/<run>.stdout.log` and `logs/<run>.stderr.log` for every run, `env.txt` (date, host, load, CPU, compiler, sha256 of every source file), the CSVs, and `summary.txt`. Re-running a step moves the old folder aside (`.old-<timestamp>`) instead of deleting it.
+- **Alternatives:** One combined log.
+- **Trade-off accepted:** None significant.
+- **Source:** user (rule 3).
+
+### D-31: NEON port of the midterm 4×16 micro-kernel for Apple Silicon
+- **Date:** 2026-11-13
+- **Status:** Active
+- **Area:** `src/gemm_midterm.cpp` (`MIDTERM_NEON` path)
+- **Decision:** Same 4-row × 16-column shape with 128-bit NEON: 16 `float32x4_t` accumulators (4 per row), B loaded as four 4-wide vectors per k, A broadcast with `vdupq_n_f32`, fused `vfmaq_f32`. The edge loop uses 4-wide NEON vectors where the midterm used 8-wide AVX2. On x86 with AVX2+FMA the midterm intrinsics are used as written.
+- **Alternatives:** Run the midterm code without SIMD on the M2 (scalar edge path only — not a fair "optimised FP32"); exclude midterm_fp32 on the Mac.
+- **Trade-off accepted:** On the M2 the measured kernel is a port, not the graded code; the port keeps the register-blocking idea, not the instruction mix.
+- **Source:** inferred; correctness verified (bit-identical to serial FP32, results/00_build_and_tests).
+
+### D-32: midterm kernel zeroes its own C tiles (`zero_c`)
+- **Date:** 2026-11-13
+- **Status:** Active
+- **Area:** `src/gemm_midterm.cpp`
+- **Decision:** The FFN needs C = A·B, the midterm contract was C += A·B. With `zero_c`, the thread that owns a C tile zeroes it just before its k loop; the accumulate mode is kept (`zero_c = false`) and tested.
+- **Alternatives:** `memset` the whole output before the call (an extra serial pass over M×N); initialise C with the bias (would fold the bias into the GEMM and make its stage times incomparable with the other FP32 variants).
+- **Trade-off accepted:** Zeroing time is counted inside `gemm1`/`gemm2`.
+- **Source:** inferred.
+
+### D-33: midterm tile = `--tile`, default 64; per-machine values from the midterm runs
+- **Date:** 2026-11-13
+- **Status:** Active
+- **Area:** `src/gemm_midterm.cpp` (`g_midterm_tile`), `src/bench_main.cpp` (`--tile`), CSV column `tile`
+- **Decision:** Default 64 (the midterm harness default). The midterm's own tuning chose 256 on Rome and 48 on Turin (`~/gemm-runs/*/summary.csv`, stage simd, 16 threads). ARC runs pass the machine's midterm-tuned tile and also sweep, because the best tile for FFN shapes differs.
+- **Alternatives:** Hard-code one tile.
+- **Trade-off accepted:** One more parameter in every comparison.
+- **Source:** measured (midterm summary.csv on ARC; results/03_midterm_fp32 tile sweep: best tile is 48 at M = 1, 256 at M = 256 on 1 thread, 96 at M = 256 on 8 threads — tile 256 leaves 12 tiles for 8 threads and is the slowest there). ARC (2026-11-13): on rome the Rome-tuned 256 is the slowest or nearly the slowest tile at every FFN shape. At M = 256 on 16 threads it takes 11.90 ms, against 4.28 ms for tile 64, and the best tiles there are 16–64 (results/03_midterm_fp32-rome). On turin, 48 is 3–18% slower than the best tile. Step 03 part B therefore understates the midterm kernel on rome; `scripts/best_vs_best.py` over the sweep is the fair comparison.
+
+### D-34: midterm_fp32 keeps its own decomposition and `schedule(static)`
+- **Date:** 2026-11-13
+- **Status:** Active
+- **Area:** `src/gemm_midterm.cpp`, `src/bench_main.cpp` (CSV `decomp` = `midterm`)
+- **Decision:** `--decomp` and `OMP_SCHEDULE` do not apply to midterm_fp32: it parallelises over tile×tile C blocks with `collapse(2) schedule(static)`, as in the midterm. Its bias/GELU stages use the shared element-wise code (parallel).
+- **Alternatives:** Re-tile the midterm kernel with `choose_tiling` (would no longer be the midterm's design).
+- **Trade-off accepted:** Its parallel behaviour is controlled only by `--tile` and the thread count.
+- **Source:** inferred (faithfulness to the midterm design is the point of this baseline, D-01).
+
+### D-35: ARC runs = one exclusive node per partition, all steps in one job, midterm thread placement
+- **Date:** 2026-11-13
+- **Status:** Active
+- **Area:** `scripts/arc/submit.sh`, `scripts/arc/job.sbatch`
+- **Decision:** For each partition, one Slurm job with `--nodes=1 --ntasks=1 --exclusive --mem=0` builds natively and runs step 00, then the benchmark steps, in order on the same node; the benchmarks are skipped if any step 00 command failed. Environment: `OMP_PLACES=cores OMP_PROC_BIND=spread OMP_DYNAMIC=FALSE`, as in the midterm harness. On rome, node c33 is excluded, as the midterm harness did. First partitions: rome (AMD EPYC 7302P, AVX2, no VNNI; the midterm's main machine) and turin (AVX-512 VNNI; the midterm's second machine).
+- **Alternatives:** One job per step (steps could land on different nodes, so the step 02 and 03 numbers would not be comparable); non-exclusive jobs (other users' jobs would share cores and memory bandwidth); no thread binding (threads migrate; the Mac runs are unbound because macOS has no binding).
+- **Trade-off accepted:** Each job holds a whole node for up to 2 h. Only one node per partition is measured, so node-to-node variation is not. With `spread`, small thread counts are placed far apart (e.g. 2 threads on different CCDs), which gives each thread more L3 than packing them close would.
+- **Source:** midterm harness (`~/midterm/automation/bench.py` on ARC: `--exclusive --mem=0`, the OMP_* settings, and `exclude = "c33"` for rome). Why the midterm excluded c33 is inferred: it is also the A100 GPU node (`a100` partition in `sinfo`).
+
+### D-36: ARC results go to `results/<step>-<partition>/`, builds to `build-<partition>/`
+- **Date:** 2026-11-13
+- **Status:** Active
+- **Area:** `scripts/lib_record.sh` (`STEP_SUFFIX`), `scripts/steps/*.sh` (`BUILD`), `scripts/arc/*`
+- **Decision:** `step_init` appends `$STEP_SUFFIX` to the step folder, and the step scripts take the build folder from `$BUILD`. The ARC job sets `STEP_SUFFIX=-<partition>` and `BUILD=build-<partition>`, because the home directory is shared by all nodes and each partition needs its own `-march=native` build. Slurm job output goes to `results/slurm/ffn-<partition>-<jobid>.out`, and every `sbatch` command line with its job id goes to `results/slurm/submissions.txt`. The project is copied to ARC with `scripts/arc/sync_to_arc.sh` (source, scripts, data; never results or builds) and the results come back with `scripts/arc/fetch_results.sh`. Neither script deletes anything. `env.txt` now also records `$BUILD`, the OMP_*/OPENBLAS_* environment and the loaded modules, and hashes the step and ARC scripts.
+- **Alternatives:** A results tree per machine (`results/rome/02_.../`), which would change the existing paths; running on ARC from a git checkout (the project is not a git repository).
+- **Trade-off accepted:** Mac folders have no suffix, so "no suffix" means the M2 Pro.
+- **Source:** inferred; user rule 3 (every experiment in its own `results/<step>/` folder).
+
+### D-37: On VNNI nodes, also build and test with VNNI disabled
+- **Date:** 2026-11-13
+- **Status:** Active
+- **Area:** `scripts/steps/00_build_and_tests.sh`
+- **Decision:** When `/proc/cpuinfo` lists `avx512_vnni` or `avx_vnni`, step 00 also builds `$BUILD-novnni` with `-march=native -mno-avx512vnni -mno-avxvnni` and runs the tests there. Both x86 INT8 dot-product paths (vpdpbusd, D-14, and maddubs+madd, D-13) are then tested natively on the same machine, and later steps can time them against each other there.
+- **Alternatives:** Runtime dispatch between the two paths (the x86 path is chosen at compile time, `x86_kernel_flavor`, and dispatch would add code); comparing VNNI on turin with AVX2 on rome (different machines confound the instruction with everything else).
+- **Trade-off accepted:** A second build in step 00 (under a minute).
+- **Source:** inferred. GCC 12 on ARC checked: `-march=znver4` defines `__AVX512VNNI__`, and adding `-mno-avx512vnni -mno-avxvnni` leaves no VNNI macro.
+
+### D-38: ARC toolchain = GCC 12.4 + OpenBLAS 0.3.21 modules, built on the compute node
+- **Date:** 2026-11-13
+- **Status:** Active
+- **Area:** `scripts/arc/job.sbatch`, `Makefile` (uses `OPENBLAS_DIR` from the module)
+- **Decision:** `module load gnu12/12.4.0 openblas/0.3.21`, `CXX=g++`, default flags (`-O3 -march=native -ffp-contract=fast`, D-05), compiled inside the job so `-march=native` matches the node. The OpenHPC OpenBLAS links GCC's libgomp, the same OpenMP runtime as our code (on the Mac they differ, D-25). The midterm was built with `gcc -O3 -march=native -std=gnu99`, and GNU C mode contracts FMAs by default, so its FP32 code got FMA contraction too.
+- **Alternatives:** The NVIDIA HPC compilers (`nvhpc` modules; not what the midterm used); a newer GCC (no module available).
+- **Trade-off accepted:** GCC 12 predates Zen 5, so on turin `-march=native` enables the detected ISA features but no Zen 5 tuning (that `znver5` arrived in GCC 14 is from memory, not checked).
+- **Source:** documentation (`module show openblas/0.3.21`; `ldd` of a GCC 12 build: libopenblas + libgomp only); measured (a compile-only check on the login node with `-march=znver4` had 0 warnings); midterm `Makefile` (`midterm_ref/Makefile`).
+
+### D-39: Step 03 part B also times OpenBLAS; tile sweep threads configurable
+- **Date:** 2026-11-13
+- **Status:** Active
+- **Area:** `scripts/steps/03_midterm_fp32.sh`
+- **Decision:** Part B runs the `openblas` variant as a fourth process. The library is the strongest FP32 baseline, and on ARC it is not affected by the Mac's two-runtime setup (D-25, D-38). The sweep thread list comes from `SWEEP_THREADS`: the default `1,8` matches the Mac run, and the ARC job uses `1,8,16` (16 = full node).
+- **Alternatives:** OpenBLAS only in a separate step.
+- **Trade-off accepted:** The Mac run of step 03 (results/03_midterm_fp32) was made with the earlier script, which had no OpenBLAS; its folder keeps a copy of the script it actually ran.
+- **Source:** inferred.
+
+### D-40: Step 04 compares model sizes on the middle layer; summary tables show the FFN shape
+- **Date:** 2026-11-13
+- **Status:** Active
+- **Area:** `scripts/steps/04_model_size.sh`, `scripts/summarize.py`
+- **Decision:** Run the step 03 part B comparison (serial FP32, midterm FP32 with `TILE_B`, opt_int8, OpenBLAS; M = 1..256; default thread list) on GPT-2 small layer 6 and GPT-2 medium layer 12, the middle layer of each and the one with the strongest outliers (5.8× and 6.8×). Both models go into one CSV in one session. `summarize.py` prints a `shape` column (d_model×d_ff) so rows from different weights can be told apart. Its docstring no longer mentions a `--by` option, which was never implemented.
+- **Alternatives:** All three layers of each model. Weight shape, not layer, is what changes performance; the other layers matter for accuracy, which is a separate step.
+- **Trade-off accepted:** The small-model rows repeat step 03 part B, kept so the comparison is within one session.
+- **Source:** inferred; GPT-2 Medium download approved by the user (2026-11-13).
+
+### D-41: On ARC, build without AVX-VNNI when the assembler rejects it; load modules without `set -u`
+- **Date:** 2026-11-13
+- **Status:** Active
+- **Area:** `scripts/arc/job.sbatch`
+- **Decision:** (1) The job test-assembles `{vex} vpdpbusd`. If the assembler rejects it, the job exports `ARCH="-march=native -mno-avxvnni"`, which the Makefile picks up as it does any `ARCH`. AVX512-VNNI stays on, so the x86 kernel still uses `vpdpbusd` in its EVEX encoding, the same 256-bit instruction (D-14). (2) `module load` runs under `set +u`, and the job stops if `OPENBLAS_DIR` is still unset.
+- **Alternatives:** Disable VNNI completely on turin (would lose the path D-37 is meant to test); a newer binutils (no module on ARC); inline assembly that forces the EVEX form (more code for the same result).
+- **Trade-off accepted:** On such toolchains the AVX-VNNI encoding is never built. On a CPU with AVX-VNNI but no AVX512-VNNI, the kernel falls back to maddubs+madd.
+- **Source:** measured (results/00_build_and_tests-turin.old-*: job 341130 on c59, a Zen 5 turin node, failed to build. GCC 12 emitted `{vex} vpdpbusd`, binutils 2.30-128.el8_10 reported "no such instruction". On the login node that assembler accepts `vpdpbusd` and `{evex} vpdpbusd` with ymm operands but rejects `{vex} vpdpbusd`. Separately, Lmod's init failed with "LD_PRELOAD: unbound variable" under `set -u`, so openblas/0.3.21 was not loaded and `cblas.h` was not found. On rome, job 341129 loaded the modules normally.) My login-node compile check (D-38) used `-march=znver4`, which has no AVX-VNNI, so it did not catch this.
+
+### D-42: `scripts/best_table.py` for "1 thread | best thread count" summary tables
+- **Date:** 2026-11-13
+- **Status:** Active
+- **Area:** `scripts/best_table.py`
+- **Decision:** A stdlib script prints, for each FFN shape and M, each variant's 1-thread median and its best median with the thread count, plus requested ratios of the best medians (e.g. `midterm_fp32/opt_int8`). Summaries cite its output file, and the exact command is the file's first line. Rows of one variant with different kernel, decomposition, tile or quantisation are pooled, and `--where COL=VALUE` filters them.
+- **Alternatives:** Ad-hoc inline Python per summary (not reproducible from the results folder).
+- **Trade-off accepted:** "Best over thread counts" hides the thread count's variance; the full tables from `summarize.py` stay next to it.
+- **Source:** inferred; user rule 3 (the commands that produced each result must be saved).
+
+### D-43: Table scripts for every step folder; cache topology in `env.txt`
+- **Date:** 2026-11-13
+- **Status:** Active
+- **Area:** `scripts/make_tables.sh`, `scripts/best_vs_best.py`, `scripts/lib_record.sh`
+- **Decision:** `make_tables.sh <step folders>` regenerates each folder's standard tables from its CSVs: `summarize.py` full tables, and `best_table.py` per decomposition or variant set. It writes the exact commands to `tables_commands.txt` in that folder. `best_vs_best.py <CSVs>` pools CSVs from one machine and one job. For each variant it prints the fastest configuration (any threads, tile, decomposition) and the best-FP32 / best-INT8 ratio. This is the tuned comparison, because the midterm tile in step 03 part B is fixed per machine. On Linux, `env.txt` now also lists each cache level with the CPUs that share one instance (from `/sys/devices/system/cpu/cpu*/cache`), because lscpu on ARC reports only per-instance L3 sizes.
+- **Alternatives:** Inline Python per summary (not reproducible).
+- **Trade-off accepted:** "Fastest configuration" picks the minimum median over many configurations, which is biased slightly low when configurations are close.
+- **Source:** inferred; user rule 3.
+
+### D-44: Version control on GitHub, private while the course runs; what is not committed
+- **Date:** 2026-11-14
+- **Status:** Active
+- **Area:** `.gitignore`, repository github.com/smruthibt/Parallel-and-Quantized-Transformer-FFN-Inference-on-Multicore-CPUs
+- **Decision:** The project is a git repository pushed to that GitHub repo, which is kept private while the course runs because it contains the midterm solution (`midterm_ref/`, `src/gemm_midterm.cpp`) and logs with the ARC username and host names. Not committed: `data/` (161 MB of GPT-2 exports; regenerated with `scripts/steps/data_export_gpt2.sh`, and the sha256 hashes in `results/data_export_gpt2/` identify the exact files), build folders, `.venv/`, `__pycache__/`, `.DS_Store`, and superseded result folders (`results/*.old-*/`).
+- **Alternatives:** A public repo without `midterm_ref/` (the adapted kernel would still be public); committing the old result folders, some of which summaries cite (e.g. the failed turin run in D-41).
+- **Trade-off accepted:** Folders such as `results/00_build_and_tests-turin.old-20261113-232110/` that summaries and D-41 refer to exist only locally (and on ARC), not in the repository.
+- **Source:** user (2026-11-14: make the repo private before pushing; leave out the old result folders).

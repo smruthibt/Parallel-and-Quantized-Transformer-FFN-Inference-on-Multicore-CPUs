@@ -1,0 +1,61 @@
+Step 04 -- model size: GPT-2 small layer 6 vs GPT-2 medium layer 12 (development run on the Mac)
+==============================================================================================
+Date: 2026-11-13   Machine: Apple M2 Pro (8P + 4E), macOS, not exclusive (background load, see
+  results/02_decomposition/background_load.txt; multi-thread medians vary roughly +-20%)
+Data: middle FFN layer of each model, captured activations
+  small  layer 6  : 768 x 3072,  FP32 weights 18.9 MB, INT8 4.7 MB (+ scales)
+  medium layer 12 : 1024 x 4096, FP32 weights 33.6 MB, INT8 8.4 MB (+ scales)
+Variants: serial_fp32 (naive i-k-j), midterm_fp32 (tile 64, NEON port), openblas (Homebrew 0.3.29),
+  opt_int8 (SMMLA, auto decomposition, fused; per-channel weights, sym per-tensor activations)
+Settings: M = 1, 8, 32, 64, 128, 256; threads 1, 2, 4, 8, 12; 20 reps, 3 warm-up, warm cache,
+  one variant per process (decisions.md D-26, D-40)
+Script: 04_model_size.sh   Commands: commands.txt   Logs: logs/   CSV: model_size.csv
+Tables: model_size_table.txt, model_size_table_stages.txt (python3 scripts/summarize.py ... [--stages]),
+  best_table.txt (python3 scripts/best_table.py, exact command on its first line)
+
+Median ms: "1 thr | best (threads)"
+  small 768 x 3072
+     M     serial_fp32       midterm_fp32         openblas           opt_int8        int8 vs midterm (best/best)
+     1   0.357            0.831 | 0.206 (8)   0.461 | 0.398 (12)   0.168 | 0.079 (4)      2.6x
+     8   2.982            1.500 | 0.312 (8)   1.458 | 1.124 (2)    0.531 | 0.208 (4)      1.5x
+    32  11.659            5.207 | 1.130 (12)  2.666 | 1.735 (2)    2.103 | 0.544 (8)      2.1x
+    64  24.351            9.965 | 1.702 (8)   4.031 | 2.663 (12)   4.310 | 1.096 (12)     1.6x
+   128  46.557           18.880 | 3.550 (12)  7.418 | 5.012 (8)    8.561 | 1.879 (12)     1.9x
+   256  91.380           38.551 | 7.022 (12) 14.892 | 9.139 (8)   16.300 | 2.549 (8)      2.8x
+  medium 1024 x 4096
+     1   0.623            2.758 | 1.053 (4)   0.943 | 0.908 (12)   0.295 | 0.114 (4)      9.3x
+     8   5.217            4.661 | 0.950 (12) 21.596 | 2.021 (8)    0.830 | 0.290 (4)      3.3x
+    32  20.895           11.459 | 3.133 (12)  3.970 | 2.642 (8)    3.276 | 0.939 (8)      3.3x
+    64  42.040           19.837 | 3.063 (12)  6.424 | 4.481 (8)    6.780 | 1.362 (12)     2.2x
+   128  83.889           36.507 | 6.130 (8)  11.560 | 8.049 (8)   13.779 | 2.038 (8)      3.0x
+   256 167.870           74.860 |11.821 (12) 24.456 |16.974 (8)   25.758 | 3.894 (8)      3.0x
+
+Observations
+  1. The INT8 advantage over the tuned FP32 kernel grows with model size: best-vs-best opt_int8 /
+     midterm_fp32 is 1.5-2.8x on small and 2.2-3.3x on medium for M >= 8 (M = 256: 2.8x -> 3.0x;
+     1 thread at M = 256: 2.4x -> 2.9x). Inferred reason, to be tested on ARC with --flush: the 33.6 MB
+     FP32 medium layer no longer stays in on-chip cache between calls, while the 8.4 MB INT8 copy does.
+  2. Decode (M = 1) on one thread is limited by streaming the weights for FP32 and not for INT8:
+        serial_fp32: 18.9 MB in 0.357 ms = 53 GB/s; 33.6 MB in 0.623 ms = 54 GB/s (time scales with bytes)
+        opt_int8   :  4.7 MB in 0.168 ms = 28 GB/s;  8.4 MB in 0.295 ms = 28 GB/s
+     INT8 moves 4x fewer bytes but is only 2.1x faster on one thread. The 4x8 SMMLA kernel spends
+     3 of its 4 rows on zero padding at M = 1 (step 02, decisions.md D-12), so it does not reach the
+     bandwidth limit -- the single-row kernel follow-up applies to both models.
+  3. The midterm kernel's M = 1 problem (step 03) is worse on medium: 4.4x slower than the naive loop
+     on 1 thread (2.758 vs 0.623 ms) because its edge code walks down B with a 16 KB stride (one row
+     of the 1024 x 4096 W1). The 9.3x INT8 lead at M = 1 is mostly this weakness, not INT8 --
+     against the naive FP32 loop (the best FP32 at M = 1 here) opt_int8 is 0.623 / 0.114 = 5.5x.
+  4. OpenBLAS on the Mac is again bimodal (medium M = 8, 1 thread: median 21.6 ms, p10 7.7, p90
+     41.0 ms) -- not used for conclusions (decisions.md D-25). The ARC run is the OpenBLAS reference.
+  5. Error (same quantisation for both models), rel-L2 vs FP32:
+        small  layer 6 : 0.273 at M = 1, 0.211 at M = 256
+        medium layer 12: 0.541 at M = 1, 0.169 at M = 256
+     The single first token of medium layer 12 is badly represented by one per-tensor activation
+     scale. Which tensor causes it (the FFN input X or the GELU output H) is a question for the
+     accuracy step.
+
+Caveats
+  * Mac development numbers (background load, no pinning, 12 threads includes E cores). Single runs
+    vary (midterm_fp32 medium M = 1, 1 thread: p10-p90 2.36-3.24 ms).
+  * Warm cache. Observation 1's cache explanation is a hypothesis until the --flush runs.
+  * The ARC jobs submitted alongside this run (results/04_model_size-rome, -turin) repeat this step.

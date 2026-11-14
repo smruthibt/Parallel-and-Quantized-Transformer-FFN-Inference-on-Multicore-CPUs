@@ -1,0 +1,41 @@
+Step 02 -- parallel decomposition of the FFN GEMMs on ARC turin (exclusive node)
+================================================================================
+Date: 2026-11-13   Job 341131, node c59 (see 00_build_and_tests-turin/summary.txt for the machine:
+  EPYC 9115, Zen 5, 16 cores, 1 NUMA node, L2 1 MB/core, L3 32 MB per instance (lscpu), AVX-512 with VNNI)
+Settings: as the Mac and rome runs: GPT-2 small layer 6, M = 1..256, threads 1, 2, 4, 8, 16; 20 reps,
+  3 warm-up, warm cache, one variant per process; OMP_PLACES=cores OMP_PROC_BIND=spread.
+  opt_int8 = x86 kernel with 256-bit vpdpbusd (AVX512-VNNI), same quantisation as the other runs.
+Script: 02_decomposition.sh   Commands: commands.txt   Logs: logs/   CSV: decomp.csv
+Tables (scripts/make_tables.sh, commands in tables_commands.txt): decomp_table.txt,
+  best_table_{auto,rows,tiles}.txt
+
+Key results (median ms)
+  1. Data type alone, same i-k-j loop, 1 thread: serial_int8 is 1.39-1.42x faster than serial_fp32 at
+     every M (M=1 0.143 vs 0.203; M=256 41.3 vs 57.8; 58.5 vs 41.8 GOP/s). Same vpmovsxbw / vpmullw /
+     vpmovsxwd sequence as rome (build-turin/gemm_basic.o), but Zen 5 executes it fast enough to
+     profit from the 4x smaller weights. So whether INT8 "alone" helps depends on the core:
+     M2 1.3x, Zen 5 1.4x, Zen 2 0.6x (rome) at M = 256.
+  2. Optimised INT8 kernel (VNNI), 1 thread, vs serial_fp32: M=1 1.38x (0.147 vs 0.203), M=256 2.03x
+     (28.5 vs 57.8 ms; 84.9 GOP/s). Even with vpdpbusd, the 2x4 kernel spends 24 instructions per
+     256 multiply-adds: 6 loads, 2 vpabsb, 8 vpsignb (the signed x signed trick, which VNNI does not
+     need if activations are made unsigned) and 8 vpdpbusd; it uses 256-bit registers on a core with
+     512-bit units. The kernel is the limit, not the INT8 format.
+  3. Decomposition at M = 1, 1 -> 16 threads:
+        opt_int8       rows 0.143 -> 0.148 (1.0x)   auto 0.147 -> 0.042 (3.5x)   tiles 0.143 -> 0.040 (3.6x)
+        parallel_fp32  rows 0.205 -> 0.210 (1.0x)   auto 0.206 -> 0.096 (2.1x)   tiles 0.239 -> 0.069 (3.5x)
+     Row-only again gives nothing at M = 1. Speedups are lower than on rome because the 1-thread
+     run is already 4.2x faster than rome's (serial_fp32 0.203 vs 0.862 ms -- a faster core, and the
+     18.9 MB of FP32 weights fit in this L3 but not in rome's 16 MB CCX), so the fixed cost of
+     forking 4 parallel regions per opt_int8 FFN (flow.md) is a larger share.
+  4. Large M: auto = rows; fine tiles cost the naive loops 5-16% (parallel_fp32 M=256 16 thr 6.51 vs
+     5.62 ms); opt_int8 within 1-3%.
+  5. Scaling at M = 256, 1 -> 16 threads (auto): opt_int8 13.3x (efficiency 0.83), parallel_int8
+     11.9x (0.75), parallel_fp32 10.3x (0.64). Best: opt_int8 2.14 ms = 1130 GOP/s; parallel_fp32
+     5.62 ms. FP32 again scales worst.
+  6. Error: identical to rome (0.2726486 at M = 1, 0.2111027 at M = 256).
+
+Caveats
+  * Warm cache (see rome caveats). INT8 weights and the FP32 small weights (18.9 MB) both fit in one
+    32 MB L3 instance, unlike rome. How many L3 instances the chip has was not recorded (next runs
+    record the cache topology).
+  * The VNNI-vs-AVX2 comparison on this CPU (build-turin-novnni) is not timed yet.

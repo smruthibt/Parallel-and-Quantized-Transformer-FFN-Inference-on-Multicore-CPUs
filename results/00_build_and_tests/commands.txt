@@ -1,0 +1,12 @@
+$ make clean BUILD=build
+  -> exit 0  [logs/clean.*.log]
+$ make -j8 BUILD=build
+  -> exit 0  [logs/build.*.log]
+$ build/ffn_test
+  -> exit 0  [logs/test.*.log]
+$ make clean BUILD=build-x86 ARCH=-arch\ x86_64\ -mavx2\ -mfma OPENMP=0 OPENBLAS=0
+  -> exit 0  [logs/clean_x86.*.log]
+$ make -j8 BUILD=build-x86 ARCH=-arch\ x86_64\ -mavx2\ -mfma OPENMP=0 OPENBLAS=0
+  -> exit 0  [logs/build_x86.*.log]
+$ arch -x86_64 ./build-x86/ffn_test
+  -> exit 0  [logs/test_x86_rosetta.*.log]

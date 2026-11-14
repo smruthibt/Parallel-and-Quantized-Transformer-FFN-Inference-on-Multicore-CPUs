@@ -1,0 +1,53 @@
+ARCH=-march=native -mno-avxvnni
+job 341131 on c59, partition turin, 16 CPUs usable (pid 366898's current affinity list: 0-15)
+modules: autotools:prun/2.2:cuda:ohpc:gnu12/12.4.0:hwloc/2.7.2:ucx/1.15.0:libfabric/1.19.0:openmpi4/4.1.6:openblas/0.3.21
+steps: 00_build_and_tests 02_decomposition 03_midterm_fp32 04_model_size
+=== 00_build_and_tests  start 2026-11-13 23:21:10
+note: previous results/00_build_and_tests-turin moved to results/00_build_and_tests-turin.old-20261113-232110
+recording into results/00_build_and_tests-turin
+  clean: exit 0
+  build: exit 0
+  test: exit 0
+  clean_novnni: exit 0
+  build_novnni: exit 0
+  test_novnni: exit 0
+=== 00_build_and_tests  end   2026-11-13 23:21:16
+=== 02_decomposition  start 2026-11-13 23:21:16
+recording into results/02_decomposition-turin
+  serial_fp32: exit 0
+  serial_int8: exit 0
+  parallel_fp32_auto: exit 0
+  parallel_int8_auto: exit 0
+  opt_int8_auto: exit 0
+  parallel_fp32_rows: exit 0
+  parallel_int8_rows: exit 0
+  opt_int8_rows: exit 0
+  parallel_fp32_tiles: exit 0
+  parallel_int8_tiles: exit 0
+  opt_int8_tiles: exit 0
+=== 02_decomposition  end   2026-11-13 23:22:02
+=== 03_midterm_fp32  start 2026-11-13 23:22:02
+recording into results/03_midterm_fp32-turin
+  sweep_tile16: exit 0
+  sweep_tile32: exit 0
+  sweep_tile48: exit 0
+  sweep_tile64: exit 0
+  sweep_tile96: exit 0
+  sweep_tile128: exit 0
+  sweep_tile256: exit 0
+  serial_fp32: exit 0
+  midterm_fp32: exit 0
+  opt_int8: exit 0
+  openblas: exit 0
+=== 03_midterm_fp32  end   2026-11-13 23:22:30
+=== 04_model_size  start 2026-11-13 23:22:30
+recording into results/04_model_size-turin
+  gpt2_serial_fp32: exit 0
+  gpt2_midterm_fp32: exit 0
+  gpt2_opt_int8: exit 0
+  gpt2_openblas: exit 0
+  gpt2-medium_serial_fp32: exit 0
+  gpt2-medium_midterm_fp32: exit 0
+  gpt2-medium_opt_int8: exit 0
+  gpt2-medium_openblas: exit 0
+=== 04_model_size  end   2026-11-13 23:23:10

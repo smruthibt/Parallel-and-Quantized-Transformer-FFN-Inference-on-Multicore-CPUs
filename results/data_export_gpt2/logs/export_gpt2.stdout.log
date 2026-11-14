@@ -1,0 +1,4 @@
+gpt2 layer  0: d_model=768 d_ff=3072 tokens=256 |x|max=2.68 |x|p99.9=1.21 (max/p99.9 ratio 2.2x)
+gpt2 layer  6: d_model=768 d_ff=3072 tokens=256 |x|max=10.12 |x|p99.9=1.74 (max/p99.9 ratio 5.8x)
+gpt2 layer 11: d_model=768 d_ff=3072 tokens=256 |x|max=2.18 |x|p99.9=1.27 (max/p99.9 ratio 1.7x)
+wrote 3 layer(s) to data/gpt2

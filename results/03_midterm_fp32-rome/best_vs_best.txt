@@ -1,0 +1,57 @@
+# python3 scripts/best_vs_best.py results/02_decomposition-rome/decomp.csv results/03_midterm_fp32-rome/tile_sweep.csv results/03_midterm_fp32-rome/compare.csv
+== 768 x 3072: fastest configuration per variant, median ms
+M = 1
+    midterm_fp32   0.169 (tile 16, 16 thr)
+    openblas       0.238 (16 thr)
+    parallel_fp32  0.121 (tiles, 16 thr)
+    serial_fp32    0.862 (1 thr)
+    opt_int8       0.056 (auto x86, 16 thr)
+    parallel_int8  0.148 (tiles, 16 thr)
+    serial_int8    0.578 (1 thr)
+    -> best FP32 = parallel_fp32, best INT8 = opt_int8: INT8 2.17x faster
+M = 8
+    midterm_fp32   0.200 (tile 32, 16 thr)
+    openblas       0.384 (16 thr)
+    parallel_fp32  0.369 (tiles, 16 thr)
+    serial_fp32    3.618 (1 thr)
+    opt_int8       0.176 (auto x86, 16 thr)
+    parallel_int8  0.421 (auto, 16 thr)
+    serial_int8    4.676 (1 thr)
+    -> best FP32 = midterm_fp32, best INT8 = opt_int8: INT8 1.14x faster
+M = 32
+    midterm_fp32   1.475 (tile 256, 16 thr)
+    openblas       1.252 (16 thr)
+    parallel_fp32  1.291 (tiles, 16 thr)
+    serial_fp32    12.128 (1 thr)
+    opt_int8       0.490 (auto x86, 16 thr)
+    parallel_int8  1.230 (rows, 16 thr)
+    serial_int8    18.694 (1 thr)
+    -> best FP32 = openblas, best INT8 = opt_int8: INT8 2.55x faster
+M = 64
+    midterm_fp32   1.268 (tile 32, 16 thr)
+    openblas       2.108 (8 thr)
+    parallel_fp32  2.271 (rows, 16 thr)
+    serial_fp32    23.482 (1 thr)
+    opt_int8       0.959 (rows x86, 16 thr)
+    parallel_int8  2.413 (auto, 16 thr)
+    serial_int8    37.431 (1 thr)
+    -> best FP32 = midterm_fp32, best INT8 = opt_int8: INT8 1.32x faster
+M = 128
+    midterm_fp32   5.855 (tile 256, 16 thr)
+    openblas       2.258 (16 thr)
+    parallel_fp32  3.847 (auto, 16 thr)
+    serial_fp32    46.113 (1 thr)
+    opt_int8       1.838 (tiles x86, 16 thr)
+    parallel_int8  4.769 (auto, 16 thr)
+    serial_int8    74.870 (1 thr)
+    -> best FP32 = openblas, best INT8 = opt_int8: INT8 1.23x faster
+M = 256
+    midterm_fp32   4.280 (tile 64, 16 thr)
+    openblas       4.443 (16 thr)
+    parallel_fp32  7.149 (rows, 16 thr)
+    serial_fp32    91.300 (1 thr)
+    opt_int8       3.607 (tiles x86, 16 thr)
+    parallel_int8  9.487 (rows, 16 thr)
+    serial_int8    149.916 (1 thr)
+    -> best FP32 = midterm_fp32, best INT8 = opt_int8: INT8 1.19x faster
+

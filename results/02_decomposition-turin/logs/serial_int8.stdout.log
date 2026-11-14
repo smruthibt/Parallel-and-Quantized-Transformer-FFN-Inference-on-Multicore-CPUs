@@ -1,0 +1,30 @@
+# ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1,8,32,64,128,256 --reps=20 --warmup=3 --stages --label=c59 --variants=serial_int8 --csv=results/02_decomposition-turin/decomp.csv
+# cpu            : AMD EPYC 9115 16-Core Processor
+# cores          : 16 physical, 16 logical
+# caches (cpu0)  : L1d 48K  L2 1024K  L3 32768K  
+# compiler       : g++ (12.4.0)
+# flags          : -O3 -march=native -mno-avxvnni -std=c++17 -ffp-contract=fast -g -Wall -Wextra -fopenmp -DHAVE_OPENBLAS -I/opt/ohpc/pub/libs/gnu12/openblas/0.3.21/include -Iinclude -Ibuild-turin
+# simd (compiled): avx512f avx512bw avx512vnni avx2 fma 
+# int8 kernel    : auto -> x86; x86 flavor: avx512-vnni (256-bit vpdpbusd)
+# midterm fp32   : avx2-fma 4x16 (midterm, unchanged)
+# openmp         : 201511, procs 16, max threads 16, schedule(runtime)=static
+# env            : OMP_NUM_THREADS=(unset) OMP_PROC_BIND=spread OMP_PLACES=cores OMP_SCHEDULE=(unset)
+# blas           : OpenBLAS 0.3.21 DYNAMIC_ARCH NO_AFFINITY USE_OPENMP Cooperlake MAX_THREADS=256
+# data           : data/gpt2/layer6.ffnw (d_model=768 d_ff=3072), activations: data/gpt2/layer6.ffna (256 tokens)
+# config         : w:per_channel a:sym/per_tensor kernel=x86 fuse=1 decomp=auto midterm_tile=64 reps=20 warmup=3 flush=0MB par_threshold=8192
+
+variant        kernel        M  thr  median_ms       p10       p90    cv%      tok/s    GOP/s  x_sfp32  relL2_fp32 relL2_torch
+serial_int8    -             1    1     0.1429    0.1426    0.1445    0.6       6996     66.0      nan   2.726e-01   2.726e-01
+                       stages(ms): quant_x=0.0031 gemm1=0.0478 bias_gelu=0.0320 quant_h=0.0111 gemm2=0.0483 bias2=0.0005
+serial_int8    -             8    1     1.2490    1.2465    1.2586    1.8       6405     60.4      nan   2.298e-01   2.298e-01
+                       stages(ms): quant_x=0.0188 gemm1=0.3675 bias_gelu=0.4072 quant_h=0.0736 gemm2=0.3801 bias2=0.0009
+serial_int8    -            32    1     5.1419    5.1337    5.1530    0.4       6223     58.7      nan   2.213e-01   2.213e-01
+                       stages(ms): quant_x=0.0739 gemm1=1.4707 bias_gelu=1.7801 quant_h=0.2927 gemm2=1.5209 bias2=0.0024
+serial_int8    -            64    1    10.3042   10.2947   10.3830    0.4       6211     58.6      nan   2.138e-01   2.138e-01
+                       stages(ms): quant_x=0.1477 gemm1=2.9404 bias_gelu=3.5749 quant_h=0.5858 gemm2=3.0449 bias2=0.0044
+serial_int8    -           128    1    20.6665   20.5928   20.7297    0.2       6194     58.4      nan   2.101e-01   2.101e-01
+                       stages(ms): quant_x=0.2941 gemm1=5.8789 bias_gelu=7.1549 quant_h=1.1704 gemm2=6.0928 bias2=0.0083
+serial_int8    -           256    1    41.3033   41.2215   41.3794    0.2       6198     58.5      nan   2.111e-01   2.111e-01
+                       stages(ms): quant_x=0.5885 gemm1=11.8366 bias_gelu=14.3407 quant_h=2.3405 gemm2=12.1728 bias2=0.0159
+
+# peak RSS (whole process): 39.4 MiB

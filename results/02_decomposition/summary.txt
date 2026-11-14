@@ -1,0 +1,59 @@
+Step 02 -- parallel decomposition of the FFN GEMMs (development run on the Mac)
+==============================================================================
+Date: 2026-11-13   Machine: Apple M2 Pro (8P + 4E cores), macOS, not exclusive
+  Background CPU use from other applications while idle: ~1.3-1.9 cores (background_load.txt)
+Data: GPT-2 small layer 6 FFN, captured activations; M = 1, 8, 32, 64, 128, 256; threads 1, 2, 4, 8, 12
+Settings: 20 timed reps, 3 warm-up, warm cache, one variant per process; quantisation = per-channel
+  weights, symmetric per-tensor activations; opt_int8 kernel = neon_i8mm (SMMLA), fused epilogue
+Script: 02_decomposition.sh   Commands: commands.txt   Logs: logs/   CSV: decomp.csv
+Full table (all M, all threads, per-stage times): decomp_table.txt  (python3 scripts/summarize.py decomp.csv --stages)
+
+Decompositions compared (decisions.md D-27)
+  rows  : row blocks only, one per thread, full width (a kernel that never splits a row; see correction below)
+  tiles : fine 2-D tiles, >= 4 per thread, column tiles <= 512 wide
+  auto  : full-width row blocks while M >= threads, otherwise just enough column blocks
+
+Key results (median ms; "x" = speedup vs serial_fp32 at the same M)
+  1. Data type alone, same i-k-j loop, 1 thread:  serial_int8 is 1.31-1.38x faster than serial_fp32
+     at every M (e.g. M=256: 70.8 vs 93.3 ms). INT8 storage alone does not give the 4x.
+  2. Optimised INT8 kernel (SMMLA, packed weights), 1 thread:
+        M >= 8 : 5.4-5.6x faster than serial_fp32 (M=256: 16.8 vs 93.3 ms)
+        M = 1  : only 2.0x (0.175 vs 0.357 ms). The 4x8 micro-kernel computes 4 rows; at M = 1 three
+                 are zero padding (decisions.md D-12) -> a single-row kernel is a follow-up.
+  3. Decomposition at M = 1 (decode-like):
+        opt_int8   rows : 0.180 (1 thr) -> 0.211 (8 thr)   no speedup, slower with threads
+                   auto : 0.175 (1 thr) -> 0.080 (4 thr) -> 0.096 (8 thr)
+                   tiles: 0.188 (1 thr) -> 0.078 (4 thr) -> 0.101 (8 thr)
+        parallel_fp32 rows: 0.355 -> 0.400 (8 thr);  auto: 0.363 -> 0.214 (8 thr)
+     Splitting columns is required at M = 1; beyond 4 threads the per-thread work (~1.2 MB of INT8
+     weights) is too small to amortise fork/join and the 4 parallel stages.
+  4. Decomposition at large M: auto = rows (identical tilings when M >= threads). Fine tiles slow the
+     simple i-k-j kernels even at 1 thread (parallel_fp32 M=256: 118.4 ms tiles vs 93.4 auto;
+     parallel_int8: 77.6 vs 71.5) -- narrow column tiles break the long unit-stride rows.
+     For opt_int8 the three schemes are within noise (M=256, 8 thr: 2.55-2.62 ms).
+  5. Scaling at M = 256, 8 threads (auto): parallel_fp32 7.1x (efficiency 0.89), parallel_int8 9.0x
+     vs serial_fp32 (eff 0.86 vs its own 1 thread), opt_int8 35.6x vs serial_fp32 (eff 0.80).
+     At M = 64, opt_int8 efficiency drops to ~0.45-0.54; at M = 1 to ~0.23.
+  6. 12 threads (adds the 4 efficiency cores) is slower than 8 for most configurations
+     (parallel_fp32 M=64: 3.44 -> 5.88 ms), as expected with static scheduling on mixed cores.
+  7. Error (layer 6, default quantisation): rel-L2 vs FP32 0.273 at M = 1, 0.21-0.23 for M >= 8.
+     Same for every INT8 variant (bit-identical outputs). The first token carries GPT-2's large
+     activation outliers, which inflate the per-tensor activation scale.
+
+Caveats
+  * Development machine with background load and no thread pinning: 8-thread medians vary by
+    roughly +-20% between equivalent configurations (e.g. auto vs rows at M=64 use identical tilings
+    but measured 1.20 vs 1.00 ms). Use these for direction, not for the report's final numbers.
+  * Warm cache: INT8 weights (4.7 MB) can stay cache-resident between repetitions, FP32 (18.9 MB)
+    less so (decisions.md D-21); repeat with --flush for final numbers.
+
+Follow-ups suggested by this run
+  * Single-row (M = 1) INT8 kernel.
+  * Per-token / asymmetric activation quantisation on layer 6 (accuracy experiment).
+  * Same experiment on exclusive ARC nodes (Rome AVX2, a VNNI partition).
+
+Correction (2026-11-13, after reading the midterm source)
+  The decomposition list above originally described "rows" as "like the midterm's". That is wrong:
+  the midterm gemm_simd.c parallelises over 2-D tile x tile blocks of C (collapse(2) over row and
+  column blocks), so it does split columns at M = 1. "rows" is a generic row-only baseline. The
+  midterm kernel itself is measured in results/03_midterm_fp32. (decisions.md D-27)

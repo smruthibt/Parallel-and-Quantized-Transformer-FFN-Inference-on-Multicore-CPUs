@@ -1,0 +1,34 @@
+Step 01 -- OpenBLAS timing stability on the Mac
+==============================================
+Date: 2026-11-13   Machine: Apple M2 Pro (8P + 4E), macOS (development machine, not exclusive)
+Data: GPT-2 small layer 6 FFN (d_model 768, d_ff 3072), captured activations; M = 1, 64; threads 1, 8
+Settings: 30 timed reps, 5 warm-up, warm cache, default quantisation (irrelevant for OpenBLAS)
+Script: 01_openblas_interference.sh   Commands: commands.txt   Logs: logs/   Tables: tables.txt
+
+Why
+  A first all-variants run (before recording was set up, not saved) showed OpenBLAS at 38-51 ms for
+  M = 64 -- slower than our naive loop and slower with 8 threads than 1. Hypothesis: Homebrew OpenBLAS
+  uses GCC's libgomp while our code uses LLVM's libomp, and the two thread pools interfere.
+
+Results (OpenBLAS, M = 64, median ms [p10 - p90])
+  run                                    1 thread              8 threads
+  OpenBLAS alone in its own process      4.24 [3.67 - 10.95]   24.65 [2.92 - 46.05]
+  after all other variants               4.55 [3.68 - 19.43]    2.83 [2.20 - 4.89]
+  after all other variants (repeat)      4.23 [3.52 - 6.72]     2.71 [2.16 - 3.91]
+  KMP_BLOCKTIME=0, after parallel_int8   5.95 [3.83 - 24.14]    2.80 [2.22 - 8.38]
+  OMP_WAIT_POLICY=passive, ditto         4.77 [3.90 - 6.52]     2.72 [2.20 - 3.78]
+  At M = 1, OpenBLAS takes ~0.41-0.48 ms with 1 or 8 threads (no speedup from threads).
+
+Interpretation
+  * The hypothesis is NOT supported: the worst run was OpenBLAS alone, with no libomp work before it.
+    The slowdown is bimodal (p10 ~2.9 ms, median 24.6 ms) -- some repetitions are 10-15x slower.
+  * Likely cause (inferred, not proven): OpenBLAS's libgomp worker threads spin/sleep badly when other
+    processes occupy cores. The Mac had ~1.3-2 cores of background CPU use from other applications
+    (results/02_decomposition/background_load.txt), and macOS cannot pin threads.
+  * Our own libomp variants show much smaller spread in the same conditions (see step 02).
+  * OpenBLAS does not speed up M = 1 with threads on this machine.
+
+Consequences (decisions.md D-25, D-26, D-28)
+  * OpenBLAS numbers from the Mac are not reliable enough to report; the FP32 library reference must
+    be measured on an exclusive ARC node.
+  * Keep one variant per process in experiment scripts (needed anyway for per-variant peak RSS).

@@ -1,0 +1,10 @@
+ARC Slurm jobs (scripts/arc/submit.sh -> scripts/arc/job.sbatch; decisions.md D-35 .. D-41)
+==========================================================================================
+submissions.txt          every sbatch command line with its job id
+ffn-<partition>-<id>.out job stdout (module list, CPU affinity, step start/end times)
+
+2026-11-13
+  341129  rome   c57  COMPLETED 3m49s  steps 00, 02, 03, 04 -> results/*-rome/
+  341130  turin  c59  FAILED    4s     step 00 build failed (Lmod under set -u; assembler lacks AVX-VNNI)
+                                       -> results/00_build_and_tests-turin.old-20261113-232110/
+  341131  turin  c59  COMPLETED 2m01s  re-run after the D-41 fix: steps 00, 02, 03, 04 -> results/*-turin/

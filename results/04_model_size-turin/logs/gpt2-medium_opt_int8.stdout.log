@@ -1,0 +1,78 @@
+# ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1,8,32,64,128,256 --reps=20 --warmup=3 --stages --label=c59 --variants=opt_int8 --csv=results/04_model_size-turin/model_size.csv
+# cpu            : AMD EPYC 9115 16-Core Processor
+# cores          : 16 physical, 16 logical
+# caches (cpu0)  : L1d 48K  L2 1024K  L3 32768K  
+# compiler       : g++ (12.4.0)
+# flags          : -O3 -march=native -mno-avxvnni -std=c++17 -ffp-contract=fast -g -Wall -Wextra -fopenmp -DHAVE_OPENBLAS -I/opt/ohpc/pub/libs/gnu12/openblas/0.3.21/include -Iinclude -Ibuild-turin
+# simd (compiled): avx512f avx512bw avx512vnni avx2 fma 
+# int8 kernel    : auto -> x86; x86 flavor: avx512-vnni (256-bit vpdpbusd)
+# midterm fp32   : avx2-fma 4x16 (midterm, unchanged)
+# openmp         : 201511, procs 16, max threads 16, schedule(runtime)=static
+# env            : OMP_NUM_THREADS=(unset) OMP_PROC_BIND=spread OMP_PLACES=cores OMP_SCHEDULE=(unset)
+# blas           : OpenBLAS 0.3.21 DYNAMIC_ARCH NO_AFFINITY USE_OPENMP Cooperlake MAX_THREADS=256
+# data           : data/gpt2-medium/layer12.ffnw (d_model=1024 d_ff=4096), activations: data/gpt2-medium/layer12.ffna (256 tokens)
+# config         : w:per_channel a:sym/per_tensor kernel=x86 fuse=1 decomp=auto midterm_tile=64 reps=20 warmup=3 flush=0MB par_threshold=8192
+
+variant        kernel        M  thr  median_ms       p10       p90    cv%      tok/s    GOP/s  x_sfp32  relL2_fp32 relL2_torch
+opt_int8       x86           1    1     0.2358    0.2350    0.2370    0.3       4241     71.1      nan   5.409e-01   5.409e-01
+                       stages(ms): quant_x=0.0040 gemm1=0.1481 quant_h=0.0147 gemm2=0.0689
+opt_int8       x86           1    2     0.1553    0.1305    0.2240   22.5       6437    108.0      nan   5.409e-01   5.409e-01
+                       stages(ms): quant_x=0.0049 gemm1=0.0936 quant_h=0.0154 gemm2=0.0413
+opt_int8       x86           1    4     0.0983    0.0901    0.1332   18.4      10177    170.7      nan   5.409e-01   5.409e-01
+                       stages(ms): quant_x=0.0050 gemm1=0.0514 quant_h=0.0152 gemm2=0.0262
+opt_int8       x86           1    8     0.0735    0.0723    0.0842    8.6      13597    228.1      nan   5.409e-01   5.409e-01
+                       stages(ms): quant_x=0.0050 gemm1=0.0350 quant_h=0.0153 gemm2=0.0183
+opt_int8       x86           1   16     0.0549    0.0498    0.0562    5.5      18230    305.8      nan   5.409e-01   5.409e-01
+                       stages(ms): quant_x=0.0047 gemm1=0.0224 quant_h=0.0153 gemm2=0.0117
+opt_int8       x86           8    1     1.3401    1.3370    1.3490    0.7       5970    100.2      nan   1.616e-01   1.616e-01
+                       stages(ms): quant_x=0.0289 gemm1=0.9292 quant_h=0.1138 gemm2=0.2677
+opt_int8       x86           8    2     0.6648    0.6622    0.6705    0.9      12034    201.9      nan   1.616e-01   1.616e-01
+                       stages(ms): quant_x=0.0173 gemm1=0.4473 quant_h=0.0598 gemm2=0.1401
+opt_int8       x86           8    4     0.3184    0.3168    0.3234    0.9      25128    421.6      nan   1.616e-01   1.616e-01
+                       stages(ms): quant_x=0.0104 gemm1=0.2042 quant_h=0.0317 gemm2=0.0714
+opt_int8       x86           8    8     0.1654    0.1623    0.1674   16.8      48354    811.2      nan   1.616e-01   1.616e-01
+                       stages(ms): quant_x=0.0094 gemm1=0.0978 quant_h=0.0190 gemm2=0.0385
+opt_int8       x86           8   16     0.1105    0.1090    0.1120    1.6      72401   1214.7      nan   1.616e-01   1.616e-01
+                       stages(ms): quant_x=0.0109 gemm1=0.0510 quant_h=0.0227 gemm2=0.0254
+opt_int8       x86          32    1     5.3806    5.3749    5.3873    0.1       5947     99.8      nan   1.482e-01   1.482e-01
+                       stages(ms): quant_x=0.1138 gemm1=3.7660 quant_h=0.4541 gemm2=1.0470
+opt_int8       x86          32    2     2.7025    2.7003    2.7052    0.1      11841    198.7      nan   1.482e-01   1.482e-01
+                       stages(ms): quant_x=0.0599 gemm1=1.8823 quant_h=0.2291 gemm2=0.5310
+opt_int8       x86          32    4     1.3469    1.3448    1.3511    0.2      23758    398.6      nan   1.482e-01   1.482e-01
+                       stages(ms): quant_x=0.0318 gemm1=0.9273 quant_h=0.1168 gemm2=0.2701
+opt_int8       x86          32    8     0.6706    0.6692    0.6769    0.7      47716    800.5      nan   1.482e-01   1.482e-01
+                       stages(ms): quant_x=0.0192 gemm1=0.4479 quant_h=0.0616 gemm2=0.1417
+opt_int8       x86          32   16     0.3858    0.3720    0.3919    2.4      82942   1391.5      nan   1.482e-01   1.482e-01
+                       stages(ms): quant_x=0.0195 gemm1=0.2390 quant_h=0.0400 gemm2=0.0867
+opt_int8       x86          64    1    10.6895   10.6838   10.7000    0.1       5987    100.4      nan   1.484e-01   1.484e-01
+                       stages(ms): quant_x=0.2271 gemm1=7.4661 quant_h=0.9075 gemm2=2.0890
+opt_int8       x86          64    2     5.3958    5.3932    5.4009    0.1      11861    199.0      nan   1.484e-01   1.484e-01
+                       stages(ms): quant_x=0.1163 gemm1=3.7706 quant_h=0.4570 gemm2=1.0518
+opt_int8       x86          64    4     2.7068    2.7047    2.7093    0.1      23644    396.7      nan   1.484e-01   1.484e-01
+                       stages(ms): quant_x=0.0604 gemm1=1.8848 quant_h=0.2301 gemm2=0.5313
+opt_int8       x86          64    8     1.3561    1.3535    1.3621    1.8      47194    791.8      nan   1.484e-01   1.484e-01
+                       stages(ms): quant_x=0.0332 gemm1=0.9312 quant_h=0.1185 gemm2=0.2722
+opt_int8       x86          64   16     0.7836    0.7728    0.7876    1.1      81669   1370.2      nan   1.484e-01   1.484e-01
+                       stages(ms): quant_x=0.0265 gemm1=0.5160 quant_h=0.0732 gemm2=0.1664
+opt_int8       x86         128    1    21.3466   21.3366   21.3597    0.0       5996    100.6      nan   1.566e-01   1.566e-01
+                       stages(ms): quant_x=0.4544 gemm1=14.9080 quant_h=1.8143 gemm2=4.1707
+opt_int8       x86         128    2    10.7479   10.7422   10.7540    0.1      11909    199.8      nan   1.566e-01   1.566e-01
+                       stages(ms): quant_x=0.2297 gemm1=7.5155 quant_h=0.9110 gemm2=2.0912
+opt_int8       x86         128    4     5.4058    5.4010    5.4089    0.1      23678    397.3      nan   1.566e-01   1.566e-01
+                       stages(ms): quant_x=0.1169 gemm1=3.7790 quant_h=0.4572 gemm2=1.0516
+opt_int8       x86         128    8     2.7210    2.7194    2.7270    0.9      47042    789.2      nan   1.566e-01   1.566e-01
+                       stages(ms): quant_x=0.0625 gemm1=1.8888 quant_h=0.2328 gemm2=0.5363
+opt_int8       x86         128   16     1.5894    1.5676    1.5975    0.7      80533   1351.1      nan   1.566e-01   1.566e-01
+                       stages(ms): quant_x=0.0415 gemm1=1.0851 quant_h=0.1409 gemm2=0.3213
+opt_int8       x86         256    1    42.8670   42.8312   42.8918    0.1       5972    100.2      nan   1.690e-01   1.690e-01
+                       stages(ms): quant_x=0.9107 gemm1=29.8691 quant_h=3.6295 gemm2=8.4470
+opt_int8       x86         256    2    21.5248   21.5162   21.5434    0.1      11893    199.5      nan   1.690e-01   1.690e-01
+                       stages(ms): quant_x=0.4574 gemm1=15.0760 quant_h=1.8186 gemm2=4.1739
+opt_int8       x86         256    4    10.8239   10.8152   10.9339    0.5      23651    396.8      nan   1.690e-01   1.690e-01
+                       stages(ms): quant_x=0.2312 gemm1=7.5862 quant_h=0.9124 gemm2=2.0933
+opt_int8       x86         256    8     5.4656    5.4571    5.4785    0.2      46839    785.8      nan   1.690e-01   1.690e-01
+                       stages(ms): quant_x=0.1194 gemm1=3.8282 quant_h=0.4605 gemm2=1.0575
+opt_int8       x86         256   16     3.1835    3.1723    3.1891    0.2      80414   1349.1      nan   1.690e-01   1.690e-01
+                       stages(ms): quant_x=0.0742 gemm1=2.2117 quant_h=0.2723 gemm2=0.6239
+
+# peak RSS (whole process): 63.6 MiB

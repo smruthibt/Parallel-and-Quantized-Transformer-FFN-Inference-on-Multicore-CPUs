@@ -1,0 +1,11 @@
+c++ -O3 -arch x86_64 -mavx2 -mfma -std=c++17 -ffp-contract=fast -g -Wall -Wextra   -Iinclude -Ibuild-x86 -c -o build-x86/gemm_basic.o src/gemm_basic.cpp
+c++ -O3 -arch x86_64 -mavx2 -mfma -std=c++17 -ffp-contract=fast -g -Wall -Wextra   -Iinclude -Ibuild-x86 -c -o build-x86/gemm_midterm.o src/gemm_midterm.cpp
+c++ -O3 -arch x86_64 -mavx2 -mfma -std=c++17 -ffp-contract=fast -g -Wall -Wextra   -Iinclude -Ibuild-x86 -c -o build-x86/gemm_int8_opt.o src/gemm_int8_opt.cpp
+c++ -O3 -arch x86_64 -mavx2 -mfma -std=c++17 -ffp-contract=fast -g -Wall -Wextra   -Iinclude -Ibuild-x86 -c -o build-x86/quant.o src/quant.cpp
+c++ -O3 -arch x86_64 -mavx2 -mfma -std=c++17 -ffp-contract=fast -g -Wall -Wextra   -Iinclude -Ibuild-x86 -c -o build-x86/ffn.o src/ffn.cpp
+c++ -O3 -arch x86_64 -mavx2 -mfma -std=c++17 -ffp-contract=fast -g -Wall -Wextra   -Iinclude -Ibuild-x86 -c -o build-x86/io.o src/io.cpp
+c++ -O3 -arch x86_64 -mavx2 -mfma -std=c++17 -ffp-contract=fast -g -Wall -Wextra   -Iinclude -Ibuild-x86 -c -o build-x86/sysinfo.o src/sysinfo.cpp
+c++ -O3 -arch x86_64 -mavx2 -mfma -std=c++17 -ffp-contract=fast -g -Wall -Wextra   -Iinclude -Ibuild-x86 -c -o build-x86/bench_main.o src/bench_main.cpp
+c++ -O3 -arch x86_64 -mavx2 -mfma -std=c++17 -ffp-contract=fast -g -Wall -Wextra   -Iinclude -Ibuild-x86 -c -o build-x86/test_main.o src/test_main.cpp
+c++ -O3 -arch x86_64 -mavx2 -mfma -std=c++17 -ffp-contract=fast -g -Wall -Wextra   -Iinclude -Ibuild-x86 -o build-x86/ffn_bench build-x86/gemm_basic.o build-x86/gemm_midterm.o build-x86/gemm_int8_opt.o build-x86/quant.o build-x86/ffn.o build-x86/io.o build-x86/sysinfo.o build-x86/bench_main.o   -lm
+c++ -O3 -arch x86_64 -mavx2 -mfma -std=c++17 -ffp-contract=fast -g -Wall -Wextra   -Iinclude -Ibuild-x86 -o build-x86/ffn_test build-x86/gemm_basic.o build-x86/gemm_midterm.o build-x86/gemm_int8_opt.o build-x86/quant.o build-x86/ffn.o build-x86/io.o build-x86/sysinfo.o build-x86/test_main.o   -lm

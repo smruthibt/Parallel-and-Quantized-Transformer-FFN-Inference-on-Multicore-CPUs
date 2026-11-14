@@ -1,0 +1,25 @@
+Step 00 -- clean build and correctness tests on ARC turin (first native test of the VNNI kernel)
+==============================================================================================
+Date: 2026-11-13   Job 341131 (results/slurm/ffn-turin-341131.out, submissions.txt), node c59, exclusive
+  (the first attempt, job 341130, failed to build: 00_build_and_tests-turin.old-20261113-232110/)
+Machine: AMD EPYC 9115 16-core (Zen 5), 1 socket, no SMT, 1 NUMA node, L2 1 MB/core,
+  L3 32 MB per instance (lscpu; number of instances not recorded), max 4.1 GHz; AVX-512 incl. VNNI, and AVX-VNNI
+Toolchain: GCC 12.4.0, OpenBLAS 0.3.21 (module; picks its "Cooperlake" kernels on this CPU), libgomp.
+  Flags: -O3 -march=native -mno-avxvnni -ffp-contract=fast. -mno-avxvnni is needed because the system
+  assembler (binutils 2.30) cannot assemble AVX-VNNI; AVX512-VNNI stays on (decisions.md D-41).
+Script: 00_build_and_tests.sh   Commands: commands.txt   Logs: logs/   Snapshot: env.txt
+
+Two builds, both tested (decisions.md D-37)
+  build-turin         x86 INT8 path = vpdpbusd (EVEX, 256-bit): 8 vpdpbusd, 0 vpmaddubsw in
+                      gemm_int8_opt.o; ffn_bench reports "avx512-vnni (256-bit vpdpbusd)"
+  build-turin-novnni  -mno-avx512vnni -mno-avxvnni: x86 INT8 path = vpmaddubsw + vpmaddwd
+                      (0 vpdpbusd, 8 vpmaddubsw)
+  Each: 0 compiler warnings; 1923 checks passed, 0 failed (logs/test.stdout.log, logs/test_novnni.stdout.log)
+
+What this establishes
+  * The VNNI kernel (decisions.md D-14, "untested" until now) is bit-exact against the int64
+    reference for all test shapes, decompositions and thread counts 1,2,3,4,7,16.
+  * The AVX2 path is also bit-exact on this machine, so steps can time VNNI against AVX2 on one CPU.
+  * The midterm AVX2+FMA kernel is bit-identical to serial FP32 here too.
+  * Real GPT-2 small layer 0 vs PyTorch: identical to rome (FP32 5.87e-07, OpenBLAS 1.00e-06,
+    INT8 8.615e-02) in both builds.

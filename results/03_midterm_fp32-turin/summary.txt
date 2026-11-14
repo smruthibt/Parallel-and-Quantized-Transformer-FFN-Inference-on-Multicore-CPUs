@@ -1,0 +1,43 @@
+Step 03 -- the midterm FP32 kernel on FFN shapes, and best FP32 vs best INT8, on ARC turin
+========================================================================================
+Date: 2026-11-13   Job 341131, node c59, exclusive (machine: 00_build_and_tests-turin/summary.txt)
+Kernel: midterm_fp32 = midterm gemm_simd.c with its original AVX2+FMA 4x16 micro-kernel.
+Data: GPT-2 small layer 6 (768 x 3072), captured activations, warm cache, one variant per process.
+Settings: A) tile sweep 16..256 at M = 1, 8, 64, 256, threads 1, 8, 16; B) serial_fp32, midterm_fp32
+  with tile 48 (the midterm's Turin-tuned tile, TILE_B), opt_int8 (VNNI), openblas (0.3.21,
+  "Cooperlake" kernels) at M = 1..256, threads 1..16. 20 reps, 3 warm-up.
+Script: 03_midterm_fp32.sh   Commands: commands.txt   Logs: logs/   CSVs: tile_sweep.csv, compare.csv
+Tables: tile_sweep_table.txt, compare_table.txt, best_table.txt (scripts/make_tables.sh);
+  best_vs_best.txt (scripts/best_vs_best.py over this step + 02_decomposition-turin, same job/node)
+
+A) Tile sweep (median ms)
+     M  thr    t16     t32     t48     t64     t96    t128    t256   best
+     1   1    0.616   0.598   0.677   0.782   0.902   0.929   0.963   32
+     1  16    0.121   0.087   0.118   0.109   0.138   0.193   0.218   32
+     8  16    0.122   0.122   0.131   0.140   0.141   0.161   0.221   16/32
+    64  16    0.884   0.920   1.038   0.877   0.954   1.117   1.503   64
+   256   1   44.190  42.327  42.402  42.299  41.879  41.636  41.005   256
+   256  16    3.924   3.607   3.534   3.444   3.682   3.530   6.426   64
+  * The midterm's Turin tile (48) is 3-18% slower than the best at M = 8..256 with 16 threads (M = 64:
+    1.038 vs 0.877 ms); 256 is again
+    the worst with 16 threads (6.43 vs 3.44 ms at M = 256) for the tile-count reason given for rome.
+  * On one thread, tile size hardly matters for M >= 64 (41.0-44.2 ms).
+
+B) Best FP32 vs best INT8 (best_vs_best.txt; fastest over threads, tiles, decompositions; median ms)
+     M    best FP32                                   best INT8 (opt_int8, VNNI)  INT8 faster by
+     1    0.069  parallel_fp32 (tiles, 16 thr)        0.035 (auto, 8 thr)         1.95x
+     8    0.121  midterm_fp32 (tile 48, 16 thr)       0.088 (auto, 16 thr)        1.37x
+    64    0.877  midterm_fp32 (tile 64, 16 thr)       0.497 (tiles, 16 thr)       1.76x
+   256    2.383  openblas (16 thr)                    2.135 (auto, 16 thr)        1.12x
+     (M = 32 and 128: midterm only at tile 48; best_vs_best.txt gives 1.77x and 1.34x.)
+  -> Even with VNNI, the INT8 kernel is only 1.1-1.8x faster than the best FP32 for M >= 8, and 2x at
+     M = 1. At M = 256 OpenBLAS (2.38 ms, ~1010 GOP/s) is close to opt_int8 (2.14 ms, ~1130 GOP/s).
+     The 2x4 kernel's 256-bit vpdpbusd, plus the sign trick it does not need with VNNI
+     (02_decomposition-turin), leave most of the INT8 throughput unused.
+
+C) Midterm kernel at M = 1, 1 thread: 0.60-0.96 ms vs 0.205 ms for the naive serial loop (2.9-4.7x
+   slower), as on the other machines.
+
+Caveats
+  * Warm cache; all of layer 6 (FP32 18.9 MB) fits in one 32 MB L3 instance.
+  * Part B used tile 48 by design; use best_vs_best.txt for the tuned comparison.

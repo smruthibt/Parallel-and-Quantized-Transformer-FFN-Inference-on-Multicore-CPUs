@@ -1,0 +1,36 @@
+Data step -- GPT-2 small and medium FFN export
+==============================================
+Date: 2026-11-13   Machine: Apple M2 Pro; Python 3.12 venv, torch 2.15.0, transformers 5.23.0
+Script: data_export_gpt2.sh, run as  MODELS="gpt2 gpt2-medium" bash scripts/steps/data_export_gpt2.sh
+Commands: commands.txt   Logs: logs/export_gpt2.*.log, logs/export_gpt2-medium.*.log
+Metadata: meta_gpt2.json, meta_gpt2-medium.json (model id, layers, token count, sha256 of the input text)
+Data hashes: data_hashes_gpt2.txt, data_hashes_gpt2-medium.txt (data/ is not versioned; these identify
+  the exact files used)
+Previous run (GPT-2 small only): data_export_gpt2.old-20261113-230840/
+
+What was exported
+  For each model, the first, middle and last layer. Per layer: FP32 FFN weights in Conv1D layout
+  (layer<L>.ffnw) and the FFN input (ln_2 output) and FFN output for the same 256 tokens of a fixed
+  public-domain text (layer<L>.ffna). Activation: gelu_new (tanh approximation).
+
+  model                          layers      d_model  d_ff   FP32 weights/layer  INT8 weights/layer
+  openai-community/gpt2          0, 6, 11      768    3072        18.9 MB              4.7 MB
+  openai-community/gpt2-medium   0, 12, 23    1024    4096        33.6 MB              8.4 MB
+
+Activation statistics of the FFN input (all 256 tokens x d_model channels)
+  model   layer   max |x|   99.9th pct |x|   max / p99.9
+  small     0      2.68         1.21            2.2x
+  small     6     10.12         1.74            5.8x
+  small    11      2.18         1.27            1.7x
+  medium    0      3.35         1.43            2.3x
+  medium   12      9.62         1.41            6.8x
+  medium   23      6.32         2.82            2.2x
+  The middle layer of both models has strong outliers (5.8x, 6.8x), so a per-tensor activation scale
+  wastes most of the INT8 range on a few values. The middle layers are the hard case for accuracy and
+  are the ones used for performance runs (small layer 6, medium layer 12).
+
+Reproducibility
+  GPT-2 small was re-exported in this run: its .ffnw/.ffna files are byte-identical to the previous
+  export (data_hashes_gpt2.txt equal to the one in the .old folder), so all earlier results used
+  exactly these files. GPT-2 medium was downloaded for the first time (about 1.5 GB into the Hugging
+  Face cache; ~107 MB of exported data).

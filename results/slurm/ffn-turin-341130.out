@@ -1,0 +1,14 @@
+/opt/ohpc/admin/lmod/lmod/init/bash: line 93: LD_PRELOAD: unbound variable
+job 341130 on c59, partition turin, 16 CPUs usable (pid 366604's current affinity list: 0-15)
+modules: autotools:prun/2.2:gnu12/12.4.0:hwloc/2.7.2:ucx/1.15.0:libfabric/1.19.0:openmpi4/4.1.6:cuda:ohpc
+steps: 00_build_and_tests 02_decomposition 03_midterm_fp32 04_model_size
+=== 00_build_and_tests  start 2026-11-13 23:18:51
+recording into results/00_build_and_tests-turin
+  clean: exit 0
+  build: exit 2
+  test: exit 127
+  clean_novnni: exit 0
+  build_novnni: exit 2
+  test_novnni: exit 127
+=== 00_build_and_tests  end   2026-11-13 23:18:55
+a step 00 command failed (see results/00_build_and_tests-turin/commands.txt); stopping

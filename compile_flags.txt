@@ -1,0 +1,12 @@
+-xc++
+-std=c++17
+-Iinclude
+-march=native
+-Xpreprocessor
+-fopenmp
+-I/opt/homebrew/opt/libomp/include
+-I/opt/homebrew/opt/openblas/include
+-DHAVE_OPENBLAS
+-Wall
+-Wextra
+-Ibuild

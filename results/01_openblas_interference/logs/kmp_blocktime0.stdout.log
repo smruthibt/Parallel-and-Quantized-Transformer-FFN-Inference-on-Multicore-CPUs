@@ -1,0 +1,34 @@
+# ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1,64 --threads=1,8 --reps=30 --warmup=5 --stages --label=mac --variants=parallel_int8,openblas --csv=results/01_openblas_interference/kmp_blocktime0.csv
+# cpu            : Apple M2 Pro
+# cores          : 12 physical, 12 logical
+# core types     : 8 performance + 4 efficiency
+# caches (P-core): L1d 128 KiB, L2 16384 KiB (shared per cluster), line 128 B
+# compiler       : c++ (Apple LLVM 21.0.0 (clang-2100.1.1.101))
+# flags          : -O3 -march=native -std=c++17 -ffp-contract=fast -g -Wall -Wextra -Xpreprocessor -fopenmp -I/opt/homebrew/opt/libomp/include -DHAVE_OPENBLAS -I/opt/homebrew/opt/openblas/include -Iinclude -Ibuild
+# simd (compiled): neon dotprod i8mm 
+# int8 kernel    : auto -> neon_i8mm; x86 flavor: unavailable
+# openmp         : 202011, procs 12, max threads 12, schedule(runtime)=static
+# env            : OMP_NUM_THREADS=(unset) OMP_PROC_BIND=(unset) OMP_PLACES=(unset) OMP_SCHEDULE=(unset)
+# blas           : OpenBLAS 0.3.29 DYNAMIC_ARCH NO_AFFINITY USE_OPENMP neoversen1 MAX_THREADS=56
+# data           : data/gpt2/layer6.ffnw (d_model=768 d_ff=3072), activations: data/gpt2/layer6.ffna (256 tokens)
+# config         : w:per_channel a:sym/per_tensor kernel=neon_i8mm fuse=1 decomp=auto reps=30 warmup=5 flush=0MB par_threshold=8192
+
+variant        kernel        M  thr  median_ms       p10       p90    cv%      tok/s    GOP/s  x_sfp32  relL2_fp32 relL2_torch
+parallel_int8  -             1    1     0.2640    0.2579    0.2721    2.3       3788     35.7      nan   2.726e-01   2.726e-01
+                       stages(ms): quant_x=0.0007 gemm1=0.1230 bias_gelu=0.0087 quant_h=0.0024 gemm2=0.1233 bias2=0.0002
+parallel_int8  -             1    8     0.1496    0.1404    0.1574    5.5       6685     63.1      nan   2.726e-01   2.726e-01
+                       stages(ms): quant_x=0.0009 gemm1=0.0618 bias_gelu=0.0222 quant_h=0.0027 gemm2=0.0628 bias2=0.0005
+parallel_int8  -            64    1    17.6005   17.5141   18.0624    1.2       3636     34.3      nan   2.138e-01   2.138e-01
+                       stages(ms): quant_x=0.0350 gemm1=7.8253 bias_gelu=1.7669 quant_h=0.1439 gemm2=7.8331 bias2=0.0059
+parallel_int8  -            64    8     4.0299    3.9048    4.3114    5.5      15881    149.9      nan   2.138e-01   2.138e-01
+                       stages(ms): quant_x=0.1015 gemm1=1.6699 bias_gelu=0.3612 quant_h=0.1309 gemm2=1.6804 bias2=0.0300
+openblas       -             1    1     0.4803    0.4248    0.5376    9.5       2082     19.6      nan   0.000e+00   4.874e-07
+                       stages(ms): gemm1=0.2229 bias_gelu=0.0269 gemm2=0.2236 bias2=0.0009
+openblas       -             1    8     0.4551    0.4178    0.5170    8.7       2198     20.7      nan   0.000e+00   4.874e-07
+                       stages(ms): gemm1=0.2222 bias_gelu=0.0230 gemm2=0.2073 bias2=0.0009
+openblas       -            64    1     5.9483    3.8293   24.1441   96.8      10759    101.5      nan   1.538e-06   1.558e-06
+                       stages(ms): gemm1=1.5776 bias_gelu=1.6639 gemm2=2.0002 bias2=0.0061
+openblas       -            64    8     2.8015    2.2234    8.3760   75.2      22845    215.6      nan   1.538e-06   1.558e-06
+                       stages(ms): gemm1=0.9311 bias_gelu=0.2567 gemm2=1.2827 bias2=0.0394
+
+# peak RSS (whole process): 33.2 MiB

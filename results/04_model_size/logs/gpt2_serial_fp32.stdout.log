@@ -1,0 +1,31 @@
+# ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1,8,32,64,128,256 --reps=20 --warmup=3 --stages --label=Smruthis-MacBook-Pro --variants=serial_fp32 --csv=results/04_model_size/model_size.csv
+# cpu            : Apple M2 Pro
+# cores          : 12 physical, 12 logical
+# core types     : 8 performance + 4 efficiency
+# caches (P-core): L1d 128 KiB, L2 16384 KiB (shared per cluster), line 128 B
+# compiler       : c++ (Apple LLVM 21.0.0 (clang-2100.1.1.101))
+# flags          : -O3 -march=native -std=c++17 -ffp-contract=fast -g -Wall -Wextra -Xpreprocessor -fopenmp -I/opt/homebrew/opt/libomp/include -DHAVE_OPENBLAS -I/opt/homebrew/opt/openblas/include -Iinclude -Ibuild
+# simd (compiled): neon dotprod i8mm 
+# int8 kernel    : auto -> neon_i8mm; x86 flavor: unavailable
+# midterm fp32   : neon 4x16 (port of the midterm AVX2 kernel)
+# openmp         : 202011, procs 12, max threads 12, schedule(runtime)=static
+# env            : OMP_NUM_THREADS=(unset) OMP_PROC_BIND=(unset) OMP_PLACES=(unset) OMP_SCHEDULE=(unset)
+# blas           : OpenBLAS 0.3.29 DYNAMIC_ARCH NO_AFFINITY USE_OPENMP neoversen1 MAX_THREADS=56
+# data           : data/gpt2/layer6.ffnw (d_model=768 d_ff=3072), activations: data/gpt2/layer6.ffna (256 tokens)
+# config         : w:per_channel a:sym/per_tensor kernel=neon_i8mm fuse=1 decomp=auto midterm_tile=64 reps=20 warmup=3 flush=0MB par_threshold=8192
+
+variant        kernel        M  thr  median_ms       p10       p90    cv%      tok/s    GOP/s  x_sfp32  relL2_fp32 relL2_torch
+serial_fp32    -             1    1     0.3565    0.3557    0.3730    1.9       2805     26.5     1.00   0.000e+00   4.874e-07
+                       stages(ms): gemm1=0.1710 bias_gelu=0.0151 gemm2=0.1700 bias2=0.0002
+serial_fp32    -             8    1     2.9825    2.9393    3.0635    2.4       2682     25.3     1.00   0.000e+00   9.052e-07
+                       stages(ms): gemm1=1.3874 bias_gelu=0.2079 gemm2=1.3808 bias2=0.0008
+serial_fp32    -            32    1    11.6586   11.3394   12.0334    2.4       2745     25.9     1.00   0.000e+00   1.104e-06
+                       stages(ms): gemm1=5.4441 bias_gelu=0.8398 gemm2=5.4005 bias2=0.0026
+serial_fp32    -            64    1    24.3505   23.9018   24.6115    1.7       2628     24.8     1.00   0.000e+00   1.177e-06
+                       stages(ms): gemm1=11.3209 bias_gelu=1.7479 gemm2=11.3298 bias2=0.0073
+serial_fp32    -           128    1    46.5570   45.6552   48.7513    2.7       2749     25.9     1.00   0.000e+00   1.192e-06
+                       stages(ms): gemm1=21.4326 bias_gelu=3.3009 gemm2=21.4886 bias2=0.0111
+serial_fp32    -           256    1    91.3804   90.8974   92.4554    0.7       2801     26.4     1.00   0.000e+00   1.218e-06
+                       stages(ms): gemm1=42.3833 bias_gelu=6.5841 gemm2=42.2551 bias2=0.0210
+
+# peak RSS (whole process): 26.9 MiB

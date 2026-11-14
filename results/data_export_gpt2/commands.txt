@@ -1,0 +1,4 @@
+$ .venv/bin/python scripts/export_gpt2.py --model gpt2 --tokens 256 --out data
+  -> exit 0  [logs/export_gpt2.*.log]
+$ .venv/bin/python scripts/export_gpt2.py --model gpt2-medium --tokens 256 --out data
+  -> exit 0  [logs/export_gpt2-medium.*.log]

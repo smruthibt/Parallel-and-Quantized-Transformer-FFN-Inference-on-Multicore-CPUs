@@ -1,0 +1,16 @@
+{
+  "model": "gpt2-medium",
+  "hf_id": "openai-community/gpt2-medium",
+  "n_layer": 24,
+  "layers": [
+    0,
+    12,
+    23
+  ],
+  "n_tokens": 256,
+  "text_sha256": "535c389e9aef8b0c302e5e69107dc281dedd8777ace17a1b04ee324eca1a8c09",
+  "torch": "2.15.0",
+  "activation_function": "gelu_new",
+  "d_model": 1024,
+  "d_ff": 4096
+}

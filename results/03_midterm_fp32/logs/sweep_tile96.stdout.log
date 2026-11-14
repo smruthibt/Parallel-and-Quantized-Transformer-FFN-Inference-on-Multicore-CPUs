@@ -1,0 +1,27 @@
+# ffn_bench --weights=data/gpt2/layer6.ffnw --variants=midterm_fp32 --tile=96 --tokens=1,8,64,256 --threads=1,8 --reps=20 --warmup=3 --label=Smruthis-MacBook-Pro --csv=results/03_midterm_fp32/tile_sweep.csv
+# cpu            : Apple M2 Pro
+# cores          : 12 physical, 12 logical
+# core types     : 8 performance + 4 efficiency
+# caches (P-core): L1d 128 KiB, L2 16384 KiB (shared per cluster), line 128 B
+# compiler       : c++ (Apple LLVM 21.0.0 (clang-2100.1.1.101))
+# flags          : -O3 -march=native -std=c++17 -ffp-contract=fast -g -Wall -Wextra -Xpreprocessor -fopenmp -I/opt/homebrew/opt/libomp/include -DHAVE_OPENBLAS -I/opt/homebrew/opt/openblas/include -Iinclude -Ibuild
+# simd (compiled): neon dotprod i8mm 
+# int8 kernel    : auto -> neon_i8mm; x86 flavor: unavailable
+# midterm fp32   : neon 4x16 (port of the midterm AVX2 kernel)
+# openmp         : 202011, procs 12, max threads 12, schedule(runtime)=static
+# env            : OMP_NUM_THREADS=(unset) OMP_PROC_BIND=(unset) OMP_PLACES=(unset) OMP_SCHEDULE=(unset)
+# blas           : OpenBLAS 0.3.29 DYNAMIC_ARCH NO_AFFINITY USE_OPENMP neoversen1 MAX_THREADS=56
+# data           : data/gpt2/layer6.ffnw (d_model=768 d_ff=3072), activations: data/gpt2/layer6.ffna (256 tokens)
+# config         : w:per_channel a:sym/per_tensor kernel=neon_i8mm fuse=1 decomp=auto midterm_tile=96 reps=20 warmup=3 flush=0MB par_threshold=8192
+
+variant        kernel        M  thr  median_ms       p10       p90    cv%      tok/s    GOP/s  x_sfp32  relL2_fp32 relL2_torch
+midterm_fp32   4x16          1    1     0.9710    0.9650    0.9944    1.6       1030      9.7      nan   0.000e+00   4.874e-07
+midterm_fp32   4x16          1    8     0.2462    0.2353    0.3105   12.2       4062     38.3      nan   0.000e+00   4.874e-07
+midterm_fp32   4x16          8    1     1.7306    1.5860    1.8918    7.7       4623     43.6      nan   0.000e+00   9.052e-07
+midterm_fp32   4x16          8    8     0.2849    0.2772    0.3309   13.1      28082    265.0      nan   0.000e+00   9.052e-07
+midterm_fp32   4x16         64    1     9.6826    9.4377    9.9812    2.5       6610     62.4      nan   0.000e+00   1.177e-06
+midterm_fp32   4x16         64    8     2.3169    2.2604    2.4313    3.1      27623    260.7      nan   0.000e+00   1.177e-06
+midterm_fp32   4x16        256    1    36.9984   35.6893   38.7046    4.0       6919     65.3      nan   0.000e+00   1.218e-06
+midterm_fp32   4x16        256    8     5.8411    5.7088    6.5647    6.5      43827    413.6      nan   0.000e+00   1.218e-06
+
+# peak RSS (whole process): 27.2 MiB
