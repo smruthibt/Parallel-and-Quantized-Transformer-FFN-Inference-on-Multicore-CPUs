@@ -1,0 +1,35 @@
+Step 06 -- warm vs cold cache, ARC rome
+=======================================
+Date: 2026-11-14   Job 341175, node c57 (machine: 00_build_and_tests-rome/summary.txt; 4 NUMA nodes,
+  8 x 16 MB L3)
+Method (D-52): as 06_cold_cache-turin (256 MB flush on all CPUs before every repetition vs warm, same
+  step); variants serial/parallel(auto)/midterm(t64) FP32, OpenBLAS, opt_int8 (x86_avx2); small layer 6
+  and medium layer 12; M = 1..256; threads 1..16. Default page placement (first touch by the main
+  thread) and decomposition (auto) -- see step 12 for both changed.
+Script: 06_cold_cache.sh   Commands: commands.txt   Logs: logs/   CSV: cold.csv
+Table: cold_table.txt; roofline: 07_machine-rome/roofline.txt
+
+Best FP32 vs best INT8, warm and cold (median ms; cold_table.txt)
+            ------------- small 768 x 3072 -------------    ------------ medium 1024 x 4096 ------------
+     M      FP32 warm  cold    INT8 warm  cold   cold x     FP32 warm  cold    INT8 warm  cold   cold x
+     1      0.061   1.148      0.0336  0.181     6.33x      0.577   1.931      0.0437  0.283     6.82x
+     8      0.211   0.895      0.0957  0.308     2.91x      0.778   1.907      0.1498  0.541     3.53x
+    32      0.794   1.334      0.2551  0.796     1.68x      1.617   2.696      0.4064  1.604     1.68x
+   128      1.741   2.541      0.8684  1.381     1.84x      3.120   3.811      1.4677  2.315     1.65x
+   256      3.149   3.844      1.6937  2.311     1.66x      5.933   6.321      2.8876  3.789     1.67x
+
+Findings
+  1. Cold decode (M = 1): INT8 6.3-6.8x faster than the best FP32 -- more than the 4x byte ratio,
+     because with default placement the FP32 kernels reach only 12-17 GB/s of weights cold and INT8
+     26-30 GB/s (cold_table.txt) -- far below the 125 GB/s DRAM read ceiling (07_machine-rome).
+  2. M >= 32: cold costs INT8 much more than FP32 (INT8 cold/warm 3.1-3.9x at M = 32, FP32 1.7x), so
+     the INT8 gain shrinks to 1.65-1.84x. This is not the DRAM: step 12 shows that interleaving the
+     pages and splitting columns instead of rows makes cold INT8 2.2-5.2x faster (rows-first "auto"
+     makes every L3 slice fetch the weights) and restores INT8 4.1x (M=1) / 4.5x (M=8) / 2.6x (M=32)
+     ahead of the best FP32 cold.
+  3. Warm, INT8 is 1.8-3.3x (small) and 2.0-13x (medium) faster here (FP32 only with auto
+     decomposition; step 04 also tried tiles: 1.8-2.6x / 2.0-8.5x), including FP32's NUMA handicap
+     (step 08).
+
+Caveats: as 06_cold_cache-turin; on this machine the cold numbers are dominated by placement and
+  decomposition (step 12), so use 12_cold_numa-rome for the cold FP32 vs INT8 comparison.

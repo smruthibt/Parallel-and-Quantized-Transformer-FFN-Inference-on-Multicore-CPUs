@@ -1,0 +1,44 @@
+STREAM (course tool), best of 10, GB/s
+threads     Copy    Scale      Add    Triad
+      1     19.2     18.5     21.1     21.1
+      2     37.5     36.2     41.1     41.1
+      4     75.8     70.9     82.9     83.3
+      8     92.3     90.8     99.6    100.5
+     16     90.5     89.8     98.0     98.5
+
+Read bandwidth vs working set (ffn_membw), GB/s aggregate
+ working set     1 thr     8 thr    16 thr
+       16 KB     182.7    1068.5    1697.4
+       32 KB     179.3    1279.1    2129.0
+       64 KB     102.6     772.2    2433.2
+      128 KB     104.0    1016.0    2418.9
+      256 KB     104.4     880.9    1967.2
+      512 KB      94.0     818.1    1671.7
+        1 MB      76.1     829.2    1579.4
+        2 MB      76.4     815.0    1563.2
+        4 MB      77.9     718.3    1570.0
+        8 MB      78.8     602.4    1347.2
+       16 MB      51.9     598.2    1071.4
+       32 MB      16.8     596.7    1056.1
+       64 MB      16.6     592.1    1054.3
+      128 MB      17.9     367.6     748.9
+      256 MB      18.4      86.3     128.1
+      512 MB      18.1     101.4     124.1
+     1024 MB      18.2     109.7     125.4
+
+Compute peaks (ffn_peak)
+form                   instruction                                threads       GMAC/s        GOP/s  GMAC/s/thread
+fp32_fma_256           vfmadd ymm, 8 MACs                               1         52.5        105.0           52.5
+fp32_fma_256           vfmadd ymm, 8 MACs                              16        827.3       1654.6           51.7
+int8_maddubs_256       vpmaddubsw+vpmaddwd+vpaddd ymm, 32 MACs          1         50.3        100.6           50.3
+int8_maddubs_256       vpmaddubsw+vpmaddwd+vpaddd ymm, 32 MACs         16        813.1       1626.1           50.8
+int8_sign_maddubs_256  +vpsignb (signed x signed), 32 MACs              1         50.7        101.3           50.7
+int8_sign_maddubs_256  +vpsignb (signed x signed), 32 MACs             16        814.4       1628.8           50.9
+
+OpenMP overhead (ffn_bench --omp-overhead)
+ threads     fork_join_us     barrier_us
+       1            0.281          0.129
+       2            1.239          0.500
+       4            2.016          0.920
+       8            3.185          1.367
+      16            4.293          1.373

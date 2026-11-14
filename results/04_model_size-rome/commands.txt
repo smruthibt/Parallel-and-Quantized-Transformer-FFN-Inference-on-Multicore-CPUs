@@ -1,16 +1,40 @@
 $ build-rome/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8\,32\,64\,128\,256 --reps=20 --warmup=3 --stages --label=c57 --variants=serial_fp32 --csv=results/04_model_size-rome/model_size.csv
   -> exit 0  [logs/gpt2_serial_fp32.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8\,32\,64\,128\,256 --reps=20 --warmup=3 --stages --label=c57 --variants=parallel_fp32 --decomp=auto --csv=results/04_model_size-rome/model_size.csv
+  -> exit 0  [logs/gpt2_parallel_fp32_auto.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8\,32\,64\,128\,256 --reps=20 --warmup=3 --stages --label=c57 --variants=parallel_fp32 --decomp=tiles --csv=results/04_model_size-rome/model_size.csv
+  -> exit 0  [logs/gpt2_parallel_fp32_tiles.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8\,32\,64\,128\,256 --reps=20 --warmup=3 --stages --label=c57 --variants=midterm_fp32 --tile=32 --csv=results/04_model_size-rome/model_size.csv
+  -> exit 0  [logs/gpt2_midterm_fp32_t32.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8\,32\,64\,128\,256 --reps=20 --warmup=3 --stages --label=c57 --variants=midterm_fp32 --tile=64 --csv=results/04_model_size-rome/model_size.csv
+  -> exit 0  [logs/gpt2_midterm_fp32_t64.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8\,32\,64\,128\,256 --reps=20 --warmup=3 --stages --label=c57 --variants=midterm_fp32 --tile=128 --csv=results/04_model_size-rome/model_size.csv
+  -> exit 0  [logs/gpt2_midterm_fp32_t128.*.log]
 $ build-rome/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8\,32\,64\,128\,256 --reps=20 --warmup=3 --stages --label=c57 --variants=midterm_fp32 --tile=256 --csv=results/04_model_size-rome/model_size.csv
-  -> exit 0  [logs/gpt2_midterm_fp32.*.log]
-$ build-rome/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8\,32\,64\,128\,256 --reps=20 --warmup=3 --stages --label=c57 --variants=opt_int8 --csv=results/04_model_size-rome/model_size.csv
-  -> exit 0  [logs/gpt2_opt_int8.*.log]
+  -> exit 0  [logs/gpt2_midterm_fp32_t256.*.log]
 $ build-rome/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8\,32\,64\,128\,256 --reps=20 --warmup=3 --stages --label=c57 --variants=openblas --csv=results/04_model_size-rome/model_size.csv
   -> exit 0  [logs/gpt2_openblas.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8\,32\,64\,128\,256 --reps=20 --warmup=3 --stages --label=c57 --variants=opt_int8 --decomp=auto --csv=results/04_model_size-rome/model_size.csv
+  -> exit 0  [logs/gpt2_opt_int8_auto.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8\,32\,64\,128\,256 --reps=20 --warmup=3 --stages --label=c57 --variants=opt_int8 --decomp=tiles --csv=results/04_model_size-rome/model_size.csv
+  -> exit 0  [logs/gpt2_opt_int8_tiles.*.log]
 $ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1\,8\,32\,64\,128\,256 --reps=20 --warmup=3 --stages --label=c57 --variants=serial_fp32 --csv=results/04_model_size-rome/model_size.csv
   -> exit 0  [logs/gpt2-medium_serial_fp32.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1\,8\,32\,64\,128\,256 --reps=20 --warmup=3 --stages --label=c57 --variants=parallel_fp32 --decomp=auto --csv=results/04_model_size-rome/model_size.csv
+  -> exit 0  [logs/gpt2-medium_parallel_fp32_auto.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1\,8\,32\,64\,128\,256 --reps=20 --warmup=3 --stages --label=c57 --variants=parallel_fp32 --decomp=tiles --csv=results/04_model_size-rome/model_size.csv
+  -> exit 0  [logs/gpt2-medium_parallel_fp32_tiles.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1\,8\,32\,64\,128\,256 --reps=20 --warmup=3 --stages --label=c57 --variants=midterm_fp32 --tile=32 --csv=results/04_model_size-rome/model_size.csv
+  -> exit 0  [logs/gpt2-medium_midterm_fp32_t32.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1\,8\,32\,64\,128\,256 --reps=20 --warmup=3 --stages --label=c57 --variants=midterm_fp32 --tile=64 --csv=results/04_model_size-rome/model_size.csv
+  -> exit 0  [logs/gpt2-medium_midterm_fp32_t64.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1\,8\,32\,64\,128\,256 --reps=20 --warmup=3 --stages --label=c57 --variants=midterm_fp32 --tile=128 --csv=results/04_model_size-rome/model_size.csv
+  -> exit 0  [logs/gpt2-medium_midterm_fp32_t128.*.log]
 $ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1\,8\,32\,64\,128\,256 --reps=20 --warmup=3 --stages --label=c57 --variants=midterm_fp32 --tile=256 --csv=results/04_model_size-rome/model_size.csv
-  -> exit 0  [logs/gpt2-medium_midterm_fp32.*.log]
-$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1\,8\,32\,64\,128\,256 --reps=20 --warmup=3 --stages --label=c57 --variants=opt_int8 --csv=results/04_model_size-rome/model_size.csv
-  -> exit 0  [logs/gpt2-medium_opt_int8.*.log]
+  -> exit 0  [logs/gpt2-medium_midterm_fp32_t256.*.log]
 $ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1\,8\,32\,64\,128\,256 --reps=20 --warmup=3 --stages --label=c57 --variants=openblas --csv=results/04_model_size-rome/model_size.csv
   -> exit 0  [logs/gpt2-medium_openblas.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1\,8\,32\,64\,128\,256 --reps=20 --warmup=3 --stages --label=c57 --variants=opt_int8 --decomp=auto --csv=results/04_model_size-rome/model_size.csv
+  -> exit 0  [logs/gpt2-medium_opt_int8_auto.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1\,8\,32\,64\,128\,256 --reps=20 --warmup=3 --stages --label=c57 --variants=opt_int8 --decomp=tiles --csv=results/04_model_size-rome/model_size.csv
+  -> exit 0  [logs/gpt2-medium_opt_int8_tiles.*.log]

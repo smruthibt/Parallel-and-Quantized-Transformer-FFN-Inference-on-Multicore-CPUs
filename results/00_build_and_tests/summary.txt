@@ -1,49 +1,26 @@
-Step 00 -- clean build and correctness tests
-============================================
-Date: 2026-11-13   Machine: Apple M2 Pro (8P + 4E cores), macOS, Apple clang 21 + Homebrew libomp, OpenBLAS 0.3.29
-Script: 00_build_and_tests.sh   Exact commands: commands.txt   Logs: logs/   Machine/source snapshot: env.txt
+Step 00 -- clean build and correctness tests on the Mac, code of 2026-11-14 (D-45, D-46)
+=====================================================================================
+Date: 2026-11-14 11:26   Machine: Apple M2 Pro (8 performance + 4 efficiency cores), macOS 26.6
+Toolchain: Apple clang 21 + Homebrew libomp, Homebrew OpenBLAS; -O3 -march=native -ffp-contract=fast.
+  x86-64 build: -arch x86_64 -mavx2 -mfma, OPENMP=0 OPENBLAS=0, run under Rosetta 2 (AVX2 only).
+Script: 00_build_and_tests.sh   Commands: commands.txt   Logs: logs/   Snapshot: env.txt
+Previous run (code of 2026-11-13): 00_build_and_tests.old-20261114-112559/ (local only, D-44) and git
+Note: the sources at this run differ from the final ones only in src/membw_main.cpp (D-49 fix) and
+  scripts (env.txt hashes); the tests do not use either.
 
-What was run
-  1. make clean && make -j8 (BUILD=build)     native arm64 build (-O3 -march=native, NEON dotprod + i8mm)
-  2. ./build/ffn_test                        unit + integration tests, thread counts 1,2,3,4,7,12
-  3. x86-64 build with -mavx2 -mfma, no OpenMP/OpenBLAS (Homebrew libomp is arm64-only)
-  4. arch -x86_64 ./build-x86/ffn_test       same tests under Rosetta 2 (AVX2 kernel), 1 thread
+Results (0 compiler warnings in both builds)
+  native (arm64)   kernels scalar neon_dot neon_i8mm      2662 checks passed, 0 failed  (threads 1,2,3,4,7,12)
+  x86-64 Rosetta   kernels scalar x86 x86_avx2            505 checks passed, 0 failed   (1 thread, no OpenMP)
 
-Results
-  native : 2403 checks passed, 0 failed   (logs/test.stdout.log)
-  x86-64 : 376 checks passed, 0 failed    (logs/test_x86_rosetta.stdout.log; fewer checks = 1 thread, no OpenBLAS)
-  build  : 0 compiler warnings (logs/build.stderr.log, logs/build_x86.stderr.log)
-
-What the checks establish
-  * Every INT8 GEMM -- basic serial/parallel, packed scalar, NEON SDOT, NEON SMMLA (native) and AVX2
-    (Rosetta) -- equals an int64 reference bit for bit, for 8 shapes including K not a multiple of 32
-    and N not a multiple of the kernel width, under all three decompositions (auto/rows/tiles) and
-    every thread count tested.
-  * Parallel FP32 GEMM is bit-identical to serial FP32 (same k order per element; decisions.md D-24).
-  * The adapted midterm FP32 kernel (gemm_midterm) is bit-identical to serial FP32 for tiles
-    16/48/64/256 and every thread count -- natively with the NEON port of the 4x16 micro-kernel and
-    under Rosetta with the original AVX2+FMA micro-kernel -- and its accumulate mode (the midterm's
-    C += A*B contract) gives 2*A*B on a second call.
-  * Quantisation round-trips within 0.5 step for sym/asym x per-tensor/per-token activations and
-    per-tensor/per-channel weights; K padding stays zero; column sums are correct.
-  * Every INT8 FFN configuration (8 quantisation configs x every kernel x fused/unfused x thread
-    counts) produces output bit-identical to the basic INT8 pipeline.
-  * INT8 FFN vs FP64 reference on synthetic data: rel-L2 1.2e-2 .. 2.0e-2 depending on the
-    quantisation config (finer granularity / asymmetric = lower error; table in logs/test.stdout.log).
-  * Real GPT-2 small layer 0, 16 tokens, vs the PyTorch FFN output captured at export:
-        serial/parallel/midterm FP32  rel-L2 5.75e-07
-        OpenBLAS                      rel-L2 1.00e-06
-        all INT8 variants     rel-L2 8.62e-02   (default: per-channel weights, sym per-tensor activations)
-    The x86 build gives the same INT8 error to all printed digits (deterministic integer path).
-
-Not covered here
-  * The VNNI path (vpdpbusd) -- needs an AVX512-VNNI or AVX-VNNI CPU (an ARC node). Run step 00 there.
-  * Multi-threaded x86 runs (Homebrew libomp is arm64-only, so the Rosetta build has no OpenMP).
-  * Native x86 runs: step 00 on ARC (results/00_build_and_tests-<partition>/), which also tests the
-    non-VNNI AVX2 path natively on VNNI nodes.
-
-History: third run of step 00 (2026-11-13 23:14). Code is unchanged from the second run
-(results/00_build_and_tests.old-20261113-231429, same 2403 / 376 checks); only the step scripts
-changed (build folder taken from $BUILD, the ARC no-VNNI build added, decisions.md D-36, D-37), so
-this run checks that the edited script still builds and tests the same way on the Mac. The first
-run (results/00_build_and_tests.old-20261113-215632, 2078 / 321 checks) predates the midterm kernel.
+What this establishes
+  * The new 4x16 AVX2 broadcast kernel (x86_avx2, D-46) is bit-exact against the int64 reference
+    for every test shape, incl. N = 129 / 200 (several 64-column panels plus edges) -- the only x86
+    kernel that can run here; the VNNI kernels were compiled (cross-build with -mavx512vnni, not run)
+    and are tested on ARC turin (00_build_and_tests-turin).
+  * The new GELU (D-45): vectorised gelu_inplace == scalar gelu_tanh bit for bit; relative error vs
+    FP64 <= 8.2e-7 for x >= -3 and <= 1.8e-6 where |gelu| >= 1e-6; max absolute error 5.2e-7 for
+    |x| <= 12 (identical on arm64 and x86-64).
+  * INT8 FFN output bit-identical across kernels, fused/unfused epilogue and thread counts, for all 8
+    quantisation configurations (vectorised row epilogue, D-45).
+  * GPT-2 small layer 0 vs PyTorch: FP32 kernels 5.85e-07 (was 5.8e-07 with std::tanh), OpenBLAS
+    1.03e-06, INT8 8.615e-02 (unchanged: integer part exact, the GELU change is below INT8's rounding).

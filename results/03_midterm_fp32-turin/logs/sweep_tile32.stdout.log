@@ -1,30 +1,30 @@
-# ffn_bench --weights=data/gpt2/layer6.ffnw --variants=midterm_fp32 --tile=32 --tokens=1,8,64,256 --threads=1,8,16 --reps=20 --warmup=3 --label=c59 --csv=results/03_midterm_fp32-turin/tile_sweep.csv
+# ffn_bench --weights=data/gpt2/layer6.ffnw --variants=midterm_fp32 --tile=32 --tokens=1,8,64,256 --threads=1,8,16 --reps=20 --warmup=3 --label=c1 --csv=results/03_midterm_fp32-turin/tile_sweep.csv
 # cpu            : AMD EPYC 9115 16-Core Processor
 # cores          : 16 physical, 16 logical
 # caches (cpu0)  : L1d 48K  L2 1024K  L3 32768K  
 # compiler       : g++ (12.4.0)
 # flags          : -O3 -march=native -mno-avxvnni -std=c++17 -ffp-contract=fast -g -Wall -Wextra -fopenmp -DHAVE_OPENBLAS -I/opt/ohpc/pub/libs/gnu12/openblas/0.3.21/include -Iinclude -Ibuild-turin
-# simd (compiled): avx512f avx512bw avx512vnni avx2 fma 
-# int8 kernel    : auto -> x86; x86 flavor: avx512-vnni (256-bit vpdpbusd)
+# simd (compiled): avx512f avx512bw avx512vl avx512vnni avx2 fma 
+# int8 kernel    : auto -> x86_vnni512; x86 flavor: x86 (2x4) = 256-bit vpdpbusd; x86_avx2 4x16 maddubs; x86_vnni256 4x32; x86_vnni512 4x64
 # midterm fp32   : avx2-fma 4x16 (midterm, unchanged)
 # openmp         : 201511, procs 16, max threads 16, schedule(runtime)=static
 # env            : OMP_NUM_THREADS=(unset) OMP_PROC_BIND=spread OMP_PLACES=cores OMP_SCHEDULE=(unset)
 # blas           : OpenBLAS 0.3.21 DYNAMIC_ARCH NO_AFFINITY USE_OPENMP Cooperlake MAX_THREADS=256
 # data           : data/gpt2/layer6.ffnw (d_model=768 d_ff=3072), activations: data/gpt2/layer6.ffna (256 tokens)
-# config         : w:per_channel a:sym/per_tensor kernel=x86 fuse=1 decomp=auto midterm_tile=32 reps=20 warmup=3 flush=0MB par_threshold=8192
+# config         : w:per_channel a:sym/per_tensor kernel=x86_vnni512 fuse=1 decomp=auto midterm_tile=32 reps=20 warmup=3 flush=0MB par_threshold=8192
 
 variant        kernel        M  thr  median_ms       p10       p90    cv%      tok/s    GOP/s  x_sfp32  relL2_fp32 relL2_torch
-midterm_fp32   4x16          1    1     0.5982    0.5968    0.6027    4.3       1672     15.8      nan   0.000e+00   4.677e-07
-midterm_fp32   4x16          1    8     0.1156    0.1146    0.1629   23.1       8651     81.6      nan   0.000e+00   4.677e-07
-midterm_fp32   4x16          1   16     0.0874    0.0867    0.1290   18.2      11444    108.0      nan   0.000e+00   4.677e-07
-midterm_fp32   4x16          8    1     1.4999    1.4967    1.5082    1.5       5334     50.3      nan   0.000e+00   9.089e-07
-midterm_fp32   4x16          8    8     0.1994    0.1877    0.2036   18.3      40122    378.6      nan   0.000e+00   9.089e-07
-midterm_fp32   4x16          8   16     0.1224    0.1199    0.1294   22.9      65341    616.6      nan   0.000e+00   9.089e-07
-midterm_fp32   4x16         64    1    11.0425   11.0304   11.0482    0.3       5796     54.7      nan   0.000e+00   1.183e-06
-midterm_fp32   4x16         64    8     1.5184    1.4851    1.5618    2.4      42149    397.8      nan   0.000e+00   1.183e-06
-midterm_fp32   4x16         64   16     0.9205    0.8961    0.9355    2.1      69528    656.2      nan   0.000e+00   1.183e-06
-midterm_fp32   4x16        256    1    42.3265   42.2474   42.4088    0.2       6048     57.1      nan   0.000e+00   1.227e-06
-midterm_fp32   4x16        256    8     5.7616    5.7539    5.7754    0.9      44432    419.3      nan   0.000e+00   1.227e-06
-midterm_fp32   4x16        256   16     3.6071    3.5871    3.6140    0.5      70970    669.8      nan   0.000e+00   1.227e-06
+midterm_fp32   4x16          1    1     0.5375    0.5360    0.5398    5.3       1860     17.6      nan   0.000e+00   4.562e-07
+midterm_fp32   4x16          1    8     0.0842    0.0827    0.1482   31.8      11883    112.1      nan   0.000e+00   4.562e-07
+midterm_fp32   4x16          1   16     0.0657    0.0648    0.0687   12.7      15216    143.6      nan   0.000e+00   4.562e-07
+midterm_fp32   4x16          8    1     1.1457    1.1392    1.1578    2.8       6982     65.9      nan   0.000e+00   8.955e-07
+midterm_fp32   4x16          8    8     0.1646    0.1585    0.1700    6.2      48596    458.6      nan   0.000e+00   8.955e-07
+midterm_fp32   4x16          8   16     0.1050    0.1013    0.1079    3.0      76169    718.8      nan   0.000e+00   8.955e-07
+midterm_fp32   4x16         64    1     7.8279    7.8187    7.8359    0.4       8176     77.2      nan   0.000e+00   1.181e-06
+midterm_fp32   4x16         64    8     1.1612    1.1529    1.1906    3.2      55114    520.1      nan   0.000e+00   1.181e-06
+midterm_fp32   4x16         64   16     0.7128    0.6973    0.7272    1.9      89786    847.3      nan   0.000e+00   1.181e-06
+midterm_fp32   4x16        256    1    29.1849   29.1275   29.2781    0.2       8772     82.8      nan   0.000e+00   1.224e-06
+midterm_fp32   4x16        256    8     4.0869    4.0678    4.2088    2.5      62639    591.1      nan   0.000e+00   1.224e-06
+midterm_fp32   4x16        256   16     2.6524    2.6139    2.6691    1.0      96516    910.8      nan   0.000e+00   1.224e-06
 
-# peak RSS (whole process): 31.5 MiB
+# peak RSS (whole process): 31.1 MiB

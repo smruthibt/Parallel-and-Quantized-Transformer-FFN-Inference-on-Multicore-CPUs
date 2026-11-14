@@ -1,0 +1,5 @@
+kernels: scalar
+x86
+x86_avx2
+x86_vnni256
+x86_vnni512

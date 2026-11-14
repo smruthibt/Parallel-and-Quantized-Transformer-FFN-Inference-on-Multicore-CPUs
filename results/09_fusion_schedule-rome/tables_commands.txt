@@ -1,0 +1,2 @@
+$ python3 scripts/step_tables.py fusion results/09_fusion_schedule-rome/fusion.csv > results/09_fusion_schedule-rome/fusion_table.txt
+$ python3 scripts/step_tables.py schedule results/09_fusion_schedule-rome/schedule.csv > results/09_fusion_schedule-rome/schedule_table.txt

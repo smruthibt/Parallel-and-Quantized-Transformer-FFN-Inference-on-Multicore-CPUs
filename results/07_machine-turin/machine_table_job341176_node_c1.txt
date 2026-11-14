@@ -1,0 +1,50 @@
+STREAM (course tool), best of 10, GB/s
+threads     Copy    Scale      Add    Triad
+      1     46.6     46.6     47.5     47.5
+      2     86.6     86.4     89.8     89.8
+      4    114.3    113.5    125.4    125.5
+      8    114.4    113.4    126.4    126.5
+     16    113.6    112.4    125.5    125.7
+
+Read bandwidth vs working set (ffn_membw), GB/s aggregate
+ working set     1 thr     8 thr    16 thr
+       16 KB     186.2    1850.4    3502.8
+       32 KB     217.9    1859.3    3246.6
+       64 KB     138.7    1952.7    3149.1
+      128 KB     135.6    1391.0    2566.2
+      256 KB     133.9    1202.7    2026.1
+      512 KB     133.1    1049.8    1909.6
+        1 MB     131.9    1013.8    1650.1
+        2 MB     127.4    1008.0    1553.5
+        4 MB     128.9     993.1    1546.3
+        8 MB     129.9     954.0    1546.8
+       16 MB     130.4     902.0    1491.4
+       32 MB     101.3     885.3    1376.6
+       64 MB      61.0     803.3    1191.7
+      128 MB      52.3     274.7     432.7
+      256 MB      49.4     212.8     239.9
+      512 MB      48.0     179.4     190.7
+     1024 MB      47.7     169.6     180.4
+
+Compute peaks (ffn_peak)
+form                   instruction                                threads       GMAC/s        GOP/s  GMAC/s/thread
+fp32_fma_256           vfmadd ymm, 8 MACs                               1         66.2        132.4           66.2
+fp32_fma_256           vfmadd ymm, 8 MACs                              16        980.9       1961.9           61.3
+fp32_fma_512           vfmadd zmm, 16 MACs                              1        132.4        264.8          132.4
+fp32_fma_512           vfmadd zmm, 16 MACs                             16       1824.0       3647.9          114.0
+int8_maddubs_256       vpmaddubsw+vpmaddwd+vpaddd ymm, 32 MACs          1        132.4        264.7          132.4
+int8_maddubs_256       vpmaddubsw+vpmaddwd+vpaddd ymm, 32 MACs         16       1918.7       3837.3          119.9
+int8_sign_maddubs_256  +vpsignb (signed x signed), 32 MACs              1        109.2        218.4          109.2
+int8_sign_maddubs_256  +vpsignb (signed x signed), 32 MACs             16       1574.0       3148.0           98.4
+int8_vnni_256          vpdpbusd ymm, 32 MACs                            1        254.1        508.3          254.1
+int8_vnni_256          vpdpbusd ymm, 32 MACs                           16       3324.4       6648.8          207.8
+int8_vnni_512          vpdpbusd zmm, 64 MACs                            1        508.2       1016.3          508.2
+int8_vnni_512          vpdpbusd zmm, 64 MACs                           16       6593.1      13186.1          412.1
+
+OpenMP overhead (ffn_bench --omp-overhead)
+ threads     fork_join_us     barrier_us
+       1            0.156          0.066
+       2            1.104          0.392
+       4            1.389          0.461
+       8            1.774          0.580
+      16            2.726          0.766

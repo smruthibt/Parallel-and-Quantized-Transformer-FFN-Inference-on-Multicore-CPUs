@@ -1,0 +1,16 @@
+$ env OMP_NUM_THREADS=1 build-turin/stream
+  -> exit 0  [logs/stream_t1.*.log]
+$ env OMP_NUM_THREADS=2 build-turin/stream
+  -> exit 0  [logs/stream_t2.*.log]
+$ env OMP_NUM_THREADS=4 build-turin/stream
+  -> exit 0  [logs/stream_t4.*.log]
+$ env OMP_NUM_THREADS=8 build-turin/stream
+  -> exit 0  [logs/stream_t8.*.log]
+$ env OMP_NUM_THREADS=16 build-turin/stream
+  -> exit 0  [logs/stream_t16.*.log]
+$ build-turin/ffn_membw --threads=1\,8\,16 --max-mb=1024
+  -> exit 0  [logs/membw.*.log]
+$ build-turin/ffn_peak --threads=1\,16
+  -> exit 0  [logs/peak.*.log]
+$ build-turin/ffn_bench --omp-overhead --threads=1\,2\,4\,8\,16
+  -> exit 0  [logs/omp_overhead.*.log]

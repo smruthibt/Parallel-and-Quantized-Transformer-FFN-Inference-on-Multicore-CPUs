@@ -1,0 +1,39 @@
+Ceilings on 16 threads (and 1 thread):
+   1 thr  FP32 fp32_fma_256      105 GOP/s   INT8 int8_sign_maddubs_256      101 GOP/s   DRAM read   18.2 GB/s
+  16 thr  FP32 fp32_fma_256     1655 GOP/s   INT8 int8_sign_maddubs_256     1629 GOP/s   DRAM read  125.4 GB/s
+
+== 768 x 3072 on 16 threads: attainable = min(compute peak, AI x bandwidth); GOP/s
+  FP32: weights 18.9 MB; in-cache read BW 1056 GB/s (working set 32 MB), DRAM 125 GB/s, peak 1655 GOP/s
+      M  AI op/B roof cache  meas warm     %  roof DRAM  meas cold     %  bound (cold)
+      1      0.5        528        154    29         63          8    13  memory
+      8      4.0       1655        358    22        502         84    17  memory
+     32     16.0       1655        380    23       1655        226    14  compute
+     64     32.0       1655        400    24       1655        346    21  compute
+    128     64.0       1655        694    42       1655        475    29  compute
+    256    128.0       1655        767    46       1655        629    38  compute
+  INT8: weights 4.7 MB; in-cache read BW 1347 GB/s (working set 8 MB), DRAM 125 GB/s, peak 1629 GOP/s
+      M  AI op/B roof cache  meas warm     %  roof DRAM  meas cold     %  bound (cold)
+      1      2.0       1629        281    17        251         52    21  memory
+      8     16.0       1629        789    48       1629        245    15  compute
+     32     64.0       1629       1184    73       1629        379    23  compute
+     64    128.0       1629       1309    80       1629        535    33  compute
+    128    256.0       1629       1391    85       1629        875    54  compute
+    256    512.0       1629       1426    88       1629       1045    64  compute
+
+== 1024 x 4096 on 16 threads: attainable = min(compute peak, AI x bandwidth); GOP/s
+  FP32: weights 33.6 MB; in-cache read BW 1056 GB/s (working set 32 MB), DRAM 125 GB/s, peak 1655 GOP/s
+      M  AI op/B roof cache  meas warm     %  roof DRAM  meas cold     %  bound (cold)
+      1      0.5        528         29     6         63          9    14  memory
+      8      4.0       1655        172    10        502         70    14  memory
+     32     16.0       1655        332    20       1655        199    12  compute
+     64     32.0       1655        372    22       1655        341    21  compute
+    128     64.0       1655        688    42       1655        563    34  compute
+    256    128.0       1655        724    44       1655        679    41  compute
+  INT8: weights 8.4 MB; in-cache read BW 1347 GB/s (working set 8 MB), DRAM 125 GB/s, peak 1629 GOP/s
+      M  AI op/B roof cache  meas warm     %  roof DRAM  meas cold     %  bound (cold)
+      1      2.0       1629        384    24        251         59    24  memory
+      8     16.0       1629        896    55       1629        248    15  compute
+     32     64.0       1629       1321    81       1629        335    21  compute
+     64    128.0       1629       1404    86       1629        551    34  compute
+    128    256.0       1629       1463    90       1629        927    57  compute
+    256    512.0       1629       1487    91       1629       1133    70  compute

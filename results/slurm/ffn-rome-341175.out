@@ -1,0 +1,182 @@
+ARCH=-march=native -mno-avxvnni
+job 341175 on c57, partition rome, 16 CPUs usable (pid 1192269's current affinity list: 0-15)
+modules: autotools:prun/2.2:cuda:ohpc:gnu12/12.4.0:hwloc/2.7.2:ucx/1.15.0:libfabric/1.19.0:openmpi4/4.1.6:openblas/0.3.21
+steps: 00_build_and_tests 02_decomposition 03_midterm_fp32 04_model_size 05_int8_kernels 06_cold_cache 07_machine 08_variance_numa 09_fusion_schedule
+=== 00_build_and_tests  start 2026-11-14 11:25:49
+note: previous results/00_build_and_tests-rome moved to results/00_build_and_tests-rome.old-20261114-112549
+recording into results/00_build_and_tests-rome
+  clean: exit 0
+  build: exit 0
+  test: exit 0
+=== 00_build_and_tests  end   2026-11-14 11:25:58
+=== 02_decomposition  start 2026-11-14 11:25:58
+note: previous results/02_decomposition-rome moved to results/02_decomposition-rome.old-20261114-112558
+recording into results/02_decomposition-rome
+  serial_fp32: exit 0
+  serial_int8: exit 0
+  parallel_fp32_auto: exit 0
+  parallel_int8_auto: exit 0
+  opt_int8_auto: exit 0
+  parallel_fp32_rows: exit 0
+  parallel_int8_rows: exit 0
+  opt_int8_rows: exit 0
+  parallel_fp32_tiles: exit 0
+  parallel_int8_tiles: exit 0
+  opt_int8_tiles: exit 0
+=== 02_decomposition  end   2026-11-14 11:27:12
+=== 03_midterm_fp32  start 2026-11-14 11:27:12
+note: previous results/03_midterm_fp32-rome moved to results/03_midterm_fp32-rome.old-20261114-112712
+recording into results/03_midterm_fp32-rome
+  sweep_tile16: exit 0
+  sweep_tile32: exit 0
+  sweep_tile48: exit 0
+  sweep_tile64: exit 0
+  sweep_tile96: exit 0
+  sweep_tile128: exit 0
+  sweep_tile256: exit 0
+  serial_fp32: exit 0
+  midterm_fp32: exit 0
+  opt_int8: exit 0
+  openblas: exit 0
+=== 03_midterm_fp32  end   2026-11-14 11:27:47
+=== 04_model_size  start 2026-11-14 11:27:47
+note: previous results/04_model_size-rome moved to results/04_model_size-rome.old-20261114-112747
+recording into results/04_model_size-rome
+  gpt2_serial_fp32: exit 0
+  gpt2_parallel_fp32_auto: exit 0
+  gpt2_parallel_fp32_tiles: exit 0
+  gpt2_midterm_fp32_t32: exit 0
+  gpt2_midterm_fp32_t64: exit 0
+  gpt2_midterm_fp32_t128: exit 0
+  gpt2_midterm_fp32_t256: exit 0
+  gpt2_openblas: exit 0
+  gpt2_opt_int8_auto: exit 0
+  gpt2_opt_int8_tiles: exit 0
+  gpt2-medium_serial_fp32: exit 0
+  gpt2-medium_parallel_fp32_auto: exit 0
+  gpt2-medium_parallel_fp32_tiles: exit 0
+  gpt2-medium_midterm_fp32_t32: exit 0
+  gpt2-medium_midterm_fp32_t64: exit 0
+  gpt2-medium_midterm_fp32_t128: exit 0
+  gpt2-medium_midterm_fp32_t256: exit 0
+  gpt2-medium_openblas: exit 0
+  gpt2-medium_opt_int8_auto: exit 0
+  gpt2-medium_opt_int8_tiles: exit 0
+=== 04_model_size  end   2026-11-14 11:30:57
+=== 05_int8_kernels  start 2026-11-14 11:30:57
+recording into results/05_int8_kernels-rome
+  gpt2_scalar: exit 0
+  gpt2_x86: exit 0
+  gpt2_x86_avx2: exit 0
+  gpt2-medium_scalar: exit 0
+  gpt2-medium_x86: exit 0
+  gpt2-medium_x86_avx2: exit 0
+=== 05_int8_kernels  end   2026-11-14 11:31:29
+=== 06_cold_cache  start 2026-11-14 11:31:29
+recording into results/06_cold_cache-rome
+  gpt2_warm_serial_fp32: exit 0
+  gpt2_warm_parallel_fp32: exit 0
+  gpt2_warm_midterm_fp32: exit 0
+  gpt2_warm_openblas: exit 0
+  gpt2_warm_opt_int8: exit 0
+  gpt2_cold_serial_fp32: exit 0
+  gpt2_cold_parallel_fp32: exit 0
+  gpt2_cold_midterm_fp32: exit 0
+  gpt2_cold_openblas: exit 0
+  gpt2_cold_opt_int8: exit 0
+  gpt2-medium_warm_serial_fp32: exit 0
+  gpt2-medium_warm_parallel_fp32: exit 0
+  gpt2-medium_warm_midterm_fp32: exit 0
+  gpt2-medium_warm_openblas: exit 0
+  gpt2-medium_warm_opt_int8: exit 0
+  gpt2-medium_cold_serial_fp32: exit 0
+  gpt2-medium_cold_parallel_fp32: exit 0
+  gpt2-medium_cold_midterm_fp32: exit 0
+  gpt2-medium_cold_openblas: exit 0
+  gpt2-medium_cold_opt_int8: exit 0
+=== 06_cold_cache  end   2026-11-14 11:35:02
+=== 07_machine  start 2026-11-14 11:35:02
+recording into results/07_machine-rome
+  stream_t1: exit 0
+  stream_t2: exit 0
+  stream_t4: exit 0
+  stream_t8: exit 0
+  stream_t16: exit 0
+  membw: exit 0
+  peak: exit 0
+  omp_overhead: exit 0
+=== 07_machine  end   2026-11-14 11:35:14
+=== 08_variance_numa  start 2026-11-14 11:35:14
+recording into results/08_variance_numa-rome
+  var_small_serial_fp32_m1_run1: exit 0
+  var_small_serial_fp32_m1_run2: exit 0
+  var_small_serial_fp32_m1_run3: exit 0
+  var_small_serial_fp32_m1_run4: exit 0
+  var_small_serial_fp32_m1_run5: exit 0
+  var_small_opt_int8_m1_t1_run1: exit 0
+  var_small_opt_int8_m1_t1_run2: exit 0
+  var_small_opt_int8_m1_t1_run3: exit 0
+  var_small_opt_int8_m1_t1_run4: exit 0
+  var_small_opt_int8_m1_t1_run5: exit 0
+  var_small_opt_int8_m1_tN_run1: exit 0
+  var_small_opt_int8_m1_tN_run2: exit 0
+  var_small_opt_int8_m1_tN_run3: exit 0
+  var_small_opt_int8_m1_tN_run4: exit 0
+  var_small_opt_int8_m1_tN_run5: exit 0
+  var_small_parallel_fp32_m1_tN_run1: exit 0
+  var_small_parallel_fp32_m1_tN_run2: exit 0
+  var_small_parallel_fp32_m1_tN_run3: exit 0
+  var_small_parallel_fp32_m1_tN_run4: exit 0
+  var_small_parallel_fp32_m1_tN_run5: exit 0
+  var_medium_openblas_m256_tN_run1: exit 0
+  var_medium_openblas_m256_tN_run2: exit 0
+  var_medium_openblas_m256_tN_run3: exit 0
+  var_medium_openblas_m256_tN_run4: exit 0
+  var_medium_openblas_m256_tN_run5: exit 0
+  var_medium_opt_int8_m256_tN_run1: exit 0
+  var_medium_opt_int8_m256_tN_run2: exit 0
+  var_medium_opt_int8_m256_tN_run3: exit 0
+  var_medium_opt_int8_m256_tN_run4: exit 0
+  var_medium_opt_int8_m256_tN_run5: exit 0
+  numa_serial_fp32_cpu0_mem0_run1: exit 0
+  numa_serial_fp32_cpu0_mem0_run2: exit 0
+  numa_serial_fp32_cpu0_mem0_run3: exit 0
+  numa_serial_fp32_cpu0_mem3_run1: exit 0
+  numa_serial_fp32_cpu0_mem3_run2: exit 0
+  numa_serial_fp32_cpu0_mem3_run3: exit 0
+  numa_opt_int8_cpu0_mem0_run1: exit 0
+  numa_opt_int8_cpu0_mem0_run2: exit 0
+  numa_opt_int8_cpu0_mem0_run3: exit 0
+  numa_opt_int8_cpu0_mem3_run1: exit 0
+  numa_opt_int8_cpu0_mem3_run2: exit 0
+  numa_opt_int8_cpu0_mem3_run3: exit 0
+  numa_parallel_fp32_tN_default_run1: exit 0
+  numa_parallel_fp32_tN_default_run2: exit 0
+  numa_parallel_fp32_tN_default_run3: exit 0
+  numa_parallel_fp32_tN_interleave_run1: exit 0
+  numa_parallel_fp32_tN_interleave_run2: exit 0
+  numa_parallel_fp32_tN_interleave_run3: exit 0
+  numa_openblas_tN_default_run1: exit 0
+  numa_openblas_tN_default_run2: exit 0
+  numa_openblas_tN_default_run3: exit 0
+  numa_openblas_tN_interleave_run1: exit 0
+  numa_openblas_tN_interleave_run2: exit 0
+  numa_openblas_tN_interleave_run3: exit 0
+  numa_opt_int8_tN_default_run1: exit 0
+  numa_opt_int8_tN_default_run2: exit 0
+  numa_opt_int8_tN_default_run3: exit 0
+  numa_opt_int8_tN_interleave_run1: exit 0
+  numa_opt_int8_tN_interleave_run2: exit 0
+  numa_opt_int8_tN_interleave_run3: exit 0
+=== 08_variance_numa  end   2026-11-14 11:35:50
+=== 09_fusion_schedule  start 2026-11-14 11:35:50
+recording into results/09_fusion_schedule-rome
+  gpt2_opt_int8_fused: exit 0
+  gpt2_opt_int8_unfused: exit 0
+  gpt2-medium_opt_int8_fused: exit 0
+  gpt2-medium_opt_int8_unfused: exit 0
+  sched_parallel_fp32_tiles_static: exit 0
+  sched_opt_int8_tiles_static: exit 0
+  sched_parallel_fp32_tiles_dynamic: exit 0
+  sched_opt_int8_tiles_dynamic: exit 0
+=== 09_fusion_schedule  end   2026-11-14 11:36:02

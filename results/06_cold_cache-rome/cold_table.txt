@@ -1,0 +1,94 @@
+== 768x3072: fastest thread count per variant, warm vs cold (flush before every repetition)
+   weight GB/s = bytes of the layer's weights as stored / cold median
+    M variant           warm ms (thr)    cold ms (thr) cold/warm cold wGB/s
+---------------------------------------------------------------------------
+    1 serial_fp32          1.0315 (1)       1.5692 (1)      1.52       12.0
+    1 parallel_fp32       0.0613 (16)      1.2462 (16)     20.33       15.1
+    1 midterm_fp32        0.1583 (16)      1.1484 (16)      7.26       16.4
+    1 openblas            0.1762 (16)      1.6023 (16)      9.10       11.8
+    1 opt_int8            0.0336 (16)      0.1814 (16)      5.41       26.0
+      -> warm: best FP32 parallel_fp32 0.0613 / best INT8 0.0336 = INT8 1.83x faster
+      -> cold: best FP32 midterm_fp32 1.1484 / best INT8 0.1814 = INT8 6.33x faster
+    8 serial_fp32          3.3619 (1)       3.8149 (1)      1.13        4.9
+    8 parallel_fp32        1.6636 (4)       3.2415 (4)      1.95        5.8
+    8 midterm_fp32        0.2109 (16)      0.8949 (16)      4.24       21.1
+    8 openblas            0.3596 (16)      1.2672 (16)      3.52       14.9
+    8 opt_int8            0.0957 (16)       0.3078 (8)      3.22       15.3
+      -> warm: best FP32 midterm_fp32 0.2109 / best INT8 0.0957 = INT8 2.20x faster
+      -> cold: best FP32 midterm_fp32 0.8949 / best INT8 0.3078 = INT8 2.91x faster
+   32 serial_fp32         10.1078 (1)      10.5834 (1)      1.05        1.8
+   32 parallel_fp32       1.7532 (16)      4.7989 (16)      2.74        3.9
+   32 midterm_fp32        0.7938 (16)      1.3342 (16)      1.68       14.1
+   32 openblas            1.1323 (16)      1.8954 (16)      1.67       10.0
+   32 opt_int8            0.2551 (16)      0.7961 (16)      3.12        5.9
+      -> warm: best FP32 midterm_fp32 0.7938 / best INT8 0.2551 = INT8 3.11x faster
+      -> cold: best FP32 midterm_fp32 1.3342 / best INT8 0.7961 = INT8 1.68x faster
+   64 serial_fp32         19.0399 (1)      19.4270 (1)      1.02        1.0
+   64 parallel_fp32       2.2982 (16)      5.4675 (16)      2.38        3.5
+   64 midterm_fp32        1.6789 (16)      1.7445 (16)      1.04       10.8
+   64 openblas             1.5089 (8)       2.4600 (8)      1.63        7.7
+   64 opt_int8            0.4616 (16)      1.1297 (16)      2.45        4.2
+      -> warm: best FP32 openblas 1.5089 / best INT8 0.4616 = INT8 3.27x faster
+      -> cold: best FP32 midterm_fp32 1.7445 / best INT8 1.1297 = INT8 1.54x faster
+  128 serial_fp32         36.8725 (1)      37.2323 (1)      1.01        0.5
+  128 parallel_fp32       3.4666 (16)      6.6372 (16)      1.91        2.8
+  128 midterm_fp32        2.1315 (16)      3.0511 (16)      1.43        6.2
+  128 openblas            1.7405 (16)      2.5408 (16)      1.46        7.4
+  128 opt_int8            0.8684 (16)      1.3809 (16)      1.59        3.4
+      -> warm: best FP32 openblas 1.7405 / best INT8 0.8684 = INT8 2.00x faster
+      -> cold: best FP32 openblas 2.5408 / best INT8 1.3809 = INT8 1.84x faster
+  256 serial_fp32         72.4755 (1)      72.6234 (1)      1.00        0.3
+  256 parallel_fp32       6.1460 (16)      9.0196 (16)      1.47        2.1
+  256 midterm_fp32        3.1494 (16)      4.5414 (16)      1.44        4.2
+  256 openblas            3.3391 (16)      3.8438 (16)      1.15        4.9
+  256 opt_int8            1.6937 (16)      2.3113 (16)      1.36        2.0
+      -> warm: best FP32 midterm_fp32 3.1494 / best INT8 1.6937 = INT8 1.86x faster
+      -> cold: best FP32 openblas 3.8438 / best INT8 2.3113 = INT8 1.66x faster
+
+== 1024x4096: fastest thread count per variant, warm vs cold (flush before every repetition)
+   weight GB/s = bytes of the layer's weights as stored / cold median
+    M variant           warm ms (thr)    cold ms (thr) cold/warm cold wGB/s
+---------------------------------------------------------------------------
+    1 serial_fp32          2.3630 (1)       2.5358 (1)      1.07       13.2
+    1 parallel_fp32       0.5770 (16)      1.9310 (16)      3.35       17.4
+    1 midterm_fp32        0.6842 (16)      2.0765 (16)      3.03       16.2
+    1 openblas            0.5940 (16)      2.5790 (16)      4.34       13.0
+    1 opt_int8            0.0437 (16)      0.2829 (16)      6.47       29.6
+      -> warm: best FP32 parallel_fp32 0.5770 / best INT8 0.0437 = INT8 13.19x faster
+      -> cold: best FP32 parallel_fp32 1.9310 / best INT8 0.2829 = INT8 6.82x faster
+    8 serial_fp32         10.2082 (1)      10.9212 (1)      1.07        3.1
+    8 parallel_fp32        6.0041 (4)       5.2799 (4)      0.88        6.4
+    8 midterm_fp32        0.7781 (16)      1.9073 (16)      2.45       17.6
+    8 openblas            0.9750 (16)      2.2152 (16)      2.27       15.1
+    8 opt_int8            0.1498 (16)       0.5406 (8)      3.61       15.5
+      -> warm: best FP32 midterm_fp32 0.7781 / best INT8 0.1498 = INT8 5.19x faster
+      -> cold: best FP32 midterm_fp32 1.9073 / best INT8 0.5406 = INT8 3.53x faster
+   32 serial_fp32         35.2626 (1)      35.9395 (1)      1.02        0.9
+   32 parallel_fp32      11.9238 (16)      9.5021 (16)      0.80        3.5
+   32 midterm_fp32        1.6167 (16)      2.6961 (16)      1.67       12.4
+   32 openblas            2.2885 (16)      3.3799 (16)      1.48        9.9
+   32 opt_int8            0.4064 (16)      1.6037 (16)      3.95        5.2
+      -> warm: best FP32 midterm_fp32 1.6167 / best INT8 0.4064 = INT8 3.98x faster
+      -> cold: best FP32 midterm_fp32 2.6961 / best INT8 1.6037 = INT8 1.68x faster
+   64 serial_fp32         67.9587 (1)      70.8016 (1)      1.04        0.5
+   64 parallel_fp32      11.9275 (16)     13.7730 (16)      1.15        2.4
+   64 midterm_fp32        3.0950 (16)      3.1466 (16)      1.02       10.7
+   64 openblas             2.8852 (8)       4.0426 (8)      1.40        8.3
+   64 opt_int8            0.7649 (16)      1.9486 (16)      2.55        4.3
+      -> warm: best FP32 openblas 2.8852 / best INT8 0.7649 = INT8 3.77x faster
+      -> cold: best FP32 midterm_fp32 3.1466 / best INT8 1.9486 = INT8 1.61x faster
+  128 serial_fp32        133.1354 (1)     140.0148 (1)      1.05        0.2
+  128 parallel_fp32      16.8775 (16)     18.9223 (16)      1.12        1.8
+  128 midterm_fp32        4.9573 (16)      5.3394 (16)      1.08        6.3
+  128 openblas            3.1202 (16)      3.8110 (16)      1.22        8.8
+  128 opt_int8            1.4677 (16)      2.3154 (16)      1.58        3.6
+      -> warm: best FP32 openblas 3.1202 / best INT8 1.4677 = INT8 2.13x faster
+      -> cold: best FP32 openblas 3.8110 / best INT8 2.3154 = INT8 1.65x faster
+  256 serial_fp32        263.1801 (1)     283.1618 (1)      1.08        0.1
+  256 parallel_fp32      38.3303 (16)     27.8021 (16)      0.73        1.2
+  256 midterm_fp32        8.0648 (16)      8.8356 (16)      1.10        3.8
+  256 openblas            5.9326 (16)      6.3210 (16)      1.07        5.3
+  256 opt_int8            2.8876 (16)      3.7894 (16)      1.31        2.2
+      -> warm: best FP32 openblas 5.9326 / best INT8 2.8876 = INT8 2.05x faster
+      -> cold: best FP32 openblas 6.3210 / best INT8 3.7894 = INT8 1.67x faster
+

@@ -8,3 +8,11 @@ ffn-<partition>-<id>.out job stdout (module list, CPU affinity, step start/end t
   341130  turin  c59  FAILED    4s     step 00 build failed (Lmod under set -u; assembler lacks AVX-VNNI)
                                        -> results/00_build_and_tests-turin.old-20261113-232110/
   341131  turin  c59  COMPLETED 2m01s  re-run after the D-41 fix: steps 00, 02, 03, 04 -> results/*-turin/
+2026-11-14  (code with the vectorised GELU and the redesigned x86 kernels, decisions.md D-45/D-46)
+  341175  rome   c57  COMPLETED 10m13s  steps 00, 02-09 -> results/*-rome/ (00 and 07 superseded by 341179:
+                                       results/00_build_and_tests-rome.old-20261114-job1/,
+                                       results/07_machine-rome.old-20261114-job1/ -- ffn_membw bug, D-49)
+  341176  turin  c1   COMPLETED 4m35s  steps 00, 02-09 -> results/*-turin/ (00 and 07 superseded by 341180)
+  341179  rome   c57  COMPLETED 1m12s  steps 00, 07, 12 after the ffn_membw fix
+  341180  turin  c0   COMPLETED 0m55s  steps 00, 07, 12 after the ffn_membw fix
+  Superseded folders of 2026-11-13: results/*-{rome,turin}.old-20261113/ (local only, D-44; also in git).

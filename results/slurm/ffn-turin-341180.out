@@ -1,0 +1,49 @@
+ARCH=-march=native -mno-avxvnni
+job 341180 on c0, partition turin, 16 CPUs usable (pid 1718110's current affinity list: 0-15)
+modules: autotools:prun/2.2:cuda:ohpc:gnu12/12.4.0:hwloc/2.7.2:ucx/1.15.0:libfabric/1.19.0:openmpi4/4.1.6:openblas/0.3.21
+steps: 00_build_and_tests 07_machine 12_cold_numa
+=== 00_build_and_tests  start 2026-11-14 11:38:55
+note: previous results/00_build_and_tests-turin moved to results/00_build_and_tests-turin.old-20261114-113855
+recording into results/00_build_and_tests-turin
+  clean: exit 0
+  build: exit 0
+  test: exit 0
+  clean_novnni: exit 0
+  build_novnni: exit 0
+  test_novnni: exit 0
+=== 00_build_and_tests  end   2026-11-14 11:39:14
+=== 07_machine  start 2026-11-14 11:39:14
+note: previous results/07_machine-turin moved to results/07_machine-turin.old-20261114-113914
+recording into results/07_machine-turin
+  stream_t1: exit 0
+  stream_t2: exit 0
+  stream_t4: exit 0
+  stream_t8: exit 0
+  stream_t16: exit 0
+  membw: exit 0
+  peak: exit 0
+  omp_overhead: exit 0
+=== 07_machine  end   2026-11-14 11:39:29
+=== 12_cold_numa  start 2026-11-14 11:39:29
+recording into results/12_cold_numa-turin
+  warm_parallel_fp32_default: exit 0
+  warm_parallel_fp32_interleave: exit 0
+  warm_parallel_fp32_interleave_tiles: exit 0
+  warm_midterm_fp32_default: exit 0
+  warm_midterm_fp32_interleave: exit 0
+  warm_openblas_default: exit 0
+  warm_openblas_interleave: exit 0
+  warm_opt_int8_default: exit 0
+  warm_opt_int8_interleave: exit 0
+  warm_opt_int8_interleave_tiles: exit 0
+  cold_parallel_fp32_default: exit 0
+  cold_parallel_fp32_interleave: exit 0
+  cold_parallel_fp32_interleave_tiles: exit 0
+  cold_midterm_fp32_default: exit 0
+  cold_midterm_fp32_interleave: exit 0
+  cold_openblas_default: exit 0
+  cold_openblas_interleave: exit 0
+  cold_opt_int8_default: exit 0
+  cold_opt_int8_interleave: exit 0
+  cold_opt_int8_interleave_tiles: exit 0
+=== 12_cold_numa  end   2026-11-14 11:39:50

@@ -1,0 +1,2 @@
+$ python3 scripts/step_tables.py machine results/07_machine-rome > results/07_machine-rome/machine_table.txt
+$ python3 scripts/roofline.py results/07_machine-rome results/06_cold_cache-rome/cold.csv > results/07_machine-rome/roofline.txt

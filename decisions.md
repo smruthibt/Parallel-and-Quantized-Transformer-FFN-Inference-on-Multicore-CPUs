@@ -166,7 +166,7 @@ in the same change as the code. Superseded entries are kept and marked
 
 ### D-17: Element-wise stages parallelised over (row, 256-column chunk) above 8192 elements
 - **Date:** 2026-11-13
-- **Status:** Active (threshold not yet measured)
+- **Status:** Active — threshold checked 2026-11-14: one fork/join costs 2.7 µs (turin) / 4.3 µs (rome) at 16 threads (results/07_machine-*), and 8192 elements of the vectorised GELU take ~2.2 µs on one turin core (0.21 ms for 786 K elements, results/02_decomposition-turin), so 8192 is about the break-even point
 - **Area:** `src/quant.cpp` (`g_par_threshold`, `kColChunk`)
 - **Decision:** Bias/GELU, quantise, dequantise use `collapse(2)` over rows × 256-column chunks so M = 1 still parallelises; they fork threads only when M·N ≥ 8192 (`--par-threshold`).
 - **Alternatives:** Parallel over rows only (no parallelism at M = 1); always fork.
@@ -256,7 +256,7 @@ in the same change as the code. Superseded entries are kept and marked
 
 ### D-27: Default parallel decomposition = `auto`
 - **Date:** 2026-11-13
-- **Status:** Active
+- **Status:** Active (tuned for warm weights; cold on a multi-L3 machine, `tiles` is 2.2–2.5× faster for INT8 at M = 8–32 — results/12_cold_numa-rome, D-59)
 - **Area:** `src/gemm_basic.cpp` (`choose_tiling`)
 - **Decision:** Row blocks first (full-width rows, at most one per thread), then just enough column blocks that the tile count is a multiple of the thread count. `rows` (never split a row) and `tiles` (fine 2-D, ≥4 tiles/thread, ≤512 columns wide) remain selectable with `--decomp`.
 - **Correction (2026-11-13):** This entry first called `rows` "midterm-style". That was wrong — after reading the midterm source, its kernel parallelises over 2-D tile×tile blocks of C (`collapse(2)` over row and column blocks), so at M = 1 it does split columns. `rows` is a generic row-only baseline. The same wording was corrected in `include/gemm.h` and `scripts/steps/02_decomposition.sh`; `results/02_decomposition/summary.txt` carries a correction note.
@@ -527,6 +527,15 @@ in the same change as the code. Superseded entries are kept and marked
 - **Alternatives:** Strided windows (stride 512, ≈ 2× the compute; lower absolute perplexity, same comparison); calling the C++ library from Python (ctypes; more code, same numbers); float64 GEMM (exact, ~2× slower; float32 is exact below 2^24 and within 6e-8 above).
 - **Trade-off accepted:** Perplexity of the FFN-only INT8 model, not of a fully quantised one. Emulation differs from C++ by ≤ 1e-7 relative in 42 of 48 layer×config cases and ≤ 2.4e-4 in the rest (one hidden activation rounded to the neighbouring step after a 1-ulp FP difference).
 - **Source:** protocol: GPTQ / SmoothQuant papers' WikiText-2 evaluation (from memory) and the Hugging Face perplexity guide (joining with "\n\n"); emulation agreement measured (results/11_perplexity/logs/validate.stdout.log).
+
+### D-57: Mac re-runs after the 2026-11-14 changes
+- **Date:** 2026-11-14
+- **Status:** Active
+- **Area:** `results/00_build_and_tests`, `results/05_int8_kernels`, `results/07_machine`, `results/10_accuracy`, `results/11_perplexity`
+- **Decision:** On the Mac, re-run step 00 (tests with the new code) and run steps 05, 07 (ARM kernels and ceilings, cross-ISA), 10 and 11; the older Mac steps 01–04 are not re-run (development data, D-28) and their numbers predate D-45.
+- **Alternatives:** Re-run every Mac step (noisy machine; ARC is the reference).
+- **Trade-off accepted:** Mac steps 02–04 are not comparable with the new code's timings.
+- **Source:** user (2026-11-14: do items 1–6) + D-28.
 
 ### D-58: Roofline from measured ceilings
 - **Date:** 2026-11-14

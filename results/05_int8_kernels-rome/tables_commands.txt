@@ -1,0 +1,1 @@
+$ python3 scripts/step_tables.py kernels results/05_int8_kernels-rome/kernels.csv > results/05_int8_kernels-rome/kernels_table.txt

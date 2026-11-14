@@ -1,55 +1,32 @@
-Step 02 -- parallel decomposition of the FFN GEMMs on ARC rome (exclusive node)
+Step 02 -- parallel decomposition on ARC rome, re-run with the code of 2026-11-14
 ===============================================================================
-Date: 2026-11-13   Job 341129, node c57 (see 00_build_and_tests-rome/summary.txt for the machine:
-  EPYC 7302P, Zen 2, 16 cores, 4 NUMA nodes, L3 16 MB per 4-core CCX, AVX2 without VNNI)
-Settings: as the Mac run (results/02_decomposition): GPT-2 small layer 6, M = 1, 8, 32, 64, 128, 256;
-  threads 1, 2, 4, 8, 16; 20 reps, 3 warm-up, warm cache, one variant per process.
-  OMP_PLACES=cores OMP_PROC_BIND=spread (decisions.md D-35). opt_int8 = x86 AVX2 kernel (vpmaddubsw),
-  per-channel weights, sym per-tensor activations, fused epilogue.
+Date: 2026-11-14   Job 341175, node c57, exclusive (machine: AMD EPYC 7302P, Zen 2, 16 cores (job
+  affinity: one thread per core), 4 NUMA nodes (NPS4), L3 8 x 16 MB, one per 2-core CCX (env.txt),
+  AVX2, no VNNI)
+Settings: as before (GPT-2 small layer 6, M = 1..256, threads 1..16, 20 reps, 3 warm-up, warm cache,
+  one variant per process, OMP_PLACES=cores OMP_PROC_BIND=spread). Code changes since the last run:
+  vectorised GELU/quantisation for all variants (D-45); opt_int8's auto kernel is now x86_avx2 (D-46).
 Script: 02_decomposition.sh   Commands: commands.txt   Logs: logs/   CSV: decomp.csv
-Tables (scripts/make_tables.sh, commands in tables_commands.txt): decomp_table.txt (all rows + stage
-  times), best_table_{auto,rows,tiles}.txt (1-thread | best thread count, per decomposition)
+Tables: decomp_table.txt, best_table_{auto,rows,tiles}.txt
+Previous run: 02_decomposition-rome.old-20261113/ (and git)
 
 Key results (median ms)
-  1. Data type alone, same i-k-j loop, 1 thread -- INT8 is SLOWER than FP32 on this machine, except
-     at M = 1:   M=1: serial_int8 0.578 vs serial_fp32 0.862 (1.49x faster)
-                 M=8: 4.676 vs 3.618 (0.77x)   M=256: 149.9 vs 91.3 (0.61x; 16.1 vs 26.5 GOP/s)
-     GCC vectorises the int8 loop as int8 -> int16 (vpmovsxbw), int16 multiply (vpmullw), int16 ->
-     int32 (vpmovsxwd), int32 add (disassembly of build-rome/gemm_basic.o: 42 vpmovsxbw, 24 vpmullw,
-     48 vpmovsxwd, 48 vpaddd) -- several instructions per element where FP32 needs one FMA. At M = 1
-     the loop streams W (1 byte instead of 4 per multiply-add) and the smaller weights win; for M >= 8
-     rows of W are reused from cache and the extra instructions decide. (On the Mac, NEON's widening
-     multiply-accumulate makes the same loop 1.3x faster; on turin it is 1.4x faster.)
-  2. Optimised INT8 kernel, 1 thread, vs serial_fp32:  M=1 2.6x (0.332 vs 0.862),  M=8 2.0x,
-     M=256 1.64x (55.8 vs 91.3 ms; 43.3 GOP/s). The Mac SMMLA kernel reaches 5.6x / 144 GOP/s.
-     The x86 kernel (uk_x86_2x4) per 32-byte k-step: 6 loads, 2 vpabsb, 8 vpsignb (signed x signed
-     via |a| * sign(b, a), decisions.md D-13) and 8 dot steps of vpmaddubsw + vpmaddwd + vpaddd:
-     40 instructions per 256 multiply-adds. This kernel, not INT8, limits the x86 result.
-  3. Decomposition at M = 1 (decode-like), 1 -> 16 threads:
-        opt_int8       rows 0.331 -> 0.337 (1.0x)    auto 0.332 -> 0.056 (5.9x)   tiles 0.330 -> 0.056 (5.9x)
-        parallel_fp32  rows 0.997 -> 0.972 (1.0x)    auto 0.879 -> 0.124 (7.1x)   tiles 1.256 -> 0.121 (10.3x)
-     As on the Mac: a row-only split gives one thread all the work at M = 1; splitting columns is
-     required. Unlike the Mac, speedup keeps growing up to 16 threads (exclusive node, no E cores).
-  4. Large M: auto = rows (same tiling). Fine tiles slow the naive loops (parallel_fp32 M=256 1 thr
-     102.5 vs 91.5 ms, 16 thr 8.76 vs 7.20); opt_int8 is within 1% for all three.
-  5. Scaling at M = 256, 1 -> 16 threads (auto): opt_int8 15.5x (efficiency 0.97), parallel_int8
-     15.8x (0.99), parallel_fp32 12.7x (0.79). FP32 scales worse than either INT8 loop: with 4x the
-     weight bytes it is the one that runs into the memory system (inferred; cold-cache runs pending).
-     Best times: opt_int8 3.61 ms = 669 GOP/s; parallel_fp32 7.20 ms.
-  6. Error vs FP32 (layer 6, default quantisation): 0.2726 at M = 1, 0.2111 at M = 256 -- the same
-     as the Mac to 5-6 significant digits (Mac 0.2726485 / 0.2111051, here 0.2726486 / 0.2111027).
-     INT8 accumulation is exact; the small difference comes from the FP32 parts (GELU's tanh from a
-     different libm, FMA contraction choices), which shift a few values across a rounding boundary
-     when H is quantised (inferred).
+  1. Data type alone (same i-k-j loop, 1 thread): INT8 is still slower than FP32 for M >= 8 on
+     Zen 2 (M=1 0.486 vs 0.846, 1.74x faster; M=8 0.79x; M=256 123.8 vs 72.0 ms, 0.58x) -- GCC widens
+     int8 -> int16 -> int32 in that loop (step 02 of 2026-11-13). GELU is no longer part of the
+     difference: 0.82 ms of both at M=256 (was ~13 ms).
+  2. opt_int8 (x86_avx2), 1 thread, vs serial_fp32: M=1 7.7x (0.110 vs 0.846), M=8 3.8x,
+     M=256 2.78x (25.9 vs 72.0 ms). (First kernel, 2026-11-13: 2.6x / 2.0x / 1.64x.)
+  3. Decomposition at M = 1, best thread count:
+        opt_int8       rows 0.111 (1 thr: no speedup)   auto 0.030 (16)   tiles 0.033 (16)
+        parallel_fp32  rows 0.893 (16)                  auto 0.057 (16)   tiles 0.058 (16)
+  4. M = 256, 16 threads (auto): opt_int8 1.690 ms (15.3x over 1 thread, efficiency 0.96),
+     parallel_int8 7.85 ms, parallel_fp32 6.00 ms (12.0x). The naive parallel_fp32 at M = 8 is best
+     at 4 threads (1.65 ms) -- with 1-row tiles the i-k-j loop re-streams half of B per row; the tuned
+     FP32 kernels (step 03/04) do not have this problem.
+  5. parallel_fp32 / opt_int8 at the best thread count: 1.9x (M=1) .. 17x (M=8) .. 3.6x (M=256).
 
-Caveats
-  * Warm cache: one layer's weights stay in cache between repetitions. One thread can use only its
-    own CCX's 16 MB of L3: the INT8 weights (4.7 MB) fit there, the FP32 weights (18.9 MB) do not.
-    With 16 spread threads, every CCX's L3 is in use, so all of the weights can stay on chip --
-    unlike real inference, where every layer's weights stream past. Cold-cache (--flush) runs are
-    still to do.
-  * One node, one run per configuration; run-to-run variation on the exclusive node is much smaller
-    than on the Mac but was not measured separately (step 03 repeats serial_fp32: M=1 0.862 vs
-    1.098 ms in two processes -- NUMA page placement may matter at M = 1, to be checked).
-  * Memory is first-touched by the main thread, so with 16 threads most threads read weights from
-    another NUMA node (4 nodes on this machine).
+Caveats: warm cache (cold: step 06, placement: steps 08/12); pages are first-touched by the main
+  thread, i.e. on one of the 4 NUMA nodes (step 08: interleaving makes 16-thread parallel_fp32 2x
+  faster at M = 1 -- this step's FP32 numbers include that handicap, the INT8 ones barely: 4.7 MB of
+  INT8 weights stay in L3).

@@ -1,52 +1,40 @@
-Step 03 -- the midterm FP32 kernel on FFN shapes, and best FP32 vs best INT8, on ARC rome
-=======================================================================================
-Date: 2026-11-13   Job 341129, node c57, exclusive (machine: 00_build_and_tests-rome/summary.txt)
-Kernel: midterm_fp32 = midterm gemm_simd.c with its ORIGINAL AVX2+FMA 4x16 micro-kernel (D-23, D-32).
-Data: GPT-2 small layer 6 (768 x 3072), captured activations, warm cache, one variant per process.
-Settings: A) tile sweep 16..256 at M = 1, 8, 64, 256 and threads 1, 8, 16 (SWEEP_THREADS);
-  B) serial_fp32, midterm_fp32 with tile 256 (the midterm's Rome-tuned tile, TILE_B, D-33),
-  opt_int8 (AVX2), openblas (0.3.21, libgomp) at M = 1..256, threads 1..16. 20 reps, 3 warm-up.
+Step 03 -- midterm FP32 kernel on FFN shapes; best FP32 vs best INT8; ARC rome, code of 2026-11-14
+================================================================================================
+Date: 2026-11-14   Job 341175, node c57 (machine: 02_decomposition-rome/summary.txt)
+Settings: as before. A) midterm_fp32 tile sweep 16..256 at M = 1, 8, 64, 256, threads 1, 8, 16;
+  B) serial_fp32, midterm_fp32 (tile 256 = the midterm's Rome tile, TILE_B), opt_int8 (auto =
+  x86_avx2, D-46), openblas (0.3.21, "Zen" kernels) at M = 1..256, threads 1..16. 20 reps, warm cache.
 Script: 03_midterm_fp32.sh   Commands: commands.txt   Logs: logs/   CSVs: tile_sweep.csv, compare.csv
-Tables: tile_sweep_table.txt, compare_table.txt, best_table.txt (scripts/make_tables.sh, commands in
-  tables_commands.txt); best_vs_best.txt (scripts/best_vs_best.py over this step + 02_decomposition-rome,
-  same job and node; command on its first line)
+Tables: tile_sweep_table.txt, compare_table.txt, best_table.txt; best_vs_best.txt (pooled with
+  02_decomposition-rome, same job; command in tables_commands.txt)
+Previous run: 03_midterm_fp32-rome.old-20261113/
 
-A) Tile sweep (median ms)
+A) Tile sweep (median ms, GPT-2 small layer 6)
      M  thr    t16     t32     t48     t64     t96    t128    t256   best
-     1   1    4.106   2.874   3.079   3.003   2.941   2.953   3.260   32
-     1  16    0.169   0.199   0.217   0.225   0.244   0.298   0.399   16
-     8  16    0.209   0.200   0.247   0.228   0.235   0.286   0.391   32
-    64  16    1.418   1.268   1.604   1.890   1.779   2.116   2.804   32
-   256   1   93.808  71.713  69.675  68.261  69.529  70.059  76.236   64
-   256  16    9.435   6.150   5.339   4.280   5.487   5.283  11.901   64
-  * The tile the midterm tuned on this machine for square N = 2048-4096 GEMMs (256) is the slowest or
-    nearly the slowest at every FFN shape here: 2.8x slower than tile 64 at M = 256 on 16 threads
-    (11.90 vs 4.28 ms). With tile 256, the 256 x 3072 output has 1 x 12 = 12 tiles for 16 threads,
-    so 4 threads idle; for the second GEMM (256 x 768) it has 3 tiles.
-  * Best tiles are 16-64, which give enough C tiles to occupy 16 threads at these shapes.
+     1  16    0.104   0.138   0.152   0.142   0.179   0.233   0.328   16
+     8  16    0.182   0.170   0.212   0.208   0.208   0.238   0.354   32
+    64  16    1.103   0.978   1.282   1.602   1.498   1.700   2.708   32
+   256   1   73.53   52.36   49.62   49.71   50.06   50.82   56.81   48
+   256  16    5.123   4.405   3.941   3.090   4.118   3.995  10.790   64
+  * The midterm's Rome tile (256) is the worst choice for FFN shapes with 16 threads (3.5x slower
+    than tile 64 at M = 256): a 256-wide tile leaves too few C tiles for 16 threads. Small tiles
+    win at small M.
 
-B) Best FP32 vs best INT8 (best_vs_best.txt; fastest over threads, tiles, decompositions; median ms)
-     M    best FP32                                   best INT8 (opt_int8)        INT8 faster by
-     1    0.121  parallel_fp32 (tiles, 16 thr)        0.056 (auto, 16 thr)        2.17x
-     8    0.200  midterm_fp32 (tile 32, 16 thr)       0.176 (auto, 16 thr)        1.14x
-    64    1.268  midterm_fp32 (tile 32, 16 thr)       0.959 (rows, 16 thr)        1.32x
-   256    4.280  midterm_fp32 (tile 64, 16 thr)       3.607 (tiles, 16 thr)       1.19x
-     (M = 32 and 128 were not in the tile sweep, so there the midterm kernel ran only with tile 256 and
-      the best-FP32 entries in best_vs_best.txt are not tuned; they are left out here.)
-  OpenBLAS: 0.238 / 0.384 / 2.108 / 4.443 ms at M = 1 / 8 / 64 / 256 -- the midterm kernel with a good
-  tile matches or beats OpenBLAS 0.3.21 here, and both lose to the naive loop split into tiles at M = 1.
+B) Best FP32 vs best INT8 (best_vs_best.txt)
+     M    best FP32                               best INT8 (opt_int8 x86_avx2)     INT8 faster by
+     1    parallel_fp32 0.057 (auto, 16 thr)       0.030 (auto, 16 thr)               1.94x  (was 2.17x)
+     8    midterm_fp32  0.170 (tile 32, 16 thr)    0.095 (auto, 16 thr)               1.78x  (was 1.14x)
+    64    midterm_fp32  0.978 (tile 32, 16 thr)    0.462 (auto, 16 thr)               2.11x  (was 1.32x)
+   256    midterm_fp32  3.090 (tile 64, 16 thr)    1.682 (tiles, 16 thr)              1.84x  (was 1.19x)
+  ("was": 03_midterm_fp32-rome.old-20261113/best_vs_best.txt, first kernel and scalar GELU. At
+   M = 1 the FP32 side also gained from the vectorised GELU, so the ratio dropped slightly.
+   M = 32/128: midterm only at tile 256 in part B; see best_vs_best.txt.)
+  -> On Zen 2, INT8 is ~2x faster than the best FP32 when the weights are warm, at every M. The
+     reason is the ISA, not the kernel: the AVX2 INT8 multiply-accumulate (vpmaddubsw + vpmaddwd)
+     has the same throughput as FP32 FMA on this core -- 51 vs 53 GMAC/s measured (07_machine-rome)
+     -- so INT8 has no compute advantage here; the 2x comes from 4x smaller weights in cache and the
+     better register blocking.
 
-  -> With the current x86 INT8 kernel, a well-tuned FP32 kernel is only 1.1-1.3x slower for M >= 8 on
-     this machine, and 2.2x slower at M = 1. The INT8 advantage seen against the naive loop does not
-     survive against tuned FP32 for prefill-sized M. The kernel analysis in 02_decomposition-rome
-     (40 instructions per 256 multiply-adds) says why: the AVX2 kernel, not the INT8 format, is the limit.
+C) Midterm kernel at M = 1, 1 thread: 2.8-3.6 ms vs 0.85 ms for the naive serial loop.
 
-C) Midterm kernel at M = 1 (1 thread): 2.9-4.1 ms vs 1.10 ms for the naive serial loop (2.6-3.7x
-   slower), the same edge-code effect as on the Mac (results/03_midterm_fp32), larger on this machine.
-
-Caveats
-  * Warm cache; with 16 threads spread over 8 CCXs, all weights can stay in L3 (02_decomposition-rome).
-  * Part B used the Rome-tuned tile 256 by design (the midterm kernel "as delivered"); tables in
-    compare_table.txt/best_table.txt therefore understate the midterm kernel. Use best_vs_best.txt.
-  * serial_fp32 at M = 1 measured 1.098 ms here and 0.862 ms in step 02 on the same node (other process);
-    the cause (NUMA placement of the weight pages is a guess) is not yet known.
+Caveats: warm cache; with 16 threads spread over 8 L3 slices all of layer 6 stays on chip.

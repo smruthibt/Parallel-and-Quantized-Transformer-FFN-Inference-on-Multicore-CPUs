@@ -1,16 +1,40 @@
-$ build-turin/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8\,32\,64\,128\,256 --reps=20 --warmup=3 --stages --label=c59 --variants=serial_fp32 --csv=results/04_model_size-turin/model_size.csv
+$ build-turin/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8\,32\,64\,128\,256 --reps=20 --warmup=3 --stages --label=c1 --variants=serial_fp32 --csv=results/04_model_size-turin/model_size.csv
   -> exit 0  [logs/gpt2_serial_fp32.*.log]
-$ build-turin/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8\,32\,64\,128\,256 --reps=20 --warmup=3 --stages --label=c59 --variants=midterm_fp32 --tile=48 --csv=results/04_model_size-turin/model_size.csv
-  -> exit 0  [logs/gpt2_midterm_fp32.*.log]
-$ build-turin/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8\,32\,64\,128\,256 --reps=20 --warmup=3 --stages --label=c59 --variants=opt_int8 --csv=results/04_model_size-turin/model_size.csv
-  -> exit 0  [logs/gpt2_opt_int8.*.log]
-$ build-turin/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8\,32\,64\,128\,256 --reps=20 --warmup=3 --stages --label=c59 --variants=openblas --csv=results/04_model_size-turin/model_size.csv
+$ build-turin/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8\,32\,64\,128\,256 --reps=20 --warmup=3 --stages --label=c1 --variants=parallel_fp32 --decomp=auto --csv=results/04_model_size-turin/model_size.csv
+  -> exit 0  [logs/gpt2_parallel_fp32_auto.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8\,32\,64\,128\,256 --reps=20 --warmup=3 --stages --label=c1 --variants=parallel_fp32 --decomp=tiles --csv=results/04_model_size-turin/model_size.csv
+  -> exit 0  [logs/gpt2_parallel_fp32_tiles.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8\,32\,64\,128\,256 --reps=20 --warmup=3 --stages --label=c1 --variants=midterm_fp32 --tile=32 --csv=results/04_model_size-turin/model_size.csv
+  -> exit 0  [logs/gpt2_midterm_fp32_t32.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8\,32\,64\,128\,256 --reps=20 --warmup=3 --stages --label=c1 --variants=midterm_fp32 --tile=48 --csv=results/04_model_size-turin/model_size.csv
+  -> exit 0  [logs/gpt2_midterm_fp32_t48.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8\,32\,64\,128\,256 --reps=20 --warmup=3 --stages --label=c1 --variants=midterm_fp32 --tile=64 --csv=results/04_model_size-turin/model_size.csv
+  -> exit 0  [logs/gpt2_midterm_fp32_t64.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8\,32\,64\,128\,256 --reps=20 --warmup=3 --stages --label=c1 --variants=midterm_fp32 --tile=128 --csv=results/04_model_size-turin/model_size.csv
+  -> exit 0  [logs/gpt2_midterm_fp32_t128.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8\,32\,64\,128\,256 --reps=20 --warmup=3 --stages --label=c1 --variants=openblas --csv=results/04_model_size-turin/model_size.csv
   -> exit 0  [logs/gpt2_openblas.*.log]
-$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1\,8\,32\,64\,128\,256 --reps=20 --warmup=3 --stages --label=c59 --variants=serial_fp32 --csv=results/04_model_size-turin/model_size.csv
+$ build-turin/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8\,32\,64\,128\,256 --reps=20 --warmup=3 --stages --label=c1 --variants=opt_int8 --decomp=auto --csv=results/04_model_size-turin/model_size.csv
+  -> exit 0  [logs/gpt2_opt_int8_auto.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8\,32\,64\,128\,256 --reps=20 --warmup=3 --stages --label=c1 --variants=opt_int8 --decomp=tiles --csv=results/04_model_size-turin/model_size.csv
+  -> exit 0  [logs/gpt2_opt_int8_tiles.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1\,8\,32\,64\,128\,256 --reps=20 --warmup=3 --stages --label=c1 --variants=serial_fp32 --csv=results/04_model_size-turin/model_size.csv
   -> exit 0  [logs/gpt2-medium_serial_fp32.*.log]
-$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1\,8\,32\,64\,128\,256 --reps=20 --warmup=3 --stages --label=c59 --variants=midterm_fp32 --tile=48 --csv=results/04_model_size-turin/model_size.csv
-  -> exit 0  [logs/gpt2-medium_midterm_fp32.*.log]
-$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1\,8\,32\,64\,128\,256 --reps=20 --warmup=3 --stages --label=c59 --variants=opt_int8 --csv=results/04_model_size-turin/model_size.csv
-  -> exit 0  [logs/gpt2-medium_opt_int8.*.log]
-$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1\,8\,32\,64\,128\,256 --reps=20 --warmup=3 --stages --label=c59 --variants=openblas --csv=results/04_model_size-turin/model_size.csv
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1\,8\,32\,64\,128\,256 --reps=20 --warmup=3 --stages --label=c1 --variants=parallel_fp32 --decomp=auto --csv=results/04_model_size-turin/model_size.csv
+  -> exit 0  [logs/gpt2-medium_parallel_fp32_auto.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1\,8\,32\,64\,128\,256 --reps=20 --warmup=3 --stages --label=c1 --variants=parallel_fp32 --decomp=tiles --csv=results/04_model_size-turin/model_size.csv
+  -> exit 0  [logs/gpt2-medium_parallel_fp32_tiles.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1\,8\,32\,64\,128\,256 --reps=20 --warmup=3 --stages --label=c1 --variants=midterm_fp32 --tile=32 --csv=results/04_model_size-turin/model_size.csv
+  -> exit 0  [logs/gpt2-medium_midterm_fp32_t32.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1\,8\,32\,64\,128\,256 --reps=20 --warmup=3 --stages --label=c1 --variants=midterm_fp32 --tile=48 --csv=results/04_model_size-turin/model_size.csv
+  -> exit 0  [logs/gpt2-medium_midterm_fp32_t48.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1\,8\,32\,64\,128\,256 --reps=20 --warmup=3 --stages --label=c1 --variants=midterm_fp32 --tile=64 --csv=results/04_model_size-turin/model_size.csv
+  -> exit 0  [logs/gpt2-medium_midterm_fp32_t64.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1\,8\,32\,64\,128\,256 --reps=20 --warmup=3 --stages --label=c1 --variants=midterm_fp32 --tile=128 --csv=results/04_model_size-turin/model_size.csv
+  -> exit 0  [logs/gpt2-medium_midterm_fp32_t128.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1\,8\,32\,64\,128\,256 --reps=20 --warmup=3 --stages --label=c1 --variants=openblas --csv=results/04_model_size-turin/model_size.csv
   -> exit 0  [logs/gpt2-medium_openblas.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1\,8\,32\,64\,128\,256 --reps=20 --warmup=3 --stages --label=c1 --variants=opt_int8 --decomp=auto --csv=results/04_model_size-turin/model_size.csv
+  -> exit 0  [logs/gpt2-medium_opt_int8_auto.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1\,8\,32\,64\,128\,256 --reps=20 --warmup=3 --stages --label=c1 --variants=opt_int8 --decomp=tiles --csv=results/04_model_size-turin/model_size.csv
+  -> exit 0  [logs/gpt2-medium_opt_int8_tiles.*.log]

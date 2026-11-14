@@ -1,0 +1,33 @@
+Step 07 -- machine ceilings and the FFN roofline, ARC rome
+==========================================================
+Date: 2026-11-14   Job 341179, node c57 (machine: 00_build_and_tests-rome/summary.txt). Re-run of
+  job 341175's step 07: there GCC computed ffn_membw's repeated, identical sums only once and reported
+  impossible bandwidths (83 TB/s); fixed with a memory barrier per pass (D-49).
+Tools, script, tables: as 07_machine-turin (machine_table.txt, roofline.txt).
+
+Ceilings
+  compute, per core / 16 cores (GMAC/s)
+    FP32 FMA ymm 52.5 / 827
+    INT8 maddubs+madd ymm 50.3 / 813, with the sign trick 50.7 / 814 (no AVX-512, no VNNI)
+    -> INT8 : FP32 = 1.0x. On Zen 2 the INT8 multiply-accumulate sequence has exactly the FP32 FMA
+       throughput, so INT8 can only win by moving fewer bytes.
+  memory (GB/s)
+    STREAM triad: 1 core 21, 8+ cores ~99-100
+    read, 16 cores: L1/L2 1.7-2.4 TB/s; up to 64 MB (8 L3 slices) ~1.05 TB/s; 1 GB (DRAM) 125 GB/s;
+                    1 core: L2 ~100, L3 ~77, DRAM 18 GB/s
+  OpenMP fork/join 4.3 us, barrier 1.4 us at 16 threads
+
+Roofline (roofline.txt, from step 06 = default page placement)
+  -> Warm: INT8 reaches 80-91% of the compute roof at M >= 64 -- the AVX2 kernel is at the ISA's
+     limit (step 05: GEMM at 97% of the single-core maddubs peak); FP32 42-46% at M >= 128.
+  -> Cold: far below the DRAM roof (M = 1: FP32 13-14%, INT8 21-24%). Not the DRAM itself: with the
+     default first touch, all weight pages sit on one of the 4 NUMA nodes, and the rows-first
+     decomposition makes each L3 slice fetch its own copy of the weights. Interleaving the pages
+     and splitting columns (step 12) speeds cold INT8 up 2.2x (M = 1) to 5.2x (M = 32); cold M = 1
+     then reaches ~28% of the roof for both FP32 and INT8 (12_cold_numa-rome).
+  So on rome the limit INT8 relieves is only the bytes: at decode 4x fewer bytes (with good
+  placement ~4x faster), at prefill nothing (compute peaks equal) -- the ~2x warm gain at large M is
+  data movement and blocking.
+
+Caveats: as 07_machine-turin; the NUMA placement of the measurement buffers is first touch by each
+  thread (ffn_membw, STREAM), i.e. spread -- unlike the FFN weights in steps 02-06.

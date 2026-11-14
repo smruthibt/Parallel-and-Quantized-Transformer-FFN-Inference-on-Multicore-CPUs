@@ -1,0 +1,21 @@
+Step 08 -- run-to-run variation between processes, ARC turin
+============================================================
+Date: 2026-11-14   Job 341176, node c1 (machine: 00_build_and_tests-turin/summary.txt)
+Method (D-53): six configurations, each in 5 separate processes; each process reports the median of
+  20 repetitions (3 warm-up). NUMA part skipped: turin has one NUMA node (numa_skipped.txt).
+Script: 08_variance_numa.sh   Commands: commands.txt   Logs: logs/   CSV: variance.csv
+Table: variance_table.txt
+
+Spread of the per-process medians (ms)
+  configuration                              mean      min       max     max/min   CV%
+  small serial_fp32   M=1    1 thr          0.1756    0.1751    0.1764    1.008     0.3
+  small opt_int8      M=1    1 thr          0.0453    0.0431    0.0509    1.183     7.2
+  small opt_int8      M=1   16 thr          0.0152    0.0149    0.0153    1.030     1.1
+  small parallel_fp32 M=1   16 thr          0.0789    0.0750    0.0820    1.092     3.5
+  medium openblas     M=256 16 thr          2.7709    2.7134    2.8847    1.063     2.4
+  medium opt_int8     M=256 16 thr          0.7478    0.7414    0.7521    1.014     0.5
+
+Findings
+  * Between processes the medians differ by at most 18% (one outlier process of the 45 us INT8 decode
+    run) and typically by 1-9%: single-process numbers in steps 02-06 are reliable to ~10% on this
+    machine, so ratios above ~1.2x are not noise.

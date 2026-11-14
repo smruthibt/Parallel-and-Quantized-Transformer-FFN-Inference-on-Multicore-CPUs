@@ -1,0 +1,20 @@
+Step 09 -- ablations: fused epilogue; OpenMP schedule; ARC turin
+============================================================
+Date: 2026-11-14   Job 341176, node c1 (machine: 00_build_and_tests-turin/summary.txt)
+Method (D-54): A) opt_int8 (x86_vnni512) with the dequantise + bias (+GELU) epilogue fused into
+  the GEMM micro-tile loop (default) vs --no-fuse (int32 accumulators to memory, then a separate
+  parallel pass); small layer 6 and medium layer 12, M = 1, 8, 64, 256, 1 and 16 threads.
+  B) OMP_SCHEDULE=static vs dynamic (chunk 1) with --decomp=tiles (>= 4 tiles per thread) for
+  parallel_fp32 and opt_int8 on small layer 6, 8 and 16 threads. Warm cache, 20 reps, one process each.
+Script: 09_fusion_schedule.sh   Commands: commands.txt   Logs: logs/   CSVs: fusion.csv, schedule.csv
+Tables: fusion_table.txt, schedule_table.txt
+
+A) Fusion (unfused / fused time): 0.93-1.19. Neutral (within +-2%) on one thread at every M; with 16
+   threads fusion helps most at M = 8 (1.13x small, 1.19x medium), where the separate pass is a whole
+   extra fork/join + barrier and an int32 round trip on a 30-50 us run. Elsewhere on 16 threads the
+   difference goes either way (0.93-1.07, e.g. M=64: small 1.07, medium 0.94) -- within the 1-9%
+   process-to-process spread (step 08).
+   (Before D-45 the fused GELU was the dominant cost at large M, ~70% of gemm1.)
+B) Schedule: dynamic is slower than static everywhere: opt_int8 1.04-1.41x, parallel_fp32 1.13-1.35x.
+   The tiles are equal-sized and the cores identical, so there is no imbalance for dynamic to fix,
+   only its per-chunk overhead and lost locality. The static default (D-06) stays.

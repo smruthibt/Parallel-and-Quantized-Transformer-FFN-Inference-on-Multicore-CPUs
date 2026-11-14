@@ -1,0 +1,47 @@
+Step 05 -- the INT8 micro-kernels side by side, ARC turin (Zen 5, AVX-512 VNNI)
+==============================================================================
+Date: 2026-11-14   Job 341176, node c1 (machine: 00_build_and_tests-turin/summary.txt)
+Settings: opt_int8 with each kernel in this build (kernels.txt: scalar x86 x86_avx2 x86_vnni256
+  x86_vnni512; D-46), GPT-2 small layer 6 and medium layer 12, M = 1..256, 1 and 16 threads,
+  20 reps, 3 warm-up, warm cache, per-channel weights / symmetric per-tensor activations.
+Script: 05_int8_kernels.sh   Commands: commands.txt   Logs: logs/   CSV: kernels.csv
+Table: kernels_table.txt (median ms, and GEMM-only GOP/s from the gemm2 stage = H x W2, no GELU)
+
+What each kernel changes (D-46)
+  x86          first kernel: 2x4, dot-product layout, |a|*sign(b,a); on this build its dot step is
+               256-bit vpdpbusd (D-14)
+  x86_avx2     4x16 broadcast layout, k-quad packed weights, |a|*sign(b,a) + vpmaddubsw/vpmaddwd (no VNNI)
+  x86_vnni256  4x32 broadcast, unsigned activations (a ^ 0x80) + compensation, 256-bit vpdpbusd
+  x86_vnni512  4x64, as vnni256 with 512-bit registers (auto)
+
+Results, GPT-2 small layer 6 (medium: same picture, kernels_table.txt)
+     M   kernel        ms 1 thr   ms 16 thr   GEMM GOP/s 1 thr   x first kernel (1 | 16 thr)
+     1   x86            0.102      0.028          122              1.00 | 1.00
+     1   x86_avx2       0.059      0.017          175              1.73 | 1.68
+     1   x86_vnni256    0.046      0.016          205              2.21 | 1.79
+     1   x86_vnni512    0.050      0.020          196              2.03 | 1.46
+    64   x86            3.364      0.305          253              1.00 | 1.00
+    64   x86_vnni256    1.816      0.196          354              1.85 | 1.56
+    64   x86_vnni512    1.069      0.144          625              3.15 | 2.12
+   256   x86           13.38       1.216          253              1.00 | 1.00
+   256   x86_avx2      12.91       1.030          196              1.04 | 1.18
+   256   x86_vnni256    7.258      0.649          354              1.84 | 1.87
+   256   x86_vnni512    4.264      0.413          625              3.14 | 2.95
+
+Findings
+  1. Each step of the redesign pays where it should:
+     - removing the zero padding rows (one instance per row count): M = 1 1.7-2.2x on one core,
+       for every broadcast kernel;
+     - dropping the sign trick (unsigned activations + compensation): GEMM 253 -> 354 GOP/s at the
+       same 256-bit width (x86 -> x86_vnni256, 1.4x);
+     - 512-bit registers: 354 -> 625 GOP/s (1.77x), i.e. 61% of the measured single-core
+       vpdpbusd-zmm peak (1016 GOP/s, 07_machine-turin); the FFN as a whole runs at 567 GOP/s/core.
+  2. Overall, x86_vnni512 is 2.0-3.2x faster than the first kernel on one core and 1.5-3.0x on 16.
+  3. At M = 1 the two VNNI widths are within 20% of each other, either way (16 thr: small 0.016
+     (256-bit) vs 0.020 ms (512-bit); medium 0.021 vs 0.017 ms): decode is bound by moving the
+     weights, not by the multiplies, so the 2x wider vector buys nothing there.
+  4. x86_avx2 is slower than the first kernel for M >= 8 on this machine only because the first kernel
+     uses vpdpbusd here; on Zen 2 (no VNNI) the broadcast kernel is 1.1-1.2x faster (05_int8_kernels-rome).
+  5. The scalar kernel (compiler-vectorised dot product) is 3-9x slower than any SIMD kernel.
+
+Caveats: warm cache; one process per configuration.

@@ -1,3 +1,4 @@
 $ python3 scripts/summarize.py results/04_model_size-turin/model_size.csv > results/04_model_size-turin/model_size_table.txt
 $ python3 scripts/summarize.py results/04_model_size-turin/model_size.csv --stages > results/04_model_size-turin/model_size_table_stages.txt
-$ python3 scripts/best_table.py results/04_model_size-turin/model_size.csv --variants serial_fp32\,midterm_fp32\,openblas\,opt_int8 --ratio midterm_fp32/opt_int8 --ratio openblas/opt_int8 > results/04_model_size-turin/best_table.txt
+$ python3 scripts/best_table.py results/04_model_size-turin/model_size.csv --variants serial_fp32\,parallel_fp32\,midterm_fp32\,openblas\,opt_int8 --ratio midterm_fp32/opt_int8 --ratio openblas/opt_int8 > results/04_model_size-turin/best_table.txt
+$ python3 scripts/best_vs_best.py results/04_model_size-turin/model_size.csv > results/04_model_size-turin/best_vs_best.txt

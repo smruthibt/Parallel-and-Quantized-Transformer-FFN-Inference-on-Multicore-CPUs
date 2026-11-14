@@ -1,0 +1,1 @@
+$ python3 scripts/step_tables.py cold results/06_cold_cache-rome/cold.csv > results/06_cold_cache-rome/cold_table.txt

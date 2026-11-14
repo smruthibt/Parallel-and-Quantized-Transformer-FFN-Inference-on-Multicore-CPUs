@@ -1,39 +1,34 @@
-Step 04 -- model size: GPT-2 small layer 6 vs GPT-2 medium layer 12, on ARC rome
-================================================================================
-Date: 2026-11-13   Job 341129, node c57, exclusive (machine: 00_build_and_tests-rome/summary.txt)
-Data: small layer 6 (768 x 3072; FP32 18.9 MB, INT8 4.7 MB), medium layer 12 (1024 x 4096; FP32
-  33.6 MB, INT8 8.4 MB); captured activations; warm cache; one variant per process.
-Variants: serial_fp32, midterm_fp32 (tile 256 = midterm Rome tile, TILE_B -- NOT the best tile, see
-  03_midterm_fp32-rome), openblas 0.3.21, opt_int8 (AVX2). M = 1..256, threads 1..16, 20 reps.
+Step 04 -- model size, with tuned FP32: GPT-2 small layer 6 vs medium layer 12, ARC rome
+========================================================================================
+Date: 2026-11-14   Job 341175, node c57 (machine: 02_decomposition-rome/summary.txt)
+Data and variants as 04_model_size-turin (midterm tiles 32, 64, 128, 256 = TILE_B); opt_int8 =
+  x86_avx2. M = 1..256, threads 1..16, 20 reps, warm cache, one variant per process.
 Script: 04_model_size.sh   Commands: commands.txt   Logs: logs/   CSV: model_size.csv
-Tables: model_size_table.txt, model_size_table_stages.txt, best_table.txt (scripts/make_tables.sh);
-  best_vs_best.txt (scripts/best_vs_best.py; parallel_fp32 and the tile sweep are not in this step,
-  so its "best FP32" is weaker than in 03_midterm_fp32-rome)
+Tables: model_size_table.txt, model_size_table_stages.txt, best_table.txt, best_vs_best.txt
+Previous run (first kernel, scalar GELU, untuned FP32): 04_model_size-rome.old-20261113/
 
-Medium has 1.78x the work of small. How each variant's time grows (medium / small, median ms):
-                      M = 1                  M = 8                 M = 256
-                  1 thr     best         1 thr     best        1 thr      best
-  serial_fp32     2.31x      -           2.88x      -           3.06x      -
-  midterm (t256)  3.90x     4.27x        4.30x     4.13x        2.07x     2.34x
-  openblas        1.90x     3.01x        1.88x     2.74x        1.58x     1.66x
-  opt_int8        1.59x     1.22x        1.53x     1.27x        1.54x     1.52x
+Best FP32 vs best INT8 (fastest configuration of each, median ms; best_vs_best.txt)
+           ------------- small 768 x 3072 -------------   ------------ medium 1024 x 4096 ------------
+     M     best FP32                  INT8     ratio      best FP32                  INT8     ratio
+     1     parallel_fp32 0.057        0.032    1.76x      parallel_fp32 0.365        0.043    8.48x
+     8     midterm t32   0.184        0.098    1.88x      midterm t32   0.625        0.150    4.17x
+    32     midterm t32   0.649        0.255    2.55x      midterm t32   1.612        0.405    3.98x
+    64     midterm t32   1.008        0.463    2.18x      midterm t32   2.586        0.768    3.37x
+   128     openblas      1.737        0.865    2.01x      openblas      3.027        1.467    2.06x
+   256     midterm t64   3.156        1.696    1.86x      openblas      5.771        2.889    2.00x
+  (all 16 threads)
 
 Observations
-  1. INT8 time grows less than the work (1.2-1.6x for 1.78x); the FP32 variants grow as much or
-     more (up to 3-4x). The INT8 lead therefore widens with model size:
-        1 thread, serial_fp32 / opt_int8:  M=1 3.4x -> 4.9x;  M=8 2.3x -> 4.3x;  M=256 1.65x -> 3.3x
-        best OpenBLAS / best opt_int8:     M=1 3.9x -> 9.8x;  M=8 2.2x -> 4.7x;  M=256 1.23x -> 1.34x
-  2. Decode (M = 1), 1 thread: serial_fp32 1.115 -> 2.572 ms (17 -> 13 GB/s of weights);
-     opt_int8 0.330 -> 0.525 ms (14 -> 16 GB/s). A single core can use only its CCX's 16 MB L3:
-     neither FP32 layer fits and both INT8 layers do. FP32 decode is limited by where its weights
-     live; INT8 decode is limited by the kernel (inferred from the GB/s figures; cold runs pending).
-  3. Prefill-sized M = 256 with 16 threads: OpenBLAS 7.35 ms vs opt_int8 5.47 ms on medium (1.34x).
-     For compute-bound shapes the format alone gives little on this machine (02_decomposition-rome:
-     the AVX2 kernel issues 40 instructions per 256 multiply-adds).
-  4. The midterm kernel with its Rome tile is far behind OpenBLAS here (26.2 vs 7.35 ms at M = 256),
-     consistent with the tile-count problem in 03_midterm_fp32-rome; tile 64 would be the fair choice.
-  5. Error is identical to the Mac run to 5+ digits: medium layer 12 rel-L2 vs FP32 0.541 at M = 1,
-     0.169 at M = 256 (small: 0.273 / 0.211).
+  1. Small layer: INT8 ~2x faster than the best FP32 at every M. The AVX2 INT8 multiply-add has the
+     FP32 FMA's throughput on Zen 2 (51 vs 53 GMAC/s per core, 07_machine-rome), so INT8 has no
+     compute advantage; the 2x is data movement (and register blocking).
+  2. Medium layer, small M: 4-8.5x. With 16 threads over 8 L3 slices the medium FP32 weights
+     (33.6 MB, 4.2 MB per slice) fit on chip in aggregate, but the FP32 kernels reach only 92 GB/s at
+     M = 1 (0.365 ms for 33.6 MB) against 195 GB/s for INT8 (8.4 MB in 43 us); the pages all sit on
+     one NUMA node (first touch by the main thread), which costs FP32 2x here (step 08). At M >= 128
+     both are compute-bound and the ratio returns to ~2x.
+  3. The midterm kernel with a 32/64 tile is the best FP32 at most M (its Rome tile 256 is the worst,
+     step 03); OpenBLAS at M = 128-256 on medium.
 
-Caveats: warm cache; with 16 spread threads the aggregate L3 can hold even medium FP32 weights,
-  which is not true for a whole model during decode. Single node, single run per configuration.
+Caveats: warm cache; NUMA first-touch placement (step 08: interleaving pages speeds 16-thread
+  parallel_fp32 up 2x at M = 1 on this medium layer, OpenBLAS 1.3x; opt_int8 unchanged).

@@ -1,0 +1,41 @@
+Step 07 -- machine ceilings and the FFN roofline, ARC turin
+===========================================================
+Date: 2026-11-14   Job 341180, node c0 (machine: 00_build_and_tests-turin/summary.txt). Re-run of
+  job 341176's step 07 (node c1) after the ffn_membw fix (D-49): STREAM, read bandwidth and peaks
+  agree between the two nodes to 3 digits (c1: machine_table_job341176_node_c1.txt), so combining
+  these ceilings with steps 02-06 (node c1) is sound.
+Tools (D-49): STREAM (course tool midterm_ref/tools/stream.c, built unchanged), ffn_membw (read-only
+  bandwidth vs working set), ffn_peak (register-only multiply-accumulate loops), ffn_bench --omp-overhead.
+  OMP_PLACES=cores OMP_PROC_BIND=spread.
+Script: 07_machine.sh   Commands: commands.txt   Logs: logs/
+Tables: machine_table.txt (all four tools), roofline.txt (scripts/roofline.py with the step 06 CSV;
+  command in tables_commands.txt)
+
+Ceilings
+  compute, per core / 16 cores (GMAC/s; ops = 2 x MACs)
+    FP32 FMA ymm 66 / 983    FP32 FMA zmm 132 / 1831
+    INT8 maddubs+madd ymm 132 / 1919, with the sign trick 109 / 1573
+    INT8 vpdpbusd ymm 254 / 3618       INT8 vpdpbusd zmm 509 / 6599
+    -> INT8 (VNNI-512) : FP32 (FMA-512) = 3.8x per core, 3.6x on 16 cores (clock drops more for zmm)
+  memory (GB/s)
+    STREAM triad: 1 core 47.6, 4+ cores ~126 (saturates at 4 cores)
+    read, 16 cores: <= 1 MB per core (L1/L2) 1.6-2.9 TB/s; up to 64 MB (both 32 MB L3s) 1.2-1.5 TB/s;
+                    1 GB (DRAM) 180 GB/s; 1 core: L2/L3 ~130 GB/s, DRAM 48 GB/s
+  OpenMP fork/join 2.7 us, barrier 0.8 us at 16 threads (1.2-1.9 us at 2-8)
+
+Roofline (roofline.txt; 16 threads; AI counts weight bytes: M/2 op/B FP32, 2M op/B INT8)
+  -> Cold decode, M = 1: memory-bound. Roof = AI x 180 GB/s: FP32 90, INT8 361 GOP/s; measured
+     FP32 83-102 (93-113%), INT8 319-321 (88-89%). Both run at the DRAM limit; INT8's 4x higher AI
+     is what makes it 3.2-3.8x faster.
+  -> M = 8-32: memory-bound by the roof, measured 18-55% of it (startup costs per call: 4 parallel
+     regions x ~3 us = ~12 us of a 30-130 us run, quantisation, the GELU).
+  -> M >= 64: compute-bound. FP32 reaches 20-51% of the FMA-512 peak, INT8 30-49% of the VNNI-512
+     peak (whole FFN incl. GELU and requantisation; the INT8 GEMM alone reaches 61% of the
+     single-core peak, step 05).
+  So the hardware limit INT8 relieves: at decode the DRAM bandwidth (4x fewer bytes), at prefill the
+  multiply throughput (VNNI-512 3.6x the FMA-512 rate).
+
+Caveats
+  * Microbenchmark peaks are upper bounds (no loads, no epilogue).
+  * The 1-GB read test is slightly below what the FFN achieves (FP32 cold M = 1 measured 113% of
+    it): treat the DRAM roof as +-15%.

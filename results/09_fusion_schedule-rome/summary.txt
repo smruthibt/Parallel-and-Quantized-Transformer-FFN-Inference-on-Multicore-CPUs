@@ -1,0 +1,19 @@
+Step 09 -- ablations: fused epilogue; OpenMP schedule; ARC rome
+============================================================
+Date: 2026-11-14   Job 341175, node c57 (machine: 02_decomposition-rome/summary.txt)
+Method (D-54): A) opt_int8 (x86_avx2) with the dequantise + bias (+GELU) epilogue fused into
+  the GEMM micro-tile loop (default) vs --no-fuse (int32 accumulators to memory, then a separate
+  parallel pass); small layer 6 and medium layer 12, M = 1, 8, 64, 256, 1 and 16 threads.
+  B) OMP_SCHEDULE=static vs dynamic (chunk 1) with --decomp=tiles (>= 4 tiles per thread) for
+  parallel_fp32 and opt_int8 on small layer 6, 8 and 16 threads. Warm cache, 20 reps, one process each.
+Script: 09_fusion_schedule.sh   Commands: commands.txt   Logs: logs/   CSVs: fusion.csv, schedule.csv
+Tables: fusion_table.txt, schedule_table.txt
+
+A) Fusion (unfused / fused time): 0.98-1.13. Neutral on one thread (<= 3%); with 16 threads fused is
+   faster at M = 1 (1.13x medium) and M = 8 (1.09-1.10x), where the separate pass's extra fork/join
+   (4.3 us at 16 threads, 07_machine-rome) and int32 round trip are a large share of a 30-160 us run;
+   neutral at M >= 64.
+B) Schedule: dynamic is slower than static in 15 of 16 cases: parallel_fp32 1.10-3.17x (worst at
+   M = 1: 0.080 -> 0.253 ms at 8 threads, chunk-1 dispatch of many small tiles), opt_int8 1.01-1.29x;
+   one tie (opt_int8 M=1 16 thr, 0.96, within noise). Equal tiles on identical cores leave dynamic
+   nothing to balance; the static default (D-06) stays.

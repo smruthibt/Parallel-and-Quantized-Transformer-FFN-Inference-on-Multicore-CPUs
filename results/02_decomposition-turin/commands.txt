@@ -1,22 +1,22 @@
-$ build-turin/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8\,32\,64\,128\,256 --reps=20 --warmup=3 --stages --label=c59 --variants=serial_fp32 --csv=results/02_decomposition-turin/decomp.csv
+$ build-turin/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8\,32\,64\,128\,256 --reps=20 --warmup=3 --stages --label=c1 --variants=serial_fp32 --csv=results/02_decomposition-turin/decomp.csv
   -> exit 0  [logs/serial_fp32.*.log]
-$ build-turin/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8\,32\,64\,128\,256 --reps=20 --warmup=3 --stages --label=c59 --variants=serial_int8 --csv=results/02_decomposition-turin/decomp.csv
+$ build-turin/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8\,32\,64\,128\,256 --reps=20 --warmup=3 --stages --label=c1 --variants=serial_int8 --csv=results/02_decomposition-turin/decomp.csv
   -> exit 0  [logs/serial_int8.*.log]
-$ build-turin/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8\,32\,64\,128\,256 --reps=20 --warmup=3 --stages --label=c59 --variants=parallel_fp32 --decomp=auto --csv=results/02_decomposition-turin/decomp.csv
+$ build-turin/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8\,32\,64\,128\,256 --reps=20 --warmup=3 --stages --label=c1 --variants=parallel_fp32 --decomp=auto --csv=results/02_decomposition-turin/decomp.csv
   -> exit 0  [logs/parallel_fp32_auto.*.log]
-$ build-turin/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8\,32\,64\,128\,256 --reps=20 --warmup=3 --stages --label=c59 --variants=parallel_int8 --decomp=auto --csv=results/02_decomposition-turin/decomp.csv
+$ build-turin/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8\,32\,64\,128\,256 --reps=20 --warmup=3 --stages --label=c1 --variants=parallel_int8 --decomp=auto --csv=results/02_decomposition-turin/decomp.csv
   -> exit 0  [logs/parallel_int8_auto.*.log]
-$ build-turin/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8\,32\,64\,128\,256 --reps=20 --warmup=3 --stages --label=c59 --variants=opt_int8 --decomp=auto --csv=results/02_decomposition-turin/decomp.csv
+$ build-turin/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8\,32\,64\,128\,256 --reps=20 --warmup=3 --stages --label=c1 --variants=opt_int8 --decomp=auto --csv=results/02_decomposition-turin/decomp.csv
   -> exit 0  [logs/opt_int8_auto.*.log]
-$ build-turin/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8\,32\,64\,128\,256 --reps=20 --warmup=3 --stages --label=c59 --variants=parallel_fp32 --decomp=rows --csv=results/02_decomposition-turin/decomp.csv
+$ build-turin/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8\,32\,64\,128\,256 --reps=20 --warmup=3 --stages --label=c1 --variants=parallel_fp32 --decomp=rows --csv=results/02_decomposition-turin/decomp.csv
   -> exit 0  [logs/parallel_fp32_rows.*.log]
-$ build-turin/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8\,32\,64\,128\,256 --reps=20 --warmup=3 --stages --label=c59 --variants=parallel_int8 --decomp=rows --csv=results/02_decomposition-turin/decomp.csv
+$ build-turin/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8\,32\,64\,128\,256 --reps=20 --warmup=3 --stages --label=c1 --variants=parallel_int8 --decomp=rows --csv=results/02_decomposition-turin/decomp.csv
   -> exit 0  [logs/parallel_int8_rows.*.log]
-$ build-turin/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8\,32\,64\,128\,256 --reps=20 --warmup=3 --stages --label=c59 --variants=opt_int8 --decomp=rows --csv=results/02_decomposition-turin/decomp.csv
+$ build-turin/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8\,32\,64\,128\,256 --reps=20 --warmup=3 --stages --label=c1 --variants=opt_int8 --decomp=rows --csv=results/02_decomposition-turin/decomp.csv
   -> exit 0  [logs/opt_int8_rows.*.log]
-$ build-turin/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8\,32\,64\,128\,256 --reps=20 --warmup=3 --stages --label=c59 --variants=parallel_fp32 --decomp=tiles --csv=results/02_decomposition-turin/decomp.csv
+$ build-turin/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8\,32\,64\,128\,256 --reps=20 --warmup=3 --stages --label=c1 --variants=parallel_fp32 --decomp=tiles --csv=results/02_decomposition-turin/decomp.csv
   -> exit 0  [logs/parallel_fp32_tiles.*.log]
-$ build-turin/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8\,32\,64\,128\,256 --reps=20 --warmup=3 --stages --label=c59 --variants=parallel_int8 --decomp=tiles --csv=results/02_decomposition-turin/decomp.csv
+$ build-turin/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8\,32\,64\,128\,256 --reps=20 --warmup=3 --stages --label=c1 --variants=parallel_int8 --decomp=tiles --csv=results/02_decomposition-turin/decomp.csv
   -> exit 0  [logs/parallel_int8_tiles.*.log]
-$ build-turin/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8\,32\,64\,128\,256 --reps=20 --warmup=3 --stages --label=c59 --variants=opt_int8 --decomp=tiles --csv=results/02_decomposition-turin/decomp.csv
+$ build-turin/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8\,32\,64\,128\,256 --reps=20 --warmup=3 --stages --label=c1 --variants=opt_int8 --decomp=tiles --csv=results/02_decomposition-turin/decomp.csv
   -> exit 0  [logs/opt_int8_tiles.*.log]

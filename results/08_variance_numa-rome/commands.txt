@@ -1,0 +1,120 @@
+$ build-rome/ffn_bench --weights=data/gpt2/layer6.ffnw --variants=serial_fp32 --tokens=1 --threads=1 --reps=20 --warmup=3 --label=c57 --csv=results/08_variance_numa-rome/variance.csv
+  -> exit 0  [logs/var_small_serial_fp32_m1_run1.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2/layer6.ffnw --variants=serial_fp32 --tokens=1 --threads=1 --reps=20 --warmup=3 --label=c57 --csv=results/08_variance_numa-rome/variance.csv
+  -> exit 0  [logs/var_small_serial_fp32_m1_run2.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2/layer6.ffnw --variants=serial_fp32 --tokens=1 --threads=1 --reps=20 --warmup=3 --label=c57 --csv=results/08_variance_numa-rome/variance.csv
+  -> exit 0  [logs/var_small_serial_fp32_m1_run3.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2/layer6.ffnw --variants=serial_fp32 --tokens=1 --threads=1 --reps=20 --warmup=3 --label=c57 --csv=results/08_variance_numa-rome/variance.csv
+  -> exit 0  [logs/var_small_serial_fp32_m1_run4.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2/layer6.ffnw --variants=serial_fp32 --tokens=1 --threads=1 --reps=20 --warmup=3 --label=c57 --csv=results/08_variance_numa-rome/variance.csv
+  -> exit 0  [logs/var_small_serial_fp32_m1_run5.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2/layer6.ffnw --variants=opt_int8 --tokens=1 --threads=1 --reps=20 --warmup=3 --label=c57 --csv=results/08_variance_numa-rome/variance.csv
+  -> exit 0  [logs/var_small_opt_int8_m1_t1_run1.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2/layer6.ffnw --variants=opt_int8 --tokens=1 --threads=1 --reps=20 --warmup=3 --label=c57 --csv=results/08_variance_numa-rome/variance.csv
+  -> exit 0  [logs/var_small_opt_int8_m1_t1_run2.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2/layer6.ffnw --variants=opt_int8 --tokens=1 --threads=1 --reps=20 --warmup=3 --label=c57 --csv=results/08_variance_numa-rome/variance.csv
+  -> exit 0  [logs/var_small_opt_int8_m1_t1_run3.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2/layer6.ffnw --variants=opt_int8 --tokens=1 --threads=1 --reps=20 --warmup=3 --label=c57 --csv=results/08_variance_numa-rome/variance.csv
+  -> exit 0  [logs/var_small_opt_int8_m1_t1_run4.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2/layer6.ffnw --variants=opt_int8 --tokens=1 --threads=1 --reps=20 --warmup=3 --label=c57 --csv=results/08_variance_numa-rome/variance.csv
+  -> exit 0  [logs/var_small_opt_int8_m1_t1_run5.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2/layer6.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=20 --warmup=3 --label=c57 --csv=results/08_variance_numa-rome/variance.csv
+  -> exit 0  [logs/var_small_opt_int8_m1_tN_run1.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2/layer6.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=20 --warmup=3 --label=c57 --csv=results/08_variance_numa-rome/variance.csv
+  -> exit 0  [logs/var_small_opt_int8_m1_tN_run2.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2/layer6.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=20 --warmup=3 --label=c57 --csv=results/08_variance_numa-rome/variance.csv
+  -> exit 0  [logs/var_small_opt_int8_m1_tN_run3.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2/layer6.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=20 --warmup=3 --label=c57 --csv=results/08_variance_numa-rome/variance.csv
+  -> exit 0  [logs/var_small_opt_int8_m1_tN_run4.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2/layer6.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=20 --warmup=3 --label=c57 --csv=results/08_variance_numa-rome/variance.csv
+  -> exit 0  [logs/var_small_opt_int8_m1_tN_run5.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2/layer6.ffnw --variants=parallel_fp32 --tokens=1 --threads=16 --reps=20 --warmup=3 --label=c57 --csv=results/08_variance_numa-rome/variance.csv
+  -> exit 0  [logs/var_small_parallel_fp32_m1_tN_run1.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2/layer6.ffnw --variants=parallel_fp32 --tokens=1 --threads=16 --reps=20 --warmup=3 --label=c57 --csv=results/08_variance_numa-rome/variance.csv
+  -> exit 0  [logs/var_small_parallel_fp32_m1_tN_run2.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2/layer6.ffnw --variants=parallel_fp32 --tokens=1 --threads=16 --reps=20 --warmup=3 --label=c57 --csv=results/08_variance_numa-rome/variance.csv
+  -> exit 0  [logs/var_small_parallel_fp32_m1_tN_run3.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2/layer6.ffnw --variants=parallel_fp32 --tokens=1 --threads=16 --reps=20 --warmup=3 --label=c57 --csv=results/08_variance_numa-rome/variance.csv
+  -> exit 0  [logs/var_small_parallel_fp32_m1_tN_run4.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2/layer6.ffnw --variants=parallel_fp32 --tokens=1 --threads=16 --reps=20 --warmup=3 --label=c57 --csv=results/08_variance_numa-rome/variance.csv
+  -> exit 0  [logs/var_small_parallel_fp32_m1_tN_run5.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=openblas --tokens=256 --threads=16 --reps=20 --warmup=3 --label=c57 --csv=results/08_variance_numa-rome/variance.csv
+  -> exit 0  [logs/var_medium_openblas_m256_tN_run1.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=openblas --tokens=256 --threads=16 --reps=20 --warmup=3 --label=c57 --csv=results/08_variance_numa-rome/variance.csv
+  -> exit 0  [logs/var_medium_openblas_m256_tN_run2.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=openblas --tokens=256 --threads=16 --reps=20 --warmup=3 --label=c57 --csv=results/08_variance_numa-rome/variance.csv
+  -> exit 0  [logs/var_medium_openblas_m256_tN_run3.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=openblas --tokens=256 --threads=16 --reps=20 --warmup=3 --label=c57 --csv=results/08_variance_numa-rome/variance.csv
+  -> exit 0  [logs/var_medium_openblas_m256_tN_run4.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=openblas --tokens=256 --threads=16 --reps=20 --warmup=3 --label=c57 --csv=results/08_variance_numa-rome/variance.csv
+  -> exit 0  [logs/var_medium_openblas_m256_tN_run5.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=256 --threads=16 --reps=20 --warmup=3 --label=c57 --csv=results/08_variance_numa-rome/variance.csv
+  -> exit 0  [logs/var_medium_opt_int8_m256_tN_run1.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=256 --threads=16 --reps=20 --warmup=3 --label=c57 --csv=results/08_variance_numa-rome/variance.csv
+  -> exit 0  [logs/var_medium_opt_int8_m256_tN_run2.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=256 --threads=16 --reps=20 --warmup=3 --label=c57 --csv=results/08_variance_numa-rome/variance.csv
+  -> exit 0  [logs/var_medium_opt_int8_m256_tN_run3.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=256 --threads=16 --reps=20 --warmup=3 --label=c57 --csv=results/08_variance_numa-rome/variance.csv
+  -> exit 0  [logs/var_medium_opt_int8_m256_tN_run4.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=256 --threads=16 --reps=20 --warmup=3 --label=c57 --csv=results/08_variance_numa-rome/variance.csv
+  -> exit 0  [logs/var_medium_opt_int8_m256_tN_run5.*.log]
+$ numactl --cpunodebind=0 --membind=0 build-rome/ffn_bench --weights=data/gpt2/layer6.ffnw --variants=serial_fp32 --tokens=1 --threads=1 --reps=20 --warmup=3 --label=cpu0-mem0 --csv=results/08_variance_numa-rome/numa.csv
+  -> exit 0  [logs/numa_serial_fp32_cpu0_mem0_run1.*.log]
+$ numactl --cpunodebind=0 --membind=0 build-rome/ffn_bench --weights=data/gpt2/layer6.ffnw --variants=serial_fp32 --tokens=1 --threads=1 --reps=20 --warmup=3 --label=cpu0-mem0 --csv=results/08_variance_numa-rome/numa.csv
+  -> exit 0  [logs/numa_serial_fp32_cpu0_mem0_run2.*.log]
+$ numactl --cpunodebind=0 --membind=0 build-rome/ffn_bench --weights=data/gpt2/layer6.ffnw --variants=serial_fp32 --tokens=1 --threads=1 --reps=20 --warmup=3 --label=cpu0-mem0 --csv=results/08_variance_numa-rome/numa.csv
+  -> exit 0  [logs/numa_serial_fp32_cpu0_mem0_run3.*.log]
+$ numactl --cpunodebind=0 --membind=3 build-rome/ffn_bench --weights=data/gpt2/layer6.ffnw --variants=serial_fp32 --tokens=1 --threads=1 --reps=20 --warmup=3 --label=cpu0-mem3 --csv=results/08_variance_numa-rome/numa.csv
+  -> exit 0  [logs/numa_serial_fp32_cpu0_mem3_run1.*.log]
+$ numactl --cpunodebind=0 --membind=3 build-rome/ffn_bench --weights=data/gpt2/layer6.ffnw --variants=serial_fp32 --tokens=1 --threads=1 --reps=20 --warmup=3 --label=cpu0-mem3 --csv=results/08_variance_numa-rome/numa.csv
+  -> exit 0  [logs/numa_serial_fp32_cpu0_mem3_run2.*.log]
+$ numactl --cpunodebind=0 --membind=3 build-rome/ffn_bench --weights=data/gpt2/layer6.ffnw --variants=serial_fp32 --tokens=1 --threads=1 --reps=20 --warmup=3 --label=cpu0-mem3 --csv=results/08_variance_numa-rome/numa.csv
+  -> exit 0  [logs/numa_serial_fp32_cpu0_mem3_run3.*.log]
+$ numactl --cpunodebind=0 --membind=0 build-rome/ffn_bench --weights=data/gpt2/layer6.ffnw --variants=opt_int8 --tokens=1 --threads=1 --reps=20 --warmup=3 --label=cpu0-mem0 --csv=results/08_variance_numa-rome/numa.csv
+  -> exit 0  [logs/numa_opt_int8_cpu0_mem0_run1.*.log]
+$ numactl --cpunodebind=0 --membind=0 build-rome/ffn_bench --weights=data/gpt2/layer6.ffnw --variants=opt_int8 --tokens=1 --threads=1 --reps=20 --warmup=3 --label=cpu0-mem0 --csv=results/08_variance_numa-rome/numa.csv
+  -> exit 0  [logs/numa_opt_int8_cpu0_mem0_run2.*.log]
+$ numactl --cpunodebind=0 --membind=0 build-rome/ffn_bench --weights=data/gpt2/layer6.ffnw --variants=opt_int8 --tokens=1 --threads=1 --reps=20 --warmup=3 --label=cpu0-mem0 --csv=results/08_variance_numa-rome/numa.csv
+  -> exit 0  [logs/numa_opt_int8_cpu0_mem0_run3.*.log]
+$ numactl --cpunodebind=0 --membind=3 build-rome/ffn_bench --weights=data/gpt2/layer6.ffnw --variants=opt_int8 --tokens=1 --threads=1 --reps=20 --warmup=3 --label=cpu0-mem3 --csv=results/08_variance_numa-rome/numa.csv
+  -> exit 0  [logs/numa_opt_int8_cpu0_mem3_run1.*.log]
+$ numactl --cpunodebind=0 --membind=3 build-rome/ffn_bench --weights=data/gpt2/layer6.ffnw --variants=opt_int8 --tokens=1 --threads=1 --reps=20 --warmup=3 --label=cpu0-mem3 --csv=results/08_variance_numa-rome/numa.csv
+  -> exit 0  [logs/numa_opt_int8_cpu0_mem3_run2.*.log]
+$ numactl --cpunodebind=0 --membind=3 build-rome/ffn_bench --weights=data/gpt2/layer6.ffnw --variants=opt_int8 --tokens=1 --threads=1 --reps=20 --warmup=3 --label=cpu0-mem3 --csv=results/08_variance_numa-rome/numa.csv
+  -> exit 0  [logs/numa_opt_int8_cpu0_mem3_run3.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=parallel_fp32 --tokens=1\,256 --threads=16 --reps=20 --warmup=3 --label=tN-default --csv=results/08_variance_numa-rome/numa.csv
+  -> exit 0  [logs/numa_parallel_fp32_tN_default_run1.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=parallel_fp32 --tokens=1\,256 --threads=16 --reps=20 --warmup=3 --label=tN-default --csv=results/08_variance_numa-rome/numa.csv
+  -> exit 0  [logs/numa_parallel_fp32_tN_default_run2.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=parallel_fp32 --tokens=1\,256 --threads=16 --reps=20 --warmup=3 --label=tN-default --csv=results/08_variance_numa-rome/numa.csv
+  -> exit 0  [logs/numa_parallel_fp32_tN_default_run3.*.log]
+$ numactl --interleave=all build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=parallel_fp32 --tokens=1\,256 --threads=16 --reps=20 --warmup=3 --label=tN-interleave --csv=results/08_variance_numa-rome/numa.csv
+  -> exit 0  [logs/numa_parallel_fp32_tN_interleave_run1.*.log]
+$ numactl --interleave=all build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=parallel_fp32 --tokens=1\,256 --threads=16 --reps=20 --warmup=3 --label=tN-interleave --csv=results/08_variance_numa-rome/numa.csv
+  -> exit 0  [logs/numa_parallel_fp32_tN_interleave_run2.*.log]
+$ numactl --interleave=all build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=parallel_fp32 --tokens=1\,256 --threads=16 --reps=20 --warmup=3 --label=tN-interleave --csv=results/08_variance_numa-rome/numa.csv
+  -> exit 0  [logs/numa_parallel_fp32_tN_interleave_run3.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=openblas --tokens=1\,256 --threads=16 --reps=20 --warmup=3 --label=tN-default --csv=results/08_variance_numa-rome/numa.csv
+  -> exit 0  [logs/numa_openblas_tN_default_run1.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=openblas --tokens=1\,256 --threads=16 --reps=20 --warmup=3 --label=tN-default --csv=results/08_variance_numa-rome/numa.csv
+  -> exit 0  [logs/numa_openblas_tN_default_run2.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=openblas --tokens=1\,256 --threads=16 --reps=20 --warmup=3 --label=tN-default --csv=results/08_variance_numa-rome/numa.csv
+  -> exit 0  [logs/numa_openblas_tN_default_run3.*.log]
+$ numactl --interleave=all build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=openblas --tokens=1\,256 --threads=16 --reps=20 --warmup=3 --label=tN-interleave --csv=results/08_variance_numa-rome/numa.csv
+  -> exit 0  [logs/numa_openblas_tN_interleave_run1.*.log]
+$ numactl --interleave=all build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=openblas --tokens=1\,256 --threads=16 --reps=20 --warmup=3 --label=tN-interleave --csv=results/08_variance_numa-rome/numa.csv
+  -> exit 0  [logs/numa_openblas_tN_interleave_run2.*.log]
+$ numactl --interleave=all build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=openblas --tokens=1\,256 --threads=16 --reps=20 --warmup=3 --label=tN-interleave --csv=results/08_variance_numa-rome/numa.csv
+  -> exit 0  [logs/numa_openblas_tN_interleave_run3.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1\,256 --threads=16 --reps=20 --warmup=3 --label=tN-default --csv=results/08_variance_numa-rome/numa.csv
+  -> exit 0  [logs/numa_opt_int8_tN_default_run1.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1\,256 --threads=16 --reps=20 --warmup=3 --label=tN-default --csv=results/08_variance_numa-rome/numa.csv
+  -> exit 0  [logs/numa_opt_int8_tN_default_run2.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1\,256 --threads=16 --reps=20 --warmup=3 --label=tN-default --csv=results/08_variance_numa-rome/numa.csv
+  -> exit 0  [logs/numa_opt_int8_tN_default_run3.*.log]
+$ numactl --interleave=all build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1\,256 --threads=16 --reps=20 --warmup=3 --label=tN-interleave --csv=results/08_variance_numa-rome/numa.csv
+  -> exit 0  [logs/numa_opt_int8_tN_interleave_run1.*.log]
+$ numactl --interleave=all build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1\,256 --threads=16 --reps=20 --warmup=3 --label=tN-interleave --csv=results/08_variance_numa-rome/numa.csv
+  -> exit 0  [logs/numa_opt_int8_tN_interleave_run2.*.log]
+$ numactl --interleave=all build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1\,256 --threads=16 --reps=20 --warmup=3 --label=tN-interleave --csv=results/08_variance_numa-rome/numa.csv
+  -> exit 0  [logs/numa_opt_int8_tN_interleave_run3.*.log]

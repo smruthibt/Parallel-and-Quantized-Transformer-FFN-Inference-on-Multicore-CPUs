@@ -1,0 +1,2 @@
+$ python3 scripts/step_tables.py variance results/08_variance_numa-rome/variance.csv > results/08_variance_numa-rome/variance_table.txt
+$ python3 scripts/step_tables.py numa results/08_variance_numa-rome/numa.csv > results/08_variance_numa-rome/numa_table.txt

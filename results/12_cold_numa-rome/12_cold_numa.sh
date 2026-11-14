@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Step 12: cold cache x page placement x decomposition (D-59). Step 06 ran cold with the default
+# placement: the main thread first-touches the weights, so on a multi-node machine (rome: 4 NUMA
+# nodes, 8 L3 slices) every page sits on one node, and with the default "auto" decomposition
+# (rows first) each L3 slice reads its rows' share of all the weights from DRAM. Here, GPT-2
+# medium layer 12, cold (256 MB flush) and warm, all cores, M = 1, 8, 32, 256:
+#   default      as step 06
+#   interleave   numactl --interleave=all (pages spread over all nodes; skipped without numactl)
+#   interleave + --decomp=tiles (fine 2-D tiles: more column blocks, so each thread's B share is smaller)
+set -u
+cd "$(dirname "$0")/../.."
+source scripts/lib_record.sh
+BUILD=${BUILD:-build}
+step_init results/12_cold_numa "$0"
+
+PC=$(pcores "$BUILD")
+FLUSH_MB=${FLUSH_MB:-256}
+TILE_C=${TILE_C:-64}
+IL=(); command -v numactl >/dev/null && IL=(numactl --interleave=all)
+B=(--weights=data/gpt2-medium/layer12.ffnw --tokens=1,8,32,256 --threads=$PC --reps=20 --warmup=3 --stages)
+for fl in 0 "$FLUSH_MB"; do
+  tag=$([[ $fl == 0 ]] && echo warm || echo cold)
+  for v in parallel_fp32 midterm_fp32 openblas opt_int8; do
+    extra=(); [[ $v == midterm_fp32 ]] && extra=(--tile=$TILE_C)
+    record "${tag}_${v}_default" "$BUILD"/ffn_bench "${B[@]}" --flush=$fl --variants=$v ${extra[@]+"${extra[@]}"} \
+      --label=default --csv="$STEP_DIR/cold_numa.csv"
+    if [[ ${#IL[@]} -gt 0 ]]; then
+      record "${tag}_${v}_interleave" "${IL[@]}" "$BUILD"/ffn_bench "${B[@]}" --flush=$fl --variants=$v \
+        ${extra[@]+"${extra[@]}"} --label=interleave --csv="$STEP_DIR/cold_numa.csv"
+      if [[ $v == parallel_fp32 || $v == opt_int8 ]]; then
+        record "${tag}_${v}_interleave_tiles" "${IL[@]}" "$BUILD"/ffn_bench "${B[@]}" --flush=$fl --variants=$v \
+          --decomp=tiles --label=interleave+tiles --csv="$STEP_DIR/cold_numa.csv"
+      fi
+    fi
+  done
+done

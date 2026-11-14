@@ -1,0 +1,24 @@
+Step 12 -- cold cache x page placement x decomposition, ARC turin (control: one NUMA node)
+========================================================================================
+Date: 2026-11-14   Job 341180, node c0 (same model as c1, which ran steps 02-09; 07_machine-turin)
+Method: as 12_cold_numa-rome. Turin has one NUMA node, so interleave should change nothing.
+Script: 12_cold_numa.sh   Commands: commands.txt   Logs: logs/   CSV: cold_numa.csv
+Table: cold_numa_table.txt
+
+Median ms, warm | cold (selection)
+                         default            interleave         interleave + tiles
+  opt_int8       M=1     0.019 | 0.057      0.019 | 0.062      0.020 | 0.065
+                 M=8     0.065 | 0.107      0.062 | 0.108      0.061 | 0.063
+                 M=32    0.117 | 0.136      0.117 | 0.136      0.105 | 0.148
+  parallel_fp32  M=1     0.113 | 0.178      0.112 | 0.177      0.121 | 0.145
+  openblas       M=1     0.249 | 0.330      0.257 | 0.286
+
+Findings
+  1. Interleave: no effect beyond noise (single node), as expected -- confirms that the rome effect is
+     NUMA placement and not the numactl wrapper.
+  2. Tiles help cold INT8 at M = 8 here too (0.107 -> 0.063 ms: disjoint column shares per thread
+     instead of two row blocks each reading all weights), and do not matter at M = 1 or 32.
+  3. On one node with 2 L3s the default (auto) placement/decomposition is already close to the
+     DRAM roof at M = 1 (06_cold_cache-turin, 07_machine-turin/roofline.txt).
+
+Caveats: one process per configuration; medium layer only.

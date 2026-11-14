@@ -1,0 +1,16 @@
+$ build-turin/ffn_bench --weights=data/gpt2/layer6.ffnw --variants=opt_int8 --tokens=1\,8\,64\,256 --threads=1\,16 --reps=20 --warmup=3 --stages --label=c1 --csv=results/09_fusion_schedule-turin/fusion.csv
+  -> exit 0  [logs/gpt2_opt_int8_fused.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2/layer6.ffnw --variants=opt_int8 --no-fuse --tokens=1\,8\,64\,256 --threads=1\,16 --reps=20 --warmup=3 --stages --label=c1 --csv=results/09_fusion_schedule-turin/fusion.csv
+  -> exit 0  [logs/gpt2_opt_int8_unfused.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1\,8\,64\,256 --threads=1\,16 --reps=20 --warmup=3 --stages --label=c1 --csv=results/09_fusion_schedule-turin/fusion.csv
+  -> exit 0  [logs/gpt2-medium_opt_int8_fused.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --no-fuse --tokens=1\,8\,64\,256 --threads=1\,16 --reps=20 --warmup=3 --stages --label=c1 --csv=results/09_fusion_schedule-turin/fusion.csv
+  -> exit 0  [logs/gpt2-medium_opt_int8_unfused.*.log]
+$ env OMP_SCHEDULE=static build-turin/ffn_bench --weights=data/gpt2/layer6.ffnw --variants=parallel_fp32 --decomp=tiles --tokens=1\,8\,64\,256 --threads=8\,16 --reps=20 --warmup=3 --stages --label=c1 --csv=results/09_fusion_schedule-turin/schedule.csv
+  -> exit 0  [logs/sched_parallel_fp32_tiles_static.*.log]
+$ env OMP_SCHEDULE=static build-turin/ffn_bench --weights=data/gpt2/layer6.ffnw --variants=opt_int8 --decomp=tiles --tokens=1\,8\,64\,256 --threads=8\,16 --reps=20 --warmup=3 --stages --label=c1 --csv=results/09_fusion_schedule-turin/schedule.csv
+  -> exit 0  [logs/sched_opt_int8_tiles_static.*.log]
+$ env OMP_SCHEDULE=dynamic build-turin/ffn_bench --weights=data/gpt2/layer6.ffnw --variants=parallel_fp32 --decomp=tiles --tokens=1\,8\,64\,256 --threads=8\,16 --reps=20 --warmup=3 --stages --label=c1 --csv=results/09_fusion_schedule-turin/schedule.csv
+  -> exit 0  [logs/sched_parallel_fp32_tiles_dynamic.*.log]
+$ env OMP_SCHEDULE=dynamic build-turin/ffn_bench --weights=data/gpt2/layer6.ffnw --variants=opt_int8 --decomp=tiles --tokens=1\,8\,64\,256 --threads=8\,16 --reps=20 --warmup=3 --stages --label=c1 --csv=results/09_fusion_schedule-turin/schedule.csv
+  -> exit 0  [logs/sched_opt_int8_tiles_dynamic.*.log]

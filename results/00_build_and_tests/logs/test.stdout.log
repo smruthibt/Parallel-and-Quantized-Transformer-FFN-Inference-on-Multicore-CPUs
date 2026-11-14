@@ -1,4 +1,6 @@
 ffn_test -- threads tested: 1 2 3 4 7 12
+[gelu]
+  max rel err vs fp64 = 8.24e-07 (x >= -3), 1.76e-06 (|gelu| >= 1e-6); max abs err = 5.16e-07 (|x| <= 12)
 [fp32 gemm]
 [int8 gemm] kernels: scalar neon_dot neon_i8mm
 [quantisation]
@@ -21,12 +23,12 @@ ffn_test -- threads tested: 1 2 3 4 7 12
   w:per_channel a:asym/per_tensor    rel_l2 vs fp64 = 1.359e-02
   w:per_channel a:asym/per_token     rel_l2 vs fp64 = 1.174e-02
 [gpt2 layer0] d_model=768 d_ff=3072 tokens=256
-  serial_fp32    rel_l2 vs PyTorch = 5.751e-07
-  parallel_fp32  rel_l2 vs PyTorch = 5.751e-07
-  midterm_fp32   rel_l2 vs PyTorch = 5.751e-07
+  serial_fp32    rel_l2 vs PyTorch = 5.851e-07
+  parallel_fp32  rel_l2 vs PyTorch = 5.851e-07
+  midterm_fp32   rel_l2 vs PyTorch = 5.851e-07
   serial_int8    rel_l2 vs PyTorch = 8.615e-02
   parallel_int8  rel_l2 vs PyTorch = 8.615e-02
   opt_int8       rel_l2 vs PyTorch = 8.615e-02
-  openblas       rel_l2 vs PyTorch = 1.004e-06
+  openblas       rel_l2 vs PyTorch = 1.027e-06
 
-2403 checks passed, 0 failed
+2662 checks passed, 0 failed

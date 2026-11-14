@@ -1,0 +1,28 @@
+Step 05 -- the INT8 micro-kernels side by side, ARC rome (Zen 2, AVX2, no VNNI)
+==============================================================================
+Date: 2026-11-14   Job 341175, node c57 (machine: 02_decomposition-rome/summary.txt)
+Settings: as 05_int8_kernels-turin; kernels in this build: scalar x86 x86_avx2 (kernels.txt).
+Script: 05_int8_kernels.sh   Commands: commands.txt   Logs: logs/   CSV: kernels.csv
+Table: kernels_table.txt
+
+Results (median ms; GEMM GOP/s from the gemm2 stage)
+                          ---- small 768 x 3072 ----        ---- medium 1024 x 4096 ----
+     M   kernel        1 thr   16 thr  GOP/s 1  x first     1 thr   16 thr  GOP/s 1  x first
+     1   x86           0.238   0.037     46     1.00        0.401   0.047     47     1.00
+     1   x86_avx2      0.113   0.029     91     2.10        0.205   0.043     87     1.96
+     8   x86           0.963   0.109     93     1.00        1.617   0.167     95     1.00
+     8   x86_avx2      0.812   0.097     99     1.19        1.433   0.153     98     1.13
+   256   x86          31.13    1.997     93     1.00       53.79    3.295     94     1.00
+   256   x86_avx2     25.94    1.695     99     1.20       46.29    2.894     98     1.16
+  ("x first" = first kernel / this kernel at 1 thread)
+
+Findings
+  1. M = 1: 2x from not computing a zero padding row (the first kernel is 2-row).
+  2. M >= 8: only 1.13-1.20x. Both kernels issue two multiply instructions (vpmaddubsw + vpmaddwd)
+     per 32 multiply-adds, and on Zen 2 that sequence runs at the FP32 FMA rate: measured 51 GMAC/s
+     per core vs 53 for vfmadd ymm (07_machine-rome). The GEMM reaches 99 GOP/s = 97% of that peak
+     (102 GOP/s): this kernel is at the ISA's limit -- the remaining INT8 advantage on this machine
+     is moving 4x fewer bytes, not faster arithmetic.
+  3. The scalar kernel is 4-10x slower.
+
+Caveats: warm cache; one process per configuration.

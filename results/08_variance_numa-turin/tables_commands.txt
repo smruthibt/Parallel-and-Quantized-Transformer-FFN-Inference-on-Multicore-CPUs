@@ -1,0 +1,1 @@
+$ python3 scripts/step_tables.py variance results/08_variance_numa-turin/variance.csv > results/08_variance_numa-turin/variance_table.txt

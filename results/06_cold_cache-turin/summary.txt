@@ -1,0 +1,42 @@
+Step 06 -- warm vs cold cache, ARC turin
+========================================
+Date: 2026-11-14   Job 341176, node c1 (machine: 00_build_and_tests-turin/summary.txt)
+Method (D-52): before every timed repetition, touch 256 MB on all 16 CPUs (LLC: 2 x 32 MB), so the
+  layer's weights come from DRAM, as for a model whose layers stream through once per token. The same
+  configurations were run warm in the same step. Variants: serial_fp32, parallel_fp32 (auto),
+  midterm_fp32 (tile 64), openblas, opt_int8 (x86_vnni512); small layer 6 and medium layer 12;
+  M = 1..256; threads 1..16; 20 reps, 3 warm-up.
+Script: 06_cold_cache.sh   Commands: commands.txt   Logs: logs/   CSV: cold.csv
+Table: cold_table.txt (fastest thread count per variant, warm and cold, weight GB/s = weight bytes /
+  cold median); roofline from this CSV and 07_machine-turin: 07_machine-turin/roofline.txt
+
+Best FP32 vs best INT8, warm and cold (median ms; cold_table.txt)
+            ------------- small 768 x 3072 -------------    ------------ medium 1024 x 4096 ------------
+     M      FP32 warm  cold    INT8 warm  cold   cold x     FP32 warm  cold    INT8 warm  cold   cold x
+     1      0.078   0.113      0.0146  0.0296    3.82x      0.108   0.164      0.0165  0.0522    3.15x
+     8      0.124   0.190      0.0329  0.0717    2.64x      0.274   0.388      0.0519  0.1132    3.43x
+    32      0.374   0.418      0.0873  0.1033    4.05x      0.862   1.037      0.1202  0.1346    7.70x
+    64      0.705   0.704      0.1436  0.1513    4.65x      1.641   1.483      0.2145  0.2248    6.60x
+   128      0.982   0.886      0.2259  0.2468    3.59x      1.863   1.684      0.3703  0.3839    4.39x
+   256      1.464   1.304      0.4090  0.4129    3.16x      2.721   2.581      0.6946  0.6693    3.86x
+  ("cold x" = best FP32 cold / best INT8 cold; FP32 = fastest of parallel/midterm/OpenBLAS)
+
+Findings
+  1. Decode (M = 1) is memory-bound when cold, and INT8's gain is the byte ratio: cold, the best
+     FP32 streams 167-204 GB/s and opt_int8 160-161 GB/s of weights -- both at the DRAM read ceiling
+     (180 GB/s, 07_machine-turin) -- so INT8 is 3.2-3.8x faster, close to the 4x fewer bytes. Warm,
+     INT8 is 5.4-6.5x faster (the weights come from L3).
+  2. M = 8: still memory-bound cold (INT8 66-74 GB/s, best FP32 86-100 GB/s of weights) -- 2.6-3.4x.
+  3. M >= 32: the cold penalty disappears (cold/warm 0.9-1.2): the weights are reused by enough
+     tokens that loading them once costs less than the arithmetic. INT8's gain is then the compute
+     gain of VNNI over FMA (measured peak ratio 3.6x; 07_machine-turin), 3.2-7.7x observed.
+  4. OpenBLAS and the midterm kernel are slightly faster cold than warm at M >= 128 (0.89-0.95); not
+     investigated (the flush runs on every core just before, which may keep clocks or OpenBLAS's
+     thread pool in a different state).
+
+Caveats
+  * The flush also evicts X and H (in a real model X comes from the previous layer) and leaves dirty
+    lines whose write-back overlaps the timed run (D-52).
+  * Some cold FP32 weight bandwidths (e.g. parallel_fp32 medium M = 1, 204 GB/s) exceed the 1-GB read
+    test (180 GB/s): that test is a lower bound of what the memory system can deliver (TLB misses on
+    a 1 GB buffer, no software prefetch).

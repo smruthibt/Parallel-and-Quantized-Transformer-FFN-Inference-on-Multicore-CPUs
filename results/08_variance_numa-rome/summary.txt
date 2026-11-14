@@ -1,0 +1,44 @@
+Step 08 -- run-to-run variation between processes; NUMA page placement; ARC rome
+================================================================================
+Date: 2026-11-14   Job 341175, node c57 (machine: 02_decomposition-rome/summary.txt; 4 NUMA nodes, NPS4:
+  node n = cores 4n..4n+3, numactl_hardware.txt)
+Method (D-53): A) six configurations x 5 processes (median of 20 reps each). B) 1 thread on node 0
+  with memory on node 0 vs node 3 (3 processes each), and 16 threads with default placement (pages
+  first-touched by the main thread, i.e. all on its node) vs numactl --interleave=all (3 each); warm.
+Script: 08_variance_numa.sh   Commands: commands.txt   Logs: logs/   CSVs: variance.csv, numa.csv
+Tables: variance_table.txt, numa_table.txt
+
+A) Spread of the per-process medians (ms)
+  configuration                              mean      min       max     max/min   CV%
+  small serial_fp32   M=1    1 thr          0.8208    0.8089    0.8399    1.038     1.6
+  small opt_int8      M=1    1 thr          0.1117    0.1111    0.1122    1.010     0.4
+  small opt_int8      M=1   16 thr          0.0293    0.0267    0.0341    1.279    10.2
+  small parallel_fp32 M=1   16 thr          0.0591    0.0588    0.0596    1.014     0.6
+  medium openblas     M=256 16 thr          6.0923    6.0445    6.1894    1.024     1.0
+  medium opt_int8     M=256 16 thr          2.8939    2.8901    2.8966    1.002     0.1
+  -> 0.1-10% CV; the 29 us 16-thread INT8 decode is the noisiest (max/min 1.28).
+
+B) Placement (mean of 3 processes, ms)
+                                          node0/mem0   node0/mem3      16 thr: default   interleave
+  small serial_fp32 M=1 (18.9 MB FP32)      0.950        0.736
+  small opt_int8    M=1 (4.7 MB INT8)       0.112        0.113
+  medium parallel_fp32 M=1                                                0.610          0.310
+  medium parallel_fp32 M=256                                             39.25           25.86
+  medium openblas      M=1                                                0.604          0.452
+  medium openblas      M=256                                              6.06           5.42
+  medium opt_int8      M=1                                                0.0334         0.0337
+  medium opt_int8      M=256                                              2.890          2.890
+
+Findings
+  1. With 16 threads, first-touch placement puts every weight page on one of the 4 nodes; spreading
+     the pages makes FP32 up to 2x faster (parallel_fp32 M=1 0.61 -> 0.31 ms) and OpenBLAS 1.1-1.3x.
+     INT8 is unaffected: 8.4 MB of weights stay in the L3 slices after the first repetition. So on
+     this machine, warm FP32 numbers in steps 02-04 carry a placement handicap that INT8 does not --
+     INT8's advantage is partly "less data to place". A NUMA-aware loader (first touch by the thread
+     that later reads each column block) would be the fair FP32 baseline; not implemented.
+  2. One thread: the FP32 weights (18.9 MB) exceed the thread's 16 MB L3 slice, so part comes from
+     DRAM -- and memory on node 3 was faster than on node 0 (0.736 vs 0.950 ms), the opposite of
+     "local is faster". So the earlier puzzle (serial_fp32 M=1 0.862 vs 1.098 ms in two processes) is
+     a placement effect, but not simply local vs remote; a cause would need the page-level layout
+     (e.g. transparent huge pages, or other memory traffic on node 0) -- not investigated.
+     INT8 (4.7 MB, fits the slice) does not care (0.112 vs 0.113).

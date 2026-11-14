@@ -1,0 +1,16 @@
+$ env OMP_NUM_THREADS=1 build-rome/stream
+  -> exit 0  [logs/stream_t1.*.log]
+$ env OMP_NUM_THREADS=2 build-rome/stream
+  -> exit 0  [logs/stream_t2.*.log]
+$ env OMP_NUM_THREADS=4 build-rome/stream
+  -> exit 0  [logs/stream_t4.*.log]
+$ env OMP_NUM_THREADS=8 build-rome/stream
+  -> exit 0  [logs/stream_t8.*.log]
+$ env OMP_NUM_THREADS=16 build-rome/stream
+  -> exit 0  [logs/stream_t16.*.log]
+$ build-rome/ffn_membw --threads=1\,8\,16 --max-mb=1024
+  -> exit 0  [logs/membw.*.log]
+$ build-rome/ffn_peak --threads=1\,16
+  -> exit 0  [logs/peak.*.log]
+$ build-rome/ffn_bench --omp-overhead --threads=1\,2\,4\,8\,16
+  -> exit 0  [logs/omp_overhead.*.log]
