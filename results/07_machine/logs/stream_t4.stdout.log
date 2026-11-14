@@ -1,0 +1,5 @@
+STREAM: 67108864 doubles per array (537 MB), 4 threads, best of 10
+Copy      171.3 GB/s
+Scale     171.6 GB/s
+Add       155.4 GB/s
+Triad     154.1 GB/s

@@ -1,0 +1,19 @@
+Step 07 -- machine ceilings, Apple M2 Pro (for the cross-ISA comparison)
+=======================================================================
+Date: 2026-11-14   Machine: Apple M2 Pro (8 P + 4 E cores, 16 MB L2 shared per P cluster, system-level cache, LPDDR5);
+  development machine (D-28). Replaces the run made before the ffn_peak best-of-3 and ffn_membw
+  fixes (07_machine.old-*, local only).
+Tools, script, tables: as 07_machine-turin (machine_table.txt). No roofline: there is no Mac step 06.
+
+Ceilings
+  compute, per P-core / 12 cores (GMAC/s): FP32 FMLA 50 / 423; INT8 SDOT 216 / 1483; SMMLA 215 / 1710
+    -> INT8 : FP32 = 4.3x per core (as VNNI-512 : FMA-512 = 3.8x on turin; rome AVX2 1.0x)
+  memory (GB/s): STREAM triad 91 (1 thread), ~153 (2+ threads); read: 1 thread ~110 (L1/L2), 60 (DRAM);
+    12 threads up to ~980 (L1/L2), ~620 at 16-32 MB, 124 (DRAM)
+  OpenMP fork/join 28 us at 8 threads, 42 us at 12 (libomp on macOS, unpinned; 10-15x the ARC nodes)
+
+Notes
+  * One P-core alone can pull half of the chip's DRAM bandwidth (60 of 124 GB/s), unlike the server
+    parts (rome 18 of 125, turin 48 of 180) -- decode on the Mac is less dependent on threads.
+  * The fork/join cost explains the Mac's weak multi-thread decode scaling (step 05: M = 1 1.4-2.3x on
+    8 threads): each FFN call has 4 parallel regions.

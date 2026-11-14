@@ -121,7 +121,7 @@ in the same change as the code. Superseded entries are kept and marked
 
 ### D-12: Micro-kernel register blocking (MR × NR)
 - **Date:** 2026-11-13
-- **Status:** Active (not tuned) for scalar / NEON / the first x86 kernel; the x86 broadcast kernels use 4×16 / 4×32 / 4×64 with one instance per row count (D-46)
+- **Status:** Active (not tuned) for scalar / NEON / the first x86 kernel; the x86 broadcast kernels use 4×16 / 4×32 / 4×64 with one instance per row count (D-46). Measured 2026-11-14 on the M2 Pro (results/05_int8_kernels): SDOT 4×4 is 1.2–1.3× faster than SMMLA 4×8 on one core (both instructions reach 216 GMAC/s, results/07_machine), within noise on 8 threads; auto still picks SMMLA — to re-check on a quiet machine
 - **Area:** `src/gemm_int8_opt.cpp`
 - **Decision:** SDOT 4×4 (16 accumulators), SMMLA 4×8 (8 accumulators of 2×2), x86 2×4 (8 accumulators), scalar 4×4.
 - **Alternatives:** Larger blocks (more reuse, register pressure), smaller (less reuse).

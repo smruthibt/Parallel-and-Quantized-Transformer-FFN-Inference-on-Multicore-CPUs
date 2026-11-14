@@ -1,0 +1,34 @@
+Step 05 -- the INT8 micro-kernels side by side, Apple M2 Pro (ARMv8.6: SDOT, SMMLA)
+==================================================================================
+Date: 2026-11-14   Machine: Apple M2 Pro, 8 performance + 4 efficiency cores; development machine
+  (decisions.md D-28: no thread pinning, background load; ARC is the reference for scaling numbers)
+Settings: opt_int8 with each kernel in this build (kernels.txt: scalar neon_dot neon_i8mm), GPT-2 small
+  layer 6 and medium layer 12, M = 1..256, THREADS=1,8 (the performance cores), 20 reps, 3 warm-up,
+  warm cache, per-channel weights / symmetric per-tensor activations.
+Script: 05_int8_kernels.sh   Commands: commands.txt   Logs: logs/   CSV: kernels.csv
+Table: kernels_table.txt (median ms; GEMM-only GOP/s from the gemm2 stage; speedup vs scalar)
+
+Results, small layer 6 (medium: same picture)
+     M   kernel       ms 1 thr   ms 8 thr   GEMM GOP/s 1 thr | 8 thr
+     1   neon_dot      0.122      0.087        89 | 112
+     1   neon_i8mm     0.149      0.078        66 | 124
+    64   neon_dot      2.207      0.539       336 | 1918
+    64   neon_i8mm     2.626      0.604       259 | 1621
+   256   neon_dot      8.878      2.184       339 | 1597
+   256   neon_i8mm    10.965      2.455       250 | 1232
+   (scalar: 25-100 GOP/s, 2.1-2.9x slower than either NEON kernel on one core)
+
+Findings
+  1. On one core the SDOT 4x4 kernel is 1.2-1.3x faster than the SMMLA 4x8 kernel, which auto
+     selects (D-46 kept the 2026-11-13 order). The measured peaks explain why SMMLA is not ahead:
+     SDOT and SMMLA both reach 216 GMAC/s per P-core (07_machine) -- SMMLA has twice the MACs per
+     instruction at half the issue rate, so its advantage can only be fewer loads/registers, and the
+     4x8 kernel's on-the-fly zip of activation row pairs costs more than it saves. The SDOT GEMM runs at
+     79% of that peak (339 GOP/s = 170 GMAC/s).
+  2. With 8 threads the two are within +-25% either way (medium M = 256: SMMLA 2.66 vs SDOT 2.93 ms) --
+     the Mac's run-to-run noise (D-28) is of that order.
+  3. INT8 vs FP32 compute peak on this core is 4.3x (216 vs 50 GMAC/s, 07_machine): like VNNI-512 on
+     Zen 5, unlike AVX2 on Zen 2 (1.0x).
+  -> Follow-up (not done): re-check on a quiet machine and, if it holds, make neon_dot the auto kernel.
+
+Caveats: development machine (unpinned threads, other applications running); one process per configuration.

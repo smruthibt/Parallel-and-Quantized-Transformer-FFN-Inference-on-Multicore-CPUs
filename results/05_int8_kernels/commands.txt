@@ -1,0 +1,12 @@
+$ build/ffn_bench --weights=data/gpt2/layer6.ffnw --variants=opt_int8 --kernel=scalar --tokens=1\,8\,32\,64\,128\,256 --threads=1\,8 --reps=20 --warmup=3 --stages --label=mac --csv=results/05_int8_kernels/kernels.csv
+  -> exit 0  [logs/gpt2_scalar.*.log]
+$ build/ffn_bench --weights=data/gpt2/layer6.ffnw --variants=opt_int8 --kernel=neon_dot --tokens=1\,8\,32\,64\,128\,256 --threads=1\,8 --reps=20 --warmup=3 --stages --label=mac --csv=results/05_int8_kernels/kernels.csv
+  -> exit 0  [logs/gpt2_neon_dot.*.log]
+$ build/ffn_bench --weights=data/gpt2/layer6.ffnw --variants=opt_int8 --kernel=neon_i8mm --tokens=1\,8\,32\,64\,128\,256 --threads=1\,8 --reps=20 --warmup=3 --stages --label=mac --csv=results/05_int8_kernels/kernels.csv
+  -> exit 0  [logs/gpt2_neon_i8mm.*.log]
+$ build/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --kernel=scalar --tokens=1\,8\,32\,64\,128\,256 --threads=1\,8 --reps=20 --warmup=3 --stages --label=mac --csv=results/05_int8_kernels/kernels.csv
+  -> exit 0  [logs/gpt2-medium_scalar.*.log]
+$ build/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --kernel=neon_dot --tokens=1\,8\,32\,64\,128\,256 --threads=1\,8 --reps=20 --warmup=3 --stages --label=mac --csv=results/05_int8_kernels/kernels.csv
+  -> exit 0  [logs/gpt2-medium_neon_dot.*.log]
+$ build/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --kernel=neon_i8mm --tokens=1\,8\,32\,64\,128\,256 --threads=1\,8 --reps=20 --warmup=3 --stages --label=mac --csv=results/05_int8_kernels/kernels.csv
+  -> exit 0  [logs/gpt2-medium_neon_i8mm.*.log]

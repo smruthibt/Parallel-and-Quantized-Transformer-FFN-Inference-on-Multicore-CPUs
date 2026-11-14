@@ -1,0 +1,3 @@
+kernels: scalar
+neon_dot
+neon_i8mm

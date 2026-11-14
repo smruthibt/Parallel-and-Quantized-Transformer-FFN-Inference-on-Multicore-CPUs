@@ -1,0 +1,1 @@
+$ python3 scripts/step_tables.py machine results/07_machine > results/07_machine/machine_table.txt

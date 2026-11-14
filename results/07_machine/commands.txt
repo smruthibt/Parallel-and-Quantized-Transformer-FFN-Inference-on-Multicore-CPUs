@@ -1,0 +1,16 @@
+$ env OMP_NUM_THREADS=1 build/stream
+  -> exit 0  [logs/stream_t1.*.log]
+$ env OMP_NUM_THREADS=2 build/stream
+  -> exit 0  [logs/stream_t2.*.log]
+$ env OMP_NUM_THREADS=4 build/stream
+  -> exit 0  [logs/stream_t4.*.log]
+$ env OMP_NUM_THREADS=8 build/stream
+  -> exit 0  [logs/stream_t8.*.log]
+$ env OMP_NUM_THREADS=12 build/stream
+  -> exit 0  [logs/stream_t12.*.log]
+$ build/ffn_membw --threads=1\,6\,12 --max-mb=1024
+  -> exit 0  [logs/membw.*.log]
+$ build/ffn_peak --threads=1\,12
+  -> exit 0  [logs/peak.*.log]
+$ build/ffn_bench --omp-overhead --threads=1\,2\,4\,8\,12
+  -> exit 0  [logs/omp_overhead.*.log]
