@@ -2,7 +2,7 @@ Step 13 -- fair FP32 baseline (interleaved pages) and the accurate quantisation 
 ==========================================================================================================
 Date: 2026-11-14   Job 341300, node c27 (machine: 00_build_and_tests-turin/summary.txt; one NUMA node, so
   numactl --interleave=all should change nothing here: the step is the symmetric control to rome)
-Method, script, files: as 13_fair_baseline-rome (GPT-2 medium layer 12 only; opt_int8 = x86_vnni512).
+Method, script, files: as 13_fair_baseline-rome (GPT-2 medium layer 12; the small layer is in ../13_fair_baseline_small-turin/; opt_int8 = x86_vnni512).
   26 of 26 commands exit 0.
 Table: fair_compare.txt; figure: figures/fig6_fair_comparison
 

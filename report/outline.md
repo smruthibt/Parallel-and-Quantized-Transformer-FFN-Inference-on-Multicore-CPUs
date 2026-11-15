@@ -11,10 +11,10 @@ kernel, data layout and parallel decomposition change to exploit it, and what do
 
 | Regime | Limit that binds | What INT8 changes | Measured gain over the best FP32 |
 |---|---|---|---|
-| Decode, cold weights (M = 1) | DRAM bandwidth | 4x fewer weight bytes | **4x, the byte ratio, on both machines:** rome 4.1x, turin 3.6x against a fair FP32 baseline (interleaved pages); at the DRAM roof on turin (88-89% of it) [13, fig6, 07-turin]. With the default first-touch placement rome showed 6.8x, which was the handicapped FP32 (fig1) |
-| Decode, warm weights | cache bandwidth / latency | 4x fewer bytes stay in L3 | turin 6.7x, rome 7.3x, GPT-2 medium, fair baseline [13, fig6]; small model (default placement) turin 3.4x, rome 1.8x [04] |
+| Decode, cold weights (M = 1) | DRAM bandwidth | 4x fewer weight bytes | **4x, the byte ratio, on both machines and both sizes:** rome 4.1x (medium) / 4.4x (small), turin 3.6x / 3.4x, against a fair FP32 baseline (interleaved pages); at the DRAM roof on turin (88-89% of it) [13, fig6, 07-turin]. With the default first-touch placement rome showed 6.8x, which was the handicapped FP32 (fig1) |
+| Decode, warm weights | cache bandwidth / latency | 4x fewer bytes stay in L3 | medium: turin 6.7x, rome 7.3x; small: turin 3.7x, rome 1.9x (the 4.7 MB / 18.9 MB weights both fit on chip on rome, so the byte ratio does not bind) [13, fig6] |
 | Small batch (M = 8-32) | still memory-bound by the roof, but per-call overhead dominates (18-55% of roof) | fewer bytes + fused epilogue | medium, fair baseline: cold rome 2.7-4.2x, turin 6.0-6.8x; warm rome 3.7-4.4x, turin 5.1-7.3x [13] |
-| Prefill (M >= 64) | arithmetic throughput | only if the ISA INT8 multiply-add beats FP32 FMA | turin (VNNI-512, 3.6x the FMA peak) 3.4-4.3x at M = 256 (up to 8.8x at M = 64); rome (AVX2, 1.0x the FMA peak) 1.7-1.9x at M = 256, from bytes and register blocking only [13, 07] |
+| Prefill (M >= 64) | arithmetic throughput | only if the ISA INT8 multiply-add beats FP32 FMA | M = 256: turin (VNNI-512, 3.6x the FMA peak) 3.4-4.3x (medium) and 3.4-3.7x (small), up to 8.8x at M = 64; rome (AVX2, 1.0x the FMA peak) 1.7-1.9x (medium), 1.8x (small), from bytes and register blocking only [13, 07] |
 
 Take-aways, in the order the report should make them:
 
@@ -35,7 +35,7 @@ Take-aways, in the order the report should make them:
    speed benchmarks use costs +31.6% / +6.5%; per-tensor weights are worst (+67% / +14%) [11, fig3].
    Decode is per-token by construction, so decode accuracy is the good case.
 5. **The accurate recipe costs nothing in speed** (step 13): accurate / default time has median 0.997
-   (rome) and 0.994 (turin) over 144 matched configurations per machine, and is 5-17% faster at M = 8. All
+   (rome) and 0.994 (turin) on the medium layer, 1.002 and 0.985 on the small layer, over 144 matched configurations per machine and size, and is 5-17% faster at M = 8 on the medium layer. All
    numbers in fig6 and the table above use the recipe with +0.12% (small) / +0.08% (medium) perplexity, so
    speed and quality refer to the same configuration. The benchmark default (D-09) is only slower to
    argue for, never faster.
@@ -50,7 +50,7 @@ numbers (the decisions log cites proposal sections 3, 4.1, 4.2, 4.4). I did not 
 | 1 | Introduction | Question above; why FFN (about 2/3 of a GPT-2 block's parameters); how this differs from midterm problem 1 (D-01: FP32 is not re-derived, the midterm kernel and OpenBLAS are the baselines) | D-01 |
 | 2 | Setup | Machines (rome, turin, M2 Pro), GPT-2 small layer 6 (768x3072) and medium layer 12 (1024x4096), variants, methodology: medians of 20 reps, one variant per process, warm and cold (256 MB flush), 16 threads pinned, exclusive nodes | D-21, D-26, D-28, D-35, D-52; table of ceilings from 07 |
 | 3 | Implementation | Quantisation scheme (D-07..D-10); packed layouts (D-11); micro-kernels (D-12..D-14, D-46); fused epilogue and vectorised GELU (D-15, D-45); decomposition (D-27); FP32 baselines, tuned fairly (D-23, D-33, D-51) | `flow.md` call tree |
-| 4.1 | Speedup by token count | INT8 vs a fair best FP32 (interleaved pages), accurate recipe, warm and cold, both machines (medium layer); fig1 = the default-placement runs of steps 04/06, both sizes, kept to show how much the FP32 handicap mattered | **fig6** (headline), fig1, 04, 06, 13 |
+| 4.1 | Speedup by token count | INT8 vs a fair best FP32 (interleaved pages), accurate recipe, warm and cold, both machines and both sizes; fig1 = the default-placement runs of steps 04/06, both sizes, kept to show how much the FP32 handicap mattered | **fig6** (headline), fig1, 04, 06, 13 |
 | 4.2 | Kernels | What each redesign step buys; ISA limits | **fig4**, 05 |
 | 4.3 | Roofline | Which limit binds at each M; how close each side gets | **fig5**, 07 |
 | 4.4 | Cold weights, decomposition and NUMA | The auto-vs-tiles result; interleave; `place_block`; run-to-run drift | **fig2**, 06, 08, 12 |
@@ -65,7 +65,7 @@ numbers (the decisions log cites proposal sections 3, 4.1, 4.2, 4.4). I did not 
 | Claim | Source | Check |
 |---|---|---|
 | Cold decode INT8 gain = byte ratio | turin 3.6x (06-turin: both sides at 160-204 GB/s of a 180 GB/s ceiling); rome 4.1x with a fair baseline (13-rome) | state that the 1-GB read test is a lower bound, roof +-15% (07-turin caveat); rome used to look like 6.8x because of the FP32 first-touch handicap |
-| The accurate recipe is as fast as the default | 13: median ratio 0.997 / 0.994, 144 configurations each | single job per machine; outliers up to 1.44 / 1.81 are ~0.03 ms runs |
+| The accurate recipe is as fast as the default | 13: median ratio 0.997 / 0.994 (medium), 1.002 / 0.985 (small), 144 configurations each | single job per machine; outliers up to 1.81 are ~0.03 ms runs |
 | Rome INT8 and FP32 have equal compute peaks | 07-rome: 50.3 vs 52.5 GMAC/s per core | ratio 1.0x |
 | Zen 5 VNNI-512 3.6x the FMA-512 peak | 07-turin: 3.8x per core, 3.6x on 16 cores | clock drop explains the gap |
 | Best FP32 is a fair opponent | 03, 04: midterm kernel tiles 32-64 (its Rome tile 256 is the worst), OpenBLAS at large M | D-33, D-51; use best_vs_best.txt |
@@ -92,7 +92,6 @@ Open items (not done):
 
 | Item | Why it matters | Needs |
 |---|---|---|
-| Step 13 covers the medium layer only (the small layer data was not exported on ARC) | small-model numbers in fig1 use default placement and the default recipe | export `data/gpt2` on ARC and rerun step 13 (45 s per machine) |
 | SDOT 4x4 is 1.2-1.3x faster than SMMLA 4x8 on one M2 core but `auto` picks SMMLA | possible free win on ARM; step 05-m2 follow-up | quiet Mac; if it holds, make `neon_dot` the auto kernel |
 | Unexplained: block placement trails interleave at M = 1 (1.2x vs 1.8x); warm `place_block` is 10-20% faster even on one-node turin | D-60 marks both untested | check `numa_maps`; place the activation and per-column arrays too |
 | Cold rome M = 1 reaches only ~28% of the DRAM roof | 12-rome finding 4 | candidates in that summary (dirty-line write-back, TLB) |

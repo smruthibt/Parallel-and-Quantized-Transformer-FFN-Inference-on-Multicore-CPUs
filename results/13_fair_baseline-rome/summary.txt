@@ -1,7 +1,7 @@
 Step 13 -- fair FP32 baseline (interleaved pages) and the accurate quantisation recipe, ARC rome (D-61)
 =========================================================================================================
 Date: 2026-11-14   Job 341299, node c57, exclusive (machine: 00_build_and_tests-rome/summary.txt; 4 NUMA nodes)
-Method: GPT-2 medium layer 12 only (data/gpt2 for the small layer was not exported on ARC: skipped.txt),
+Method: GPT-2 medium layer 12 (the small layer 6 ran separately: ../13_fair_baseline_small-rome/),
   M = 1, 8, 32, 64, 128, 256, threads 4, 8, 16, warm and cold (256 MB flush), 20 reps, one process per
   configuration. FP32: parallel (auto, tiles), midterm (tiles 32, 64), OpenBLAS, all under numactl
   --interleave=all. INT8: opt_int8 (x86_avx2) with the default recipe (per-channel weights, symmetric
@@ -33,5 +33,5 @@ Findings
   3. The best INT8 cold configuration uses interleaved pages and mostly the tiles decomposition (step 12);
      warm, first-touch placement is best.
 
-Caveats: medium layer only; one process per configuration, one job (cold NUMA numbers vary by up to ~30%
+Caveats: one process per configuration, one job (cold NUMA numbers vary by up to ~30%
   between jobs, 12_cold_numa-rome summary).

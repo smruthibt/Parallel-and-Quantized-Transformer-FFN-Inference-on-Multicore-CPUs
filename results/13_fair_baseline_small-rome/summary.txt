@@ -1,0 +1,29 @@
+Step 13 (small layer) -- fair FP32 baseline and the accurate quantisation recipe, ARC rome (D-61)
+==================================================================================================
+Date: 2026-11-15   Job on node c57 (results/slurm/), GPT-2 small layer 6 (768 x 3072; FP32 18.9 MB,
+  INT8 4.7 MB). Run separately from the medium layer (MODELS=gpt2:6 OUT_TAG=_small) so the medium results
+  of 13_fair_baseline-rome stayed untouched. Method, variants and files as 13_fair_baseline-rome/summary.txt.
+  26 of 26 commands exit 0.
+Table: fair_compare.txt; figure: figures/fig6_fair_comparison
+
+Best FP32 / best INT8, accurate recipe (default recipe in brackets)
+          warm                          cold
+   M     FP32   INT8   speedup        FP32   INT8   speedup
+   1    0.055  0.029  1.9x  (1.8x)    0.637  0.146  4.4x  (4.5x)
+   8    0.172  0.092  1.9x  (1.8x)    0.745  0.195  3.8x  (3.7x)
+  32    0.606  0.250  2.4x  (2.4x)    1.158  0.495  2.3x  (2.6x)
+  64    0.967  0.458  2.1x  (2.1x)    1.749  0.728  2.4x  (2.5x)
+ 128    1.573  0.858  1.8x  (1.8x)    2.475  1.308  1.9x  (1.9x)
+ 256    3.017  1.691  1.8x  (1.8x)    4.006  2.249  1.8x  (1.8x)
+
+Findings
+  1. The accurate recipe is free on the small layer too: accurate / default over 144 matched
+     configurations has median 1.002 (p10 0.953, p90 1.043; largest 1.29, a cold M = 32 run).
+  2. Cold decode is the 4x byte ratio (4.4x), as for the medium layer (4.1x). Warm decode is only 1.9x
+     (medium: 7.3x): the 4.7 MB INT8 and 18.9 MB FP32 weights both stay in the 8 x 16 MB L3 slices when
+     warm, so the byte ratio does not bind; step 04 attributes the medium layer's larger gain to its
+     33.6 MB FP32 weights not fitting (cause not re-tested here).
+  3. Prefill 1.8x: the AVX2 INT8 multiply-add has the FP32 FMA rate (07_machine-rome).
+
+Caveats: one process per configuration; one job; the small FP32 weights fit on chip, so the NUMA
+  interleaving of FP32 matters less than for the medium layer.
