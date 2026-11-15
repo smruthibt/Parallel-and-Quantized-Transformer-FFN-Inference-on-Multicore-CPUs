@@ -9,6 +9,7 @@ fig2  What speeds up cold INT8: placement x decomposition   (step 12: rome, turi
 fig3  Perplexity cost of INT8 FFNs, per quantisation config (step 11)
 fig4  Optimised INT8 kernels side by side                       (step 05: rome, turin, M2 Pro)
 fig5  Roofline of the FFN from measured ceilings            (steps 06, 07: rome, turin)
+fig6  INT8 (accurate recipe) vs FP32 on interleaved pages    (step 13: rome, turin; skipped until step 13 has run)
 
 Every number is recomputed from the CSVs each time; nothing is typed in. Colours: two categorical
 hues (blue, orange) validated with the dataviz skill's validate_palette.js (light mode, ALL CHECKS
@@ -380,10 +381,83 @@ def fig5():
     save(fig, "fig5_roofline")
 
 
+# ------------------------------------------------------------------------------------------ fig 6
+def fig6():
+    """Fair comparison (step 13): FP32 on interleaved pages vs INT8 with the accurate quantisation recipe."""
+    machines = [("rome", "rome: EPYC 7302P (Zen 2), AVX2"), ("turin", "turin: EPYC 9115 (Zen 5), AVX-512 VNNI")]
+    paths = {m: os.path.join(ROOT, f"results/13_fair_baseline-{m}/fair.csv") for m, _ in machines}
+    if not all(os.path.exists(p) for p in paths.values()):
+        print("skip fig6: results/13_fair_baseline-{rome,turin}/fair.csv not found (run step 13 on ARC)")
+        return
+    shapes = [("3072", "GPT-2 small, 768x3072"), ("4096", "GPT-2 medium, 1024x4096")]
+    fig, axs = plt.subplots(2, 2, figsize=(9.4, 6.6), sharex=True, sharey=True)
+    for ci, (mach, mtitle) in enumerate(machines):
+        rows = load(f"results/13_fair_baseline-{mach}/fair.csv")
+        for ri, (dff, stitle) in enumerate(shapes):
+            ax = axs[ri][ci]
+            best = defaultdict(lambda: math.inf)  # (kind, cold, M) -> ms
+            for r in rows:
+                if r["d_ff"] != dff:
+                    continue
+                if r["variant"] == "opt_int8":
+                    acc = r["wq"] == "per_channel" and r["aq"] == "asym" and r["agran"] == "per_token"
+                    dfl = r["wq"] == "per_channel" and r["aq"] == "sym" and r["agran"] == "per_tensor"
+                    kind = "acc" if acc else "def" if dfl else None
+                else:
+                    kind = "fp32"
+                if kind is None:
+                    continue
+                k = (kind, int(r["flush_mb"]) > 0, int(r["M"]))
+                best[k] = min(best[k], float(r["median_ms"]))
+            Ms = sorted({k[2] for k in best if k[0] == "fp32"})
+            if not Ms:
+                ax.set_title(f"{mtitle}\n{stitle} (no data)" if ri == 0 else f"{stitle} (no data)", loc="left", fontsize=9.5)
+                continue
+            xs = [math.log2(m) for m in Ms]
+            ax.axhline(1.0, color=GRAY, linewidth=1.0, zorder=1)
+            for cold, color in ((False, BLUE), (True, ORANGE)):
+                for kind, lw, alpha, marker in (("def", 1.4, 0.45, False), ("acc", 2.0, 1.0, True)):
+                    pts = [(x, best[("fp32", cold, m)] / best[(kind, cold, m)]) for x, m in zip(xs, Ms)
+                           if best.get((kind, cold, m), math.inf) < math.inf]
+                    if not pts:
+                        continue
+                    px, py = zip(*pts)
+                    ax.plot(px, py, color=color, linewidth=lw, alpha=alpha, solid_capstyle="round", zorder=3)
+                    if marker:
+                        ax.plot(px, py, "o", color=color, markersize=8, markeredgecolor=SURFACE, markeredgewidth=1.5, zorder=4)
+                        for idx in (0, len(px) - 1):
+                            ax.annotate(f"{py[idx]:.1f}x", (px[idx], py[idx]), xytext=(0, 9 if cold == (idx == 0) else -15),
+                                        textcoords="offset points", ha="center", fontsize=8.5, color=INK2)
+            ax.set_yscale("log", base=2)
+            ax.set_yticks([1, 2, 4, 8, 16])
+            ax.set_yticklabels(["1x", "2x", "4x", "8x", "16x"])
+            ax.minorticks_off()
+            ax.set_ylim(0.8, 20)
+            ax.set_xticks(xs)
+            ax.set_xticklabels([str(m) for m in Ms])
+            ax.set_xlim(-0.5, xs[-1] + 0.5)
+            ax.yaxis.grid(True)
+            ax.set_axisbelow(True)
+            ax.set_title(f"{mtitle}\n{stitle}" if ri == 0 else stitle, loc="left", fontsize=9.5)
+            if ri == 1:
+                ax.set_xlabel("tokens per call (M); 1 = decode, 256 = prefill")
+            if ci == 0:
+                ax.set_ylabel("speedup of INT8 over best FP32")
+    handles = [Line2D([0], [0], color=BLUE, linewidth=2, marker="o", markersize=8, markeredgecolor=SURFACE, label="warm"),
+               Line2D([0], [0], color=ORANGE, linewidth=2, marker="o", markersize=8, markeredgecolor=SURFACE, label="cold"),
+               Line2D([0], [0], color=INK2, linewidth=2, label="INT8 accurate recipe (per-token, asymmetric)"),
+               Line2D([0], [0], color=INK2, linewidth=1.4, alpha=0.45, label="INT8 default recipe")]
+    fig.legend(handles=handles, loc="upper left", ncol=4, bbox_to_anchor=(0.0, 0.945), borderaxespad=0, columnspacing=1.4)
+    title_block(fig, "INT8 speedup against a fair FP32 baseline, with the accurate quantisation recipe",
+                "FP32 variants run on interleaved pages; best configuration of each side per point. Source: step 13.")
+    fig.tight_layout(rect=(0, 0, 1, 0.87))
+    save(fig, "fig6_fair_comparison")
+
+
 def main():
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     style()
-    figs = {"fig1": fig1, "fig2": fig2, "fig3": fig3, "fig4": fig4, "fig5": fig5}
+    figs = {"fig1": fig1, "fig2": fig2, "fig3": fig3, "fig4": fig4, "fig5": fig5, "fig6": fig6}
     want = sys.argv[1:] or list(figs)
     for k in want:
         if k not in figs:

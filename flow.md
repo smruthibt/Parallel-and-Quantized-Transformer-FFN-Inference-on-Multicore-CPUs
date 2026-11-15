@@ -23,6 +23,8 @@ calls, threads, entry/exit points or files updates this file in the same change.
 | `roofline.py` `main` | `scripts/roofline.py` | Roofline per M from step 07 ceilings + step 06 CSV (D-58) |
 | `best_table.py` `main` | `scripts/best_table.py` | Per shape and M: 1-thread and best-thread medians per variant, ratios |
 | `best_vs_best.py` `main` | `scripts/best_vs_best.py` | Fastest FP32 vs fastest INT8 configuration per shape and M, pooled over CSVs |
+| `fair_compare.py` `main` | `scripts/fair_compare.py` | Step 13: best FP32 (interleaved pages) vs best INT8 for the default and the accurate quantisation recipe, per shape / warm-cold / M |
+| `make_figures.py` `main` | `scripts/make_figures.py` | Report figures fig1-fig6 from the recorded CSVs (`figures/`) |
 | `make_tables.sh` | `scripts/make_tables.sh` | Regenerate a step folder's tables from its CSVs (summarize.py, best_table.py), log commands |
 
 ## ARC runs (`scripts/arc/`)
