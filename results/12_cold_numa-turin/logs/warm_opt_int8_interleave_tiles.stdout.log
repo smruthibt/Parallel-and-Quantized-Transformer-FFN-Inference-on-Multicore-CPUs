@@ -11,16 +11,16 @@
 # env            : OMP_NUM_THREADS=(unset) OMP_PROC_BIND=spread OMP_PLACES=cores OMP_SCHEDULE=(unset)
 # blas           : OpenBLAS 0.3.21 DYNAMIC_ARCH NO_AFFINITY USE_OPENMP Cooperlake MAX_THREADS=256
 # data           : data/gpt2-medium/layer12.ffnw (d_model=1024 d_ff=4096), activations: data/gpt2-medium/layer12.ffna (256 tokens)
-# config         : w:per_channel a:sym/per_tensor kernel=x86_vnni512 fuse=1 decomp=tiles midterm_tile=64 reps=20 warmup=3 flush=0MB par_threshold=8192
+# config         : w:per_channel a:sym/per_tensor kernel=x86_vnni512 fuse=1 decomp=tiles place=main midterm_tile=64 reps=20 warmup=3 flush=0MB par_threshold=8192
 
 variant        kernel        M  thr  median_ms       p10       p90    cv%      tok/s    GOP/s  x_sfp32  relL2_fp32 relL2_torch
-opt_int8       x86_vnni512     1   16     0.0195    0.0187    0.0204   18.0      51243    859.7      nan   5.409e-01   5.409e-01
-                       stages(ms): quant_x=0.0013 gemm1=0.0081 quant_h=0.0024 gemm2=0.0073
-opt_int8       x86_vnni512     8   16     0.0613    0.0588    0.0653   11.0     130474   2189.0      nan   1.616e-01   1.616e-01
-                       stages(ms): quant_x=0.0123 gemm1=0.0194 quant_h=0.0141 gemm2=0.0154
-opt_int8       x86_vnni512    32   16     0.1053    0.1002    0.1092    3.8     303877   5098.2      nan   1.482e-01   1.482e-01
-                       stages(ms): quant_x=0.0115 gemm1=0.0443 quant_h=0.0127 gemm2=0.0370
-opt_int8       x86_vnni512   256   16     0.7540    0.6971    0.7749    6.5     339503   5695.9      nan   1.690e-01   1.690e-01
-                       stages(ms): quant_x=0.0154 gemm1=0.3897 quant_h=0.0218 gemm2=0.3250
+opt_int8       x86_vnni512     1   16     0.0192    0.0183    0.0200    8.3      52015    872.7      nan   5.409e-01   5.409e-01
+                       stages(ms): quant_x=0.0013 gemm1=0.0079 quant_h=0.0022 gemm2=0.0076
+opt_int8       x86_vnni512     8   16     0.0493    0.0480    0.0515    8.6     162171   2720.8      nan   1.616e-01   1.616e-01
+                       stages(ms): quant_x=0.0106 gemm1=0.0154 quant_h=0.0110 gemm2=0.0120
+opt_int8       x86_vnni512    32   16     0.1073    0.1034    0.1142    4.1     298282   5004.3      nan   1.482e-01   1.482e-01
+                       stages(ms): quant_x=0.0116 gemm1=0.0443 quant_h=0.0126 gemm2=0.0381
+opt_int8       x86_vnni512   256   16     0.7739    0.7271    0.8004    6.2     330812   5550.1      nan   1.690e-01   1.690e-01
+                       stages(ms): quant_x=0.0155 gemm1=0.4008 quant_h=0.0218 gemm2=0.3326
 
 # peak RSS (whole process): 63.0 MiB

@@ -1,0 +1,52 @@
+ARCH=-march=native -mno-avxvnni
+job 341262 on c27, partition turin, 16 CPUs usable (pid 2725412's current affinity list: 0-15)
+modules: autotools:prun/2.2:cuda:ohpc:gnu12/12.4.0:hwloc/2.7.2:ucx/1.15.0:libfabric/1.19.0:openmpi4/4.1.6:openblas/0.3.21
+steps: 12_cold_numa
+=== 12_cold_numa  start 2026-11-14 20:12:14
+note: previous results/12_cold_numa-turin moved to results/12_cold_numa-turin.old-20261114-201214
+recording into results/12_cold_numa-turin
+  warm_parallel_fp32_default: exit 0
+  warm_parallel_fp32_interleave: exit 0
+  warm_parallel_fp32_interleave_tiles: exit 0
+  warm_midterm_fp32_default: exit 0
+  warm_midterm_fp32_interleave: exit 0
+  warm_openblas_default: exit 0
+  warm_openblas_interleave: exit 0
+  warm_opt_int8_default: exit 0
+  warm_opt_int8_interleave: exit 0
+  warm_opt_int8_interleave_tiles: exit 0
+  warm_opt_int8_place_block: exit 0
+  warm_opt_int8_place_block_tiles: exit 0
+  warm_opt_int8_default_r2: exit 0
+  warm_opt_int8_place_block_r2: exit 0
+  warm_opt_int8_place_block_tiles_r2: exit 0
+  warm_opt_int8_interleave_r2: exit 0
+  warm_opt_int8_interleave_tiles_r2: exit 0
+  warm_opt_int8_default_r3: exit 0
+  warm_opt_int8_place_block_r3: exit 0
+  warm_opt_int8_place_block_tiles_r3: exit 0
+  warm_opt_int8_interleave_r3: exit 0
+  warm_opt_int8_interleave_tiles_r3: exit 0
+  cold_parallel_fp32_default: exit 0
+  cold_parallel_fp32_interleave: exit 0
+  cold_parallel_fp32_interleave_tiles: exit 0
+  cold_midterm_fp32_default: exit 0
+  cold_midterm_fp32_interleave: exit 0
+  cold_openblas_default: exit 0
+  cold_openblas_interleave: exit 0
+  cold_opt_int8_default: exit 0
+  cold_opt_int8_interleave: exit 0
+  cold_opt_int8_interleave_tiles: exit 0
+  cold_opt_int8_place_block: exit 0
+  cold_opt_int8_place_block_tiles: exit 0
+  cold_opt_int8_default_r2: exit 0
+  cold_opt_int8_place_block_r2: exit 0
+  cold_opt_int8_place_block_tiles_r2: exit 0
+  cold_opt_int8_interleave_r2: exit 0
+  cold_opt_int8_interleave_tiles_r2: exit 0
+  cold_opt_int8_default_r3: exit 0
+  cold_opt_int8_place_block_r3: exit 0
+  cold_opt_int8_place_block_tiles_r3: exit 0
+  cold_opt_int8_interleave_r3: exit 0
+  cold_opt_int8_interleave_tiles_r3: exit 0
+=== 12_cold_numa  end   2026-11-14 20:12:38

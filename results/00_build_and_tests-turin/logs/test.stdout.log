@@ -3,6 +3,7 @@ ffn_test -- threads tested: 1 2 3 4 7 16
   max rel err vs fp64 = 8.24e-07 (x >= -3), 1.76e-06 (|gelu| >= 1e-6); max abs err = 5.16e-07 (|x| <= 12)
 [fp32 gemm]
 [int8 gemm] kernels: scalar x86 x86_avx2 x86_vnni256 x86_vnni512
+[pack place] block vs main packing
 [quantisation]
 [ffn d_model=64 d_ff=256]
   w:per_tensor a:sym/per_tensor      rel_l2 vs fp64 = 2.009e-02
@@ -22,13 +23,6 @@ ffn_test -- threads tested: 1 2 3 4 7 16
   w:per_channel a:sym/per_token      rel_l2 vs fp64 = 1.422e-02
   w:per_channel a:asym/per_tensor    rel_l2 vs fp64 = 1.359e-02
   w:per_channel a:asym/per_token     rel_l2 vs fp64 = 1.174e-02
-[gpt2 layer0] d_model=768 d_ff=3072 tokens=256
-  serial_fp32    rel_l2 vs PyTorch = 5.851e-07
-  parallel_fp32  rel_l2 vs PyTorch = 5.851e-07
-  midterm_fp32   rel_l2 vs PyTorch = 5.851e-07
-  serial_int8    rel_l2 vs PyTorch = 8.615e-02
-  parallel_int8  rel_l2 vs PyTorch = 8.615e-02
-  opt_int8       rel_l2 vs PyTorch = 8.615e-02
-  openblas       rel_l2 vs PyTorch = 1.001e-06
+[gpt2 layer0] skipped (cannot open data/gpt2/layer0.ffnw)
 
-3766 checks passed, 0 failed
+4058 checks passed, 0 failed

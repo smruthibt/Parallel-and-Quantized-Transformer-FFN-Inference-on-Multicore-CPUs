@@ -11,16 +11,16 @@
 # env            : OMP_NUM_THREADS=(unset) OMP_PROC_BIND=spread OMP_PLACES=cores OMP_SCHEDULE=(unset)
 # blas           : OpenBLAS 0.3.21 DYNAMIC_ARCH NO_AFFINITY USE_OPENMP Zen MAX_THREADS=256
 # data           : data/gpt2-medium/layer12.ffnw (d_model=1024 d_ff=4096), activations: data/gpt2-medium/layer12.ffna (256 tokens)
-# config         : w:per_channel a:sym/per_tensor kernel=x86_avx2 fuse=1 decomp=auto midterm_tile=64 reps=20 warmup=3 flush=256MB par_threshold=8192
+# config         : w:per_channel a:sym/per_tensor kernel=x86_avx2 fuse=1 decomp=auto place=main midterm_tile=64 reps=20 warmup=3 flush=256MB par_threshold=8192
 
 variant        kernel        M  thr  median_ms       p10       p90    cv%      tok/s    GOP/s  x_sfp32  relL2_fp32 relL2_torch
-midterm_fp32   4x16          1   16     2.3007    2.2812    2.3567    1.4        435      7.3      nan   0.000e+00   1.978e-06
-                       stages(ms): gemm1=1.2065 bias_gelu=0.0155 gemm2=1.0785 bias2=0.0038
-midterm_fp32   4x16          8   16     2.5119    2.4826    2.5404    1.1       3185     53.4      nan   0.000e+00   1.104e-06
-                       stages(ms): gemm1=1.2299 bias_gelu=0.0257 gemm2=1.2446 bias2=0.0098
-midterm_fp32   4x16         32   16     3.3052    3.2723    3.3394    0.8       9682    162.4      nan   0.000e+00   1.078e-06
-                       stages(ms): gemm1=1.3719 bias_gelu=0.0756 gemm2=1.8403 bias2=0.0150
-midterm_fp32   4x16        256   16     8.8184    8.8053    8.8330    0.2      29030    487.0      nan   0.000e+00   1.153e-06
-                       stages(ms): gemm1=5.2685 bias_gelu=0.0940 gemm2=3.4417 bias2=0.0156
+midterm_fp32   4x16          1   16     2.2530    2.2334    2.2994    1.4        444      7.4      nan   0.000e+00   1.676e-06
+                       stages(ms): gemm1=1.1770 bias_gelu=0.0128 gemm2=1.0640 bias2=0.0036
+midterm_fp32   4x16          8   16     2.5346    2.5086    2.5503    0.7       3156     53.0      nan   0.000e+00   1.536e-06
+                       stages(ms): gemm1=1.2499 bias_gelu=0.0259 gemm2=1.2469 bias2=0.0103
+midterm_fp32   4x16         32   16     3.4510    3.4163    3.5326    1.4       9273    155.6      nan   0.000e+00   1.510e-06
+                       stages(ms): gemm1=1.3893 bias_gelu=0.0769 gemm2=1.9696 bias2=0.0168
+midterm_fp32   4x16        256   16     8.8541    8.8401    8.8777    0.2      28913    485.1      nan   0.000e+00   1.575e-06
+                       stages(ms): gemm1=5.2724 bias_gelu=0.0977 gemm2=3.4665 bias2=0.0161
 
 # peak RSS (whole process): 303.1 MiB

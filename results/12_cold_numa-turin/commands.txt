@@ -18,6 +18,30 @@ $ numactl --interleave=all build-turin/ffn_bench --weights=data/gpt2-medium/laye
   -> exit 0  [logs/warm_opt_int8_interleave.*.log]
 $ numactl --interleave=all build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1\,8\,32\,256 --threads=16 --reps=20 --warmup=3 --stages --flush=0 --variants=opt_int8 --decomp=tiles --label=interleave+tiles --csv=results/12_cold_numa-turin/cold_numa.csv
   -> exit 0  [logs/warm_opt_int8_interleave_tiles.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1\,8\,32\,256 --threads=16 --reps=20 --warmup=3 --stages --flush=0 --variants=opt_int8 --place=block --label=place_block --csv=results/12_cold_numa-turin/cold_numa.csv
+  -> exit 0  [logs/warm_opt_int8_place_block.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1\,8\,32\,256 --threads=16 --reps=20 --warmup=3 --stages --flush=0 --variants=opt_int8 --place=block --decomp=tiles --label=place_block+tiles --csv=results/12_cold_numa-turin/cold_numa.csv
+  -> exit 0  [logs/warm_opt_int8_place_block_tiles.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1\,8\,32\,256 --threads=16 --reps=20 --warmup=3 --stages --flush=0 --variants=opt_int8 --label=default --csv=results/12_cold_numa-turin/cold_numa.csv
+  -> exit 0  [logs/warm_opt_int8_default_r2.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1\,8\,32\,256 --threads=16 --reps=20 --warmup=3 --stages --flush=0 --variants=opt_int8 --place=block --label=place_block --csv=results/12_cold_numa-turin/cold_numa.csv
+  -> exit 0  [logs/warm_opt_int8_place_block_r2.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1\,8\,32\,256 --threads=16 --reps=20 --warmup=3 --stages --flush=0 --variants=opt_int8 --place=block --decomp=tiles --label=place_block+tiles --csv=results/12_cold_numa-turin/cold_numa.csv
+  -> exit 0  [logs/warm_opt_int8_place_block_tiles_r2.*.log]
+$ numactl --interleave=all build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1\,8\,32\,256 --threads=16 --reps=20 --warmup=3 --stages --flush=0 --variants=opt_int8 --label=interleave --csv=results/12_cold_numa-turin/cold_numa.csv
+  -> exit 0  [logs/warm_opt_int8_interleave_r2.*.log]
+$ numactl --interleave=all build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1\,8\,32\,256 --threads=16 --reps=20 --warmup=3 --stages --flush=0 --variants=opt_int8 --decomp=tiles --label=interleave+tiles --csv=results/12_cold_numa-turin/cold_numa.csv
+  -> exit 0  [logs/warm_opt_int8_interleave_tiles_r2.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1\,8\,32\,256 --threads=16 --reps=20 --warmup=3 --stages --flush=0 --variants=opt_int8 --label=default --csv=results/12_cold_numa-turin/cold_numa.csv
+  -> exit 0  [logs/warm_opt_int8_default_r3.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1\,8\,32\,256 --threads=16 --reps=20 --warmup=3 --stages --flush=0 --variants=opt_int8 --place=block --label=place_block --csv=results/12_cold_numa-turin/cold_numa.csv
+  -> exit 0  [logs/warm_opt_int8_place_block_r3.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1\,8\,32\,256 --threads=16 --reps=20 --warmup=3 --stages --flush=0 --variants=opt_int8 --place=block --decomp=tiles --label=place_block+tiles --csv=results/12_cold_numa-turin/cold_numa.csv
+  -> exit 0  [logs/warm_opt_int8_place_block_tiles_r3.*.log]
+$ numactl --interleave=all build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1\,8\,32\,256 --threads=16 --reps=20 --warmup=3 --stages --flush=0 --variants=opt_int8 --label=interleave --csv=results/12_cold_numa-turin/cold_numa.csv
+  -> exit 0  [logs/warm_opt_int8_interleave_r3.*.log]
+$ numactl --interleave=all build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1\,8\,32\,256 --threads=16 --reps=20 --warmup=3 --stages --flush=0 --variants=opt_int8 --decomp=tiles --label=interleave+tiles --csv=results/12_cold_numa-turin/cold_numa.csv
+  -> exit 0  [logs/warm_opt_int8_interleave_tiles_r3.*.log]
 $ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1\,8\,32\,256 --threads=16 --reps=20 --warmup=3 --stages --flush=256 --variants=parallel_fp32 --label=default --csv=results/12_cold_numa-turin/cold_numa.csv
   -> exit 0  [logs/cold_parallel_fp32_default.*.log]
 $ numactl --interleave=all build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1\,8\,32\,256 --threads=16 --reps=20 --warmup=3 --stages --flush=256 --variants=parallel_fp32 --label=interleave --csv=results/12_cold_numa-turin/cold_numa.csv
@@ -38,3 +62,27 @@ $ numactl --interleave=all build-turin/ffn_bench --weights=data/gpt2-medium/laye
   -> exit 0  [logs/cold_opt_int8_interleave.*.log]
 $ numactl --interleave=all build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1\,8\,32\,256 --threads=16 --reps=20 --warmup=3 --stages --flush=256 --variants=opt_int8 --decomp=tiles --label=interleave+tiles --csv=results/12_cold_numa-turin/cold_numa.csv
   -> exit 0  [logs/cold_opt_int8_interleave_tiles.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1\,8\,32\,256 --threads=16 --reps=20 --warmup=3 --stages --flush=256 --variants=opt_int8 --place=block --label=place_block --csv=results/12_cold_numa-turin/cold_numa.csv
+  -> exit 0  [logs/cold_opt_int8_place_block.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1\,8\,32\,256 --threads=16 --reps=20 --warmup=3 --stages --flush=256 --variants=opt_int8 --place=block --decomp=tiles --label=place_block+tiles --csv=results/12_cold_numa-turin/cold_numa.csv
+  -> exit 0  [logs/cold_opt_int8_place_block_tiles.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1\,8\,32\,256 --threads=16 --reps=20 --warmup=3 --stages --flush=256 --variants=opt_int8 --label=default --csv=results/12_cold_numa-turin/cold_numa.csv
+  -> exit 0  [logs/cold_opt_int8_default_r2.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1\,8\,32\,256 --threads=16 --reps=20 --warmup=3 --stages --flush=256 --variants=opt_int8 --place=block --label=place_block --csv=results/12_cold_numa-turin/cold_numa.csv
+  -> exit 0  [logs/cold_opt_int8_place_block_r2.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1\,8\,32\,256 --threads=16 --reps=20 --warmup=3 --stages --flush=256 --variants=opt_int8 --place=block --decomp=tiles --label=place_block+tiles --csv=results/12_cold_numa-turin/cold_numa.csv
+  -> exit 0  [logs/cold_opt_int8_place_block_tiles_r2.*.log]
+$ numactl --interleave=all build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1\,8\,32\,256 --threads=16 --reps=20 --warmup=3 --stages --flush=256 --variants=opt_int8 --label=interleave --csv=results/12_cold_numa-turin/cold_numa.csv
+  -> exit 0  [logs/cold_opt_int8_interleave_r2.*.log]
+$ numactl --interleave=all build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1\,8\,32\,256 --threads=16 --reps=20 --warmup=3 --stages --flush=256 --variants=opt_int8 --decomp=tiles --label=interleave+tiles --csv=results/12_cold_numa-turin/cold_numa.csv
+  -> exit 0  [logs/cold_opt_int8_interleave_tiles_r2.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1\,8\,32\,256 --threads=16 --reps=20 --warmup=3 --stages --flush=256 --variants=opt_int8 --label=default --csv=results/12_cold_numa-turin/cold_numa.csv
+  -> exit 0  [logs/cold_opt_int8_default_r3.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1\,8\,32\,256 --threads=16 --reps=20 --warmup=3 --stages --flush=256 --variants=opt_int8 --place=block --label=place_block --csv=results/12_cold_numa-turin/cold_numa.csv
+  -> exit 0  [logs/cold_opt_int8_place_block_r3.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1\,8\,32\,256 --threads=16 --reps=20 --warmup=3 --stages --flush=256 --variants=opt_int8 --place=block --decomp=tiles --label=place_block+tiles --csv=results/12_cold_numa-turin/cold_numa.csv
+  -> exit 0  [logs/cold_opt_int8_place_block_tiles_r3.*.log]
+$ numactl --interleave=all build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1\,8\,32\,256 --threads=16 --reps=20 --warmup=3 --stages --flush=256 --variants=opt_int8 --label=interleave --csv=results/12_cold_numa-turin/cold_numa.csv
+  -> exit 0  [logs/cold_opt_int8_interleave_r3.*.log]
+$ numactl --interleave=all build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1\,8\,32\,256 --threads=16 --reps=20 --warmup=3 --stages --flush=256 --variants=opt_int8 --decomp=tiles --label=interleave+tiles --csv=results/12_cold_numa-turin/cold_numa.csv
+  -> exit 0  [logs/cold_opt_int8_interleave_tiles_r3.*.log]

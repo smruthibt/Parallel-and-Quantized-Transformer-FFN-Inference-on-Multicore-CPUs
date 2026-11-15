@@ -1,1 +1,0 @@
-$ python3 scripts/step_tables.py coldnuma results/12_cold_numa-turin/cold_numa.csv > results/12_cold_numa-turin/cold_numa_table.txt
