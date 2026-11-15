@@ -173,9 +173,9 @@ void test_pack_place() {
       g_weight_place = WeightPlace::Main;
       PackedB ref;
       pack_b(B.data(), K, N, k, &ref);
-      for (int t : thread_counts()) {
+      for (int t : thread_counts()) for (bool bt : {false, true}) {
         set_threads(t);
-        g_weight_place = WeightPlace::Block;
+        g_weight_place = bt ? WeightPlace::BlockThp : WeightPlace::Block;
         PackedB P;
         pack_b(B.data(), K, N, k, &P);
         g_weight_place = WeightPlace::Main;

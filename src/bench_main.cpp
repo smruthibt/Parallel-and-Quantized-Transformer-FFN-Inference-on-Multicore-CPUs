@@ -28,6 +28,7 @@ struct Options {
   int flush_mb = 0;  // 0 = warm cache (no flush between repetitions)
   bool omp_overhead = false;
   bool stages = false;
+  bool page_report = false;  // --page-report: where the weight pages are (D-62)
   uint64_t seed = 42;
 };
 
@@ -57,6 +58,8 @@ void usage() {
       "  --csv=PATH            append one row per configuration to PATH\n"
       "  --label=STR           free-form label stored in the CSV (e.g. machine name)\n"
       "  --stages              also print per-stage median times\n"
+      "  --page-report         print the NUMA node of every weight page vs the node of the thread that reads it\n"
+      "                        (opt_int8; after packing and after timing; Linux)\n"
       "  --omp-overhead        measure OpenMP fork/join and barrier cost per thread count, then exit\n"
       "  --list-kernels        print the opt_int8 kernels available in this build, one per line, then exit\n");
 }
@@ -131,6 +134,7 @@ bool parse_args(int argc, char** argv, Options* o) {
     else if (key == "--csv") o->csv = val;
     else if (key == "--label") o->label = val;
     else if (key == "--stages") o->stages = true;
+    else if (key == "--page-report") o->page_report = true;
     else if (key == "--omp-overhead") o->omp_overhead = true;
     else if (key == "--list-kernels") {
       for (Int8Kernel k : {Int8Kernel::Scalar, Int8Kernel::NeonDot, Int8Kernel::NeonI8mm, Int8Kernel::X86,
@@ -346,13 +350,15 @@ int main(int argc, char** argv) {
       continue;
     }
     // --place=block cuts the weights by the thread count in force when they are packed.
-    if (g_weight_place == WeightPlace::Block && v == Variant::OptINT8)
+    if (g_weight_place != WeightPlace::Main && v == Variant::OptINT8)
       set_threads(*std::max_element(o.threads.begin(), o.threads.end()));
     FFNRunner runner(w, v, o.qc, o.kernel, max_m, o.fuse);
     const char* kname = v == Variant::OptINT8 ? kernel_name(runner.kernel()) : v == Variant::MidtermFP32 ? "4x16" : "-";
     // midterm_fp32 has its own tiling (tile^3 blocks over 2-D C tiles), not --decomp.
     const char* dname = v == Variant::MidtermFP32 ? "midterm" : decomp_name(g_decomp);
     const std::vector<int> thr = variant_is_parallel(v) ? o.threads : std::vector<int>{1};
+    const int page_threads = *std::max_element(o.threads.begin(), o.threads.end());
+    if (o.page_report && v == Variant::OptINT8) runner.report_placement(stdout, page_threads, "after packing");
 
     for (int M : tokens) {
       for (int t : thr) {
@@ -415,6 +421,7 @@ int main(int argc, char** argv) {
         }
       }
     }
+    if (o.page_report && v == Variant::OptINT8) runner.report_placement(stdout, page_threads, "after timing");
   }
   if (csv) std::fclose(csv);
   std::printf("\n# peak RSS (whole process): %.1f MiB\n", peak_rss_bytes() / 1048576.0);

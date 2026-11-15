@@ -2,6 +2,8 @@
 
 #include <cstdio>
 
+#include "numa_report.h"
+
 #ifdef HAVE_OPENBLAS
 #include <cblas.h>
 #endif
@@ -100,6 +102,22 @@ Epilogue FFNRunner::make_epilogue(const QAct& a, const QLinear& l, bool gelu) co
   e.asym = qc_.asym;
   e.gelu = gelu;
   return e;
+}
+
+void FFNRunner::report_placement(std::FILE* out, int threads, const char* when) const {
+  std::fprintf(out, "# placement %s: place=%s threads=%d numa_balancing=%s transparent_hugepage=%s\n", when,
+               place_name(g_weight_place), threads, read_small_file("/proc/sys/kernel/numa_balancing").c_str(),
+               read_small_file("/sys/kernel/mm/transparent_hugepage/enabled").c_str());
+  if (v_ == Variant::OptINT8) {
+    report_packed_pages(l1_.packed, "W1 packed", threads, out);
+    report_packed_pages(l2_.packed, "W2 packed", threads, out);
+    print_node_hist(out, "comp1", l1_.packed.comp.data(), l1_.packed.comp.bytes());
+  }
+  print_node_hist(out, "scale1", l1_.scale.data(), l1_.scale.bytes());
+  print_node_hist(out, "bias1", l1_.bias.data(), l1_.bias.bytes());
+  print_node_hist(out, "x quantised", qx_.q.data(), qx_.q.bytes());
+  print_node_hist(out, "h quantised", qh_.q.data(), qh_.q.bytes());
+  print_node_hist(out, "h fp32", H_.data(), H_.bytes());
 }
 
 void FFNRunner::run(const float* X, int M, float* Y, double* stage_ms) {

@@ -52,7 +52,7 @@ endif
 ALL_CXXFLAGS = $(BASEFLAGS) $(OMP_CFLAGS) $(BLAS_CFLAGS) -Iinclude -I$(BUILD)
 LDLIBS       = $(OMP_LIBS) $(BLAS_LIBS) -lm
 
-LIB_SRCS  = src/gemm_basic.cpp src/gemm_midterm.cpp src/gemm_int8_opt.cpp src/quant.cpp src/ffn.cpp src/io.cpp src/sysinfo.cpp
+LIB_SRCS  = src/gemm_basic.cpp src/gemm_midterm.cpp src/gemm_int8_opt.cpp src/quant.cpp src/ffn.cpp src/io.cpp src/sysinfo.cpp src/numa_report.cpp
 LIB_OBJS  = $(LIB_SRCS:src/%.cpp=$(BUILD)/%.o)
 HEADERS   = $(wildcard include/*.h) $(BUILD)/build_info.h
 

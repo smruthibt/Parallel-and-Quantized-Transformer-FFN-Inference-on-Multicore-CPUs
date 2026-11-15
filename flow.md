@@ -25,6 +25,7 @@ calls, threads, entry/exit points or files updates this file in the same change.
 | `best_vs_best.py` `main` | `scripts/best_vs_best.py` | Fastest FP32 vs fastest INT8 configuration per shape and M, pooled over CSVs |
 | `fair_compare.py` `main` | `scripts/fair_compare.py` | Step 13: best FP32 (interleaved pages) vs best INT8 for the default and the accurate quantisation recipe, per shape / warm-cold / M |
 | `make_figures.py` `main` | `scripts/make_figures.py` | Report figures fig1-fig6 from the recorded CSVs (`figures/`) |
+| `numa_pages_table.py` `main` | `scripts/numa_pages_table.py` | Step 14: page-level placement table from the `--page-report` logs (D-62) |
 | `make_tables.sh` | `scripts/make_tables.sh` | Regenerate a step folder's tables from its CSVs (summarize.py, best_table.py), log commands |
 
 ## ARC runs (`scripts/arc/`)
@@ -191,6 +192,7 @@ perplexity.py     → --validate: read .ffnw/.ffna + C++ dumps → Int8MLP per c
 | `include/ffn.h`, `src/ffn.cpp` | Variants, `FFNRunner`, memory accounting, error metrics |
 | `src/io.cpp` | `.ffnw` / `.ffna` loaders, synthetic data |
 | `include/sysinfo.h`, `src/sysinfo.cpp` | CPU/cache/compiler/OpenMP info, peak RSS, schedule normalisation |
+| `include/numa_report.h`, `src/numa_report.cpp` | `move_pages` / sysfs / smaps helpers for `--page-report` (Linux; stubs elsewhere, D-62) |
 | `src/bench_main.cpp` | `ffn_bench` |
 | `src/test_main.cpp` | `ffn_test` |
 | `src/accuracy_main.cpp`, `src/peak_main.cpp`, `src/membw_main.cpp` | `ffn_accuracy`, `ffn_peak`, `ffn_membw` |

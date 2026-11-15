@@ -5,6 +5,8 @@
 // kernels use a one-time repacked copy of B (see PackedB).
 #pragma once
 
+#include <cstdio>
+
 #include "common.h"
 
 namespace ffn {
@@ -91,10 +93,14 @@ struct PackedB {
   Buffer<int8_t> data;
   Buffer<int8_t> zero_row;  // Kp zeros; stands in for missing rows at the M edge
   Buffer<int32_t> comp;     // [Np] 128 * sum_k B[k, j]  (X86Vnni* only: undoes the +128 on A)
+  int madvise_nohuge_rc = 1, madvise_dontneed_rc = 1;  // return codes of the placement madvise calls (1 = not called)
   size_t bytes() const { return data.bytes() + comp.bytes(); }
 };
 int packed_k(int K);  // padded K used for activations fed to the packed kernels
 void pack_b(const int8_t* B_kn, int K, int N, Int8Kernel kernel, PackedB* out);
+// Page-level report (Linux): for each column block, the NUMA node of its pages against the node of the thread that
+// reads it with a small-M GEMM (one block per thread), huge-page use and the madvise return codes (D-62).
+void report_packed_pages(const PackedB& B, const char* name, int threads, std::FILE* out);
 
 // Where pack_b first-touches the packed weights (D-60). Linux puts a page on the NUMA node of the
 // thread that first writes it, and the default (Main) has the calling thread write everything, so
@@ -103,7 +109,8 @@ void pack_b(const int8_t* B_kn, int K, int N, Int8Kernel kernel, PackedB* out);
 // what that thread reads when a small-M GEMM gives each thread one column block (auto/tiles
 // decomposition at M < threads). Needs pinned threads (OMP_PROC_BIND) and the same thread count at
 // run time to mean anything; the packed bytes are identical either way.
-enum class WeightPlace { Main, Block };
+// BlockThp is Block without the MADV_NOHUGEPAGE request (to test the huge-page explanation, D-62).
+enum class WeightPlace { Main, Block, BlockThp };
 extern WeightPlace g_weight_place;  // set from the CLI (--place)
 const char* place_name(WeightPlace p);
 bool parse_place(const std::string& s, WeightPlace* p);

@@ -15,8 +15,13 @@
 //    element and no horizontal reduction is needed. One template instance per
 //    row count 1..MR, so M = 1 does no work on padding rows.
 #include "gemm.h"
+#include "numa_report.h"
+
+#include <map>
+#include <string>
 
 #if defined(__linux__)
+#include <sched.h>
 #include <sys/mman.h>
 #endif
 #if defined(__ARM_NEON)
@@ -432,10 +437,13 @@ bool parse_kernel(const std::string& s, Int8Kernel* out) {
 int packed_k(int K) { return round_up_int(K, kKAlign); }
 
 WeightPlace g_weight_place = WeightPlace::Main;
-const char* place_name(WeightPlace p) { return p == WeightPlace::Block ? "block" : "main"; }
+const char* place_name(WeightPlace p) {
+  return p == WeightPlace::Block ? "block" : p == WeightPlace::BlockThp ? "block_thp" : "main";
+}
 bool parse_place(const std::string& s, WeightPlace* p) {
   if (s == "main") *p = WeightPlace::Main;
   else if (s == "block") *p = WeightPlace::Block;
+  else if (s == "block_thp") *p = WeightPlace::BlockThp;
   else return false;
   return true;
 }
@@ -449,7 +457,7 @@ void pack_b(const int8_t* B_kn, int K, int N, Int8Kernel kernel, PackedB* out) {
   out->Kp = packed_k(K);
   out->Np = round_up_int(N, ki.nr);
   const size_t total = static_cast<size_t>(out->Np) * out->Kp;
-  const bool block = g_weight_place == WeightPlace::Block;
+  const bool block = g_weight_place != WeightPlace::Main;
   if (block) {
     out->data.resize_uninit(total);  // first touch happens in the loop below
 #if defined(__linux__)
@@ -460,8 +468,9 @@ void pack_b(const int8_t* B_kn, int K, int N, Int8Kernel kernel, PackedB* out) {
     const uintptr_t pg = 4096, a = reinterpret_cast<uintptr_t>(out->data.data());
     const uintptr_t lo = (a + pg - 1) & ~(pg - 1), hi = (a + total) & ~(pg - 1);
     if (hi > lo) {
-      madvise(reinterpret_cast<void*>(lo), hi - lo, MADV_NOHUGEPAGE);
-      madvise(reinterpret_cast<void*>(lo), hi - lo, MADV_DONTNEED);
+      if (g_weight_place == WeightPlace::Block)
+        out->madvise_nohuge_rc = madvise(reinterpret_cast<void*>(lo), hi - lo, MADV_NOHUGEPAGE);
+      out->madvise_dontneed_rc = madvise(reinterpret_cast<void*>(lo), hi - lo, MADV_DONTNEED);
     }
 #endif
   } else {
@@ -517,6 +526,70 @@ void pack_b(const int8_t* B_kn, int K, int N, Int8Kernel kernel, PackedB* out) {
     for (int k = 0; k < K; ++k)
       for (int j = 0; j < N; ++j) out->comp[j] += 128 * static_cast<int32_t>(B_kn[static_cast<size_t>(k) * N + j]);
   }
+}
+
+void report_packed_pages(const PackedB& B, const char* name, int threads, std::FILE* out) {
+  std::vector<int> nodes;
+  if (B.data.empty() || !page_nodes(B.data.data(), B.data.bytes(), &nodes)) {
+    std::fprintf(out, "#   %-10s page nodes unavailable\n", name);
+    return;
+  }
+  threads = std::max(1, threads);
+  const KernelInfo ki = info_of(B.kernel);
+  const int Kp = B.Kp, Np = B.Np;
+  const uintptr_t base = reinterpret_cast<uintptr_t>(B.data.data());
+  const uintptr_t first_page = base & ~static_cast<uintptr_t>(4095);
+  auto page_of = [&](size_t off) { return static_cast<size_t>((base + off - first_page) / 4096); };
+
+  // CPU and NUMA node of every OpenMP thread (threads are pinned by OMP_PROC_BIND in the cluster runs)
+  std::vector<int> cpu(threads, -1);
+#if defined(__linux__)
+#ifdef _OPENMP
+#pragma omp parallel num_threads(threads)
+  {
+    const int t = omp_get_thread_num();
+    if (t < threads) cpu[t] = sched_getcpu();
+  }
+#else
+  cpu[0] = sched_getcpu();
+#endif
+#endif
+  std::vector<int> tnode(threads, -1);
+  for (int t = 0; t < threads; ++t) tnode[t] = cpu_node(cpu[t]);
+
+  // The blocks pack_b(--place=block) creates and the auto/tiles decomposition gives each thread at small M.
+  const int tn = round_up_int(ceil_div(B.N, threads), std::max(32, ki.nr));
+  const int nb = ceil_div(B.N, tn);
+  std::map<int, size_t> total;
+  size_t local = 0, counted = 0;
+  std::fprintf(out, "#   %s: %zu B, %zu pages, huge pages in its mapping %ld kB, madvise(NOHUGEPAGE) rc %d, madvise(DONTNEED) rc %d\n",
+               name, B.data.bytes(), nodes.size(), vma_huge_kb(B.data.data()), B.madvise_nohuge_rc, B.madvise_dontneed_rc);
+  std::fprintf(out, "#     block thread cpu node  pages  pages per node           on the reader's node\n");
+  for (int b = 0; b < nb; ++b) {
+    const int j0 = b * tn;
+    const int jend = b == nb - 1 ? Np : std::min(Np, j0 + tn);
+    const size_t lo = page_of(panel_offset(B.kernel, j0, Kp)), hi = page_of(panel_offset(B.kernel, jend, Kp) - 1);
+    std::map<int, size_t> h;
+    size_t here = 0, n = 0;
+    for (size_t pgi = lo; pgi <= hi && pgi < nodes.size(); ++pgi) {
+      if (nodes[pgi] < 0) continue;
+      ++h[nodes[pgi]];
+      ++n;
+      if (nodes[pgi] == tnode[b % threads]) ++here;
+    }
+    local += here;
+    counted += n;
+    std::string hs;
+    for (const auto& kv : h) hs += (hs.empty() ? "" : " ") + std::to_string(kv.first) + ":" + std::to_string(kv.second);
+    std::fprintf(out, "#     %5d %6d %3d %4d %6zu  %-24s %5.0f%%\n", b, b % threads, cpu[b % threads], tnode[b % threads], n,
+                 hs.c_str(), n ? 100.0 * here / n : 0.0);
+  }
+  for (int nd : nodes)
+    if (nd >= 0) ++total[nd];  // each page once (boundary pages belong to two blocks above)
+  std::string ts;
+  for (const auto& kv : total) ts += (ts.empty() ? "" : ", ") + std::to_string(kv.first) + ":" + std::to_string(kv.second);
+  std::fprintf(out, "#     %s: nodes {%s}; %.0f%% of the pages are on the node of the thread that reads their block\n", name,
+               ts.c_str(), counted ? 100.0 * local / counted : 0.0);
 }
 
 void gemm_s8_packed(const int8_t* A, int lda, int M, const PackedB& B, int32_t* C32, const Epilogue* epi,

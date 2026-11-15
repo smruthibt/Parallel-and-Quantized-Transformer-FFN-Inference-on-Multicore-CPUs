@@ -82,6 +82,7 @@ ARC runs write `results/<step>-<partition>/` (see ARC above).
 | 11_perplexity | WikiText-2 perplexity, GPT-2 small/medium, FP32 vs 8 INT8 configs (Mac) |
 | 12_cold_numa | Cold cache × NUMA page placement (default, interleave, `--place=block`) × decomposition (rome; turin as control) |
 | 13_fair_baseline | FP32 on interleaved pages (fair baseline) and opt_int8 with the default vs the accurate quantisation recipe (rome, turin; `scripts/fair_compare.py`, fig6) |
+| 14_numa_pages | Page-level NUMA placement of the packed weights (`ffn_bench --page-report`): default, interleave, block, block_thp; short and long runs (rome, turin) |
 
 Tables for every step folder: `scripts/make_tables.sh results/<step>[-<partition>] ...`; roofline:
 `python3 scripts/roofline.py results/07_machine-<p> results/06_cold_cache-<p>/cold.csv`.

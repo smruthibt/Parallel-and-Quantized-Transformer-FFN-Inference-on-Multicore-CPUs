@@ -62,6 +62,9 @@ class FFNRunner {
 
   double prep_ms() const { return prep_ms_; }  // one-time weight quantisation / packing
   MemoryReport memory(int M) const;
+  // Page-level NUMA placement of the weights (opt_int8: per column block) and of the small arrays, with the kernel's
+  // numa_balancing and transparent-huge-page settings (D-62). Linux only.
+  void report_placement(std::FILE* out, int threads, const char* when) const;
   Int8Kernel kernel() const { return kernel_; }
   Variant variant() const { return v_; }
 
