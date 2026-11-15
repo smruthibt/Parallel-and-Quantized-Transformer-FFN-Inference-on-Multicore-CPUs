@@ -1,0 +1,33 @@
+ARCH=-march=native -mno-avxvnni
+job 341331 on c57, partition rome, 16 CPUs usable (pid 1638624's current affinity list: 0-15)
+modules: autotools:prun/2.2:cuda:ohpc:gnu12/12.4.0:hwloc/2.7.2:ucx/1.15.0:libfabric/1.19.0:openmpi4/4.1.6:openblas/0.3.21
+steps: 13_fair_baseline
+=== 13_fair_baseline  start 2026-11-14 23:56:43
+recording into results/13_fair_baseline_small-rome
+  gpt2_warm_fp32_p_auto_il: exit 0
+  gpt2_warm_fp32_p_tiles_il: exit 0
+  gpt2_warm_fp32_m32_il: exit 0
+  gpt2_warm_fp32_m64_il: exit 0
+  gpt2_warm_fp32_blas_il: exit 0
+  gpt2_warm_int8_def_il_auto: exit 0
+  gpt2_warm_int8_def_il_tiles: exit 0
+  gpt2_warm_int8_def_first_auto: exit 0
+  gpt2_warm_int8_def_first_tiles: exit 0
+  gpt2_warm_int8_acc_il_auto: exit 0
+  gpt2_warm_int8_acc_il_tiles: exit 0
+  gpt2_warm_int8_acc_first_auto: exit 0
+  gpt2_warm_int8_acc_first_tiles: exit 0
+  gpt2_cold_fp32_p_auto_il: exit 0
+  gpt2_cold_fp32_p_tiles_il: exit 0
+  gpt2_cold_fp32_m32_il: exit 0
+  gpt2_cold_fp32_m64_il: exit 0
+  gpt2_cold_fp32_blas_il: exit 0
+  gpt2_cold_int8_def_il_auto: exit 0
+  gpt2_cold_int8_def_il_tiles: exit 0
+  gpt2_cold_int8_def_first_auto: exit 0
+  gpt2_cold_int8_def_first_tiles: exit 0
+  gpt2_cold_int8_acc_il_auto: exit 0
+  gpt2_cold_int8_acc_il_tiles: exit 0
+  gpt2_cold_int8_acc_first_auto: exit 0
+  gpt2_cold_int8_acc_first_tiles: exit 0
+=== 13_fair_baseline  end   2026-11-14 23:57:57
