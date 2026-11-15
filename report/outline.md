@@ -93,7 +93,7 @@ Open items (not done):
 | Item | Why it matters | Needs |
 |---|---|---|
 | SDOT 4x4 is 1.2-1.3x faster than SMMLA 4x8 on one M2 core but `auto` picks SMMLA | possible free win on ARM; step 05-m2 follow-up | quiet Mac; if it holds, make `neon_dot` the auto kernel |
-| Unexplained: block placement trails interleave at M = 1 (1.2x vs 1.8x); warm `place_block` is 10-20% faster even on one-node turin | D-60 marks both untested | check `numa_maps`; place the activation and per-column arrays too |
+| Partly explained (D-62): block pages are 100% local and stable, so the M = 1 gap to interleave is not weight placement; warm advantage on turin is not placement and fades in long runs | page-level check done | untested: small arrays on node 0; cache state of the writing thread |
 | Cold rome M = 1 reaches only ~28% of the DRAM roof | 12-rome finding 4 | candidates in that summary (dirty-line write-back, TLB) |
 | Attention | stretch goal in D-01, not started | only if time allows |
 

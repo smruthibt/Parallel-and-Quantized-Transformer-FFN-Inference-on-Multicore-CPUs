@@ -37,11 +37,15 @@
 ## 6.3 Results we could not explain
 
 - Block placement of the packed weights trails `numactl --interleave` at M = 1 (1.2x against 1.8x over the
-  default) although the decomposition matches there. The transparent-huge-page explanation was tested and not
-  supported. A candidate, untested, is that block mode places only the weights, while the activations and
-  per-column arrays stay on one node.
-- Block placement is 10-20% faster with warm caches, even on the one-node machine, where placement cannot
-  matter; the cause is unknown.
+  default) although the decomposition matches there. A page-level check (`move_pages`, step 14) shows that block
+  placement puts 100% of the weight pages on the node of the thread that reads them and that automatic NUMA
+  balancing does not move them, so the gap is not a placement failure of the weights. The huge-page request
+  works (NOHUGEPAGE returns 0, no huge pages), and allowing huge pages places worse (57-75% local) without a large
+  timing change. The remaining candidate, untested, is that the small per-column and activation arrays stay on
+  node 0 under block placement but are spread under interleave.
+- Block placement is up to 6-17% faster with warm caches on the one-node machine, where all placements are 100%
+  local (step 14), so page placement is not the cause; the advantage disappears in runs of several seconds. We
+  suspect cache state left by the thread that wrote each block (untested).
 - Cold decode on the multi-node machine reaches only about 28% of the DRAM roof, even with good placement and
   decomposition (candidates: write-back of the flush's dirty lines, TLB misses after the flush, per-call
   overhead).
