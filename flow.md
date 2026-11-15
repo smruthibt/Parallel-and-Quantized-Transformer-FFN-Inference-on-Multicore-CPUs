@@ -12,6 +12,7 @@ calls, threads, entry/exit points or files updates this file in the same change.
 | `ffn_accuracy` `main` | `src/accuracy_main.cpp` | INT8 error per layer × quantisation config: prefill, decode, W/X/H attribution; optional output dumps (D-50) |
 | `ffn_peak` `main` | `src/peak_main.cpp` | Measured multiply-accumulate peaks per SIMD form, 1 and N threads (D-49) |
 | `ffn_membw` `main` | `src/membw_main.cpp` | Read bandwidth vs working-set size, per thread count (D-49) |
+| `ffn_coldread` `main` | `src/coldread_main.cpp` | Cold read of a working set after a flush: write vs read flush, empty region, warm control, fit t = a + S/B (D-63) |
 | `stream` `main` | `midterm_ref/tools/stream.c` (course tool, unchanged) | STREAM copy/scale/add/triad (D-49) |
 | `perplexity.py` `main` | `scripts/perplexity.py` | WikiText-2 perplexity with FP32 or emulated-INT8 FFNs; `--validate` vs C++ dumps (D-56) |
 | `export_gpt2.py` `main` | `scripts/export_gpt2.py` | Download GPT-2, capture FFN inputs/outputs, write `data/<model>/layer<L>.ffnw/.ffna` |

@@ -55,7 +55,7 @@ The midterm source is kept verbatim in `midterm_ref/`.
 Auto picks the best available (decisions.md D-46).
 
 Other tools: `ffn_accuracy` (INT8 error per layer and quantisation config, prefill/decode, W/X/H
-attribution), `ffn_peak` (measured compute peaks), `ffn_membw` (read bandwidth vs working set),
+attribution), `ffn_peak` (measured compute peaks), `ffn_membw` (read bandwidth vs working set), `ffn_coldread` (cold read probe, step 15),
 `stream` (the course STREAM), `scripts/perplexity.py` (WikiText-2 perplexity with emulated INT8 FFNs).
 
 ## Experiments
@@ -83,6 +83,7 @@ ARC runs write `results/<step>-<partition>/` (see ARC above).
 | 12_cold_numa | Cold cache × NUMA page placement (default, interleave, `--place=block`) × decomposition (rome; turin as control) |
 | 13_fair_baseline | FP32 on interleaved pages (fair baseline) and opt_int8 with the default vs the accurate quantisation recipe (rome, turin; `scripts/fair_compare.py`, fig6) |
 | 14_numa_pages | Page-level NUMA placement of the packed weights (`ffn_bench --page-report`): default, interleave, block, block_thp; short and long runs (rome, turin) |
+| 15_cold_roof | Cold M = 1 vs the DRAM roof: `ffn_coldread` (write-flush vs read-flush, fork/join, size sweep fit, thread counts) next to the real kernel cold (rome, turin) |
 
 Tables for every step folder: `scripts/make_tables.sh results/<step>[-<partition>] ...`; roofline:
 `python3 scripts/roofline.py results/07_machine-<p> results/06_cold_cache-<p>/cold.csv`.

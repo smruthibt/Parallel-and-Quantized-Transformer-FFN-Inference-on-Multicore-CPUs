@@ -57,7 +57,7 @@ LIB_OBJS  = $(LIB_SRCS:src/%.cpp=$(BUILD)/%.o)
 HEADERS   = $(wildcard include/*.h) $(BUILD)/build_info.h
 
 .PHONY: all test clean FORCE
-TOOLS = $(BUILD)/ffn_bench $(BUILD)/ffn_test $(BUILD)/ffn_accuracy $(BUILD)/ffn_peak $(BUILD)/ffn_membw
+TOOLS = $(BUILD)/ffn_bench $(BUILD)/ffn_test $(BUILD)/ffn_accuracy $(BUILD)/ffn_peak $(BUILD)/ffn_membw $(BUILD)/ffn_coldread
 ifeq ($(OPENMP),1)
   TOOLS += $(BUILD)/stream
 endif
@@ -76,6 +76,9 @@ $(BUILD)/ffn_peak: $(LIB_OBJS) $(BUILD)/peak_main.o
 	$(CXX) $(ALL_CXXFLAGS) -o $@ $^ $(LDLIBS)
 
 $(BUILD)/ffn_membw: $(LIB_OBJS) $(BUILD)/membw_main.o
+	$(CXX) $(ALL_CXXFLAGS) -o $@ $^ $(LDLIBS)
+
+$(BUILD)/ffn_coldread: $(LIB_OBJS) $(BUILD)/coldread_main.o
 	$(CXX) $(ALL_CXXFLAGS) -o $@ $^ $(LDLIBS)
 
 # The course's STREAM (midterm_ref/tools/stream.c, unchanged; decisions.md D-49). CC: a C compiler
