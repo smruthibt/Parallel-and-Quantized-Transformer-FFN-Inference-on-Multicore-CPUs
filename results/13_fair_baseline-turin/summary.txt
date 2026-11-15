@@ -1,0 +1,27 @@
+Step 13 -- fair FP32 baseline (interleaved pages) and the accurate quantisation recipe, ARC turin (D-61)
+==========================================================================================================
+Date: 2026-11-14   Job 341300, node c27 (machine: 00_build_and_tests-turin/summary.txt; one NUMA node, so
+  numactl --interleave=all should change nothing here: the step is the symmetric control to rome)
+Method, script, files: as 13_fair_baseline-rome (GPT-2 medium layer 12 only; opt_int8 = x86_vnni512).
+  26 of 26 commands exit 0.
+Table: fair_compare.txt; figure: figures/fig6_fair_comparison
+
+Best FP32 / best INT8, accurate recipe (default recipe in brackets)
+          warm                          cold
+   M     FP32   INT8   speedup        FP32   INT8   speedup
+   1    0.107  0.016  6.7x  (6.5x)    0.142  0.039  3.6x  (3.7x)
+   8    0.215  0.042  5.1x  (4.2x)    0.340  0.057  6.0x  (5.2x)
+  32    0.708  0.097  7.3x  (6.9x)    0.852  0.125  6.8x  (6.4x)
+  64    1.540  0.177  8.7x  (8.4x)    1.758  0.199  8.8x  (8.6x)
+ 128    1.811  0.344  5.3x  (5.2x)    2.021  0.363  5.6x  (5.5x)
+ 256    2.928  0.688  4.3x  (4.2x)    2.452  0.721  3.4x  (3.4x)
+
+Findings
+  1. The accurate recipe is free here too: accurate / default over 144 matched configurations has median
+     0.994 (p10 0.943, p90 1.023); at M = 8 it is 12-17% faster. (Largest ratio 1.81, a tiny run.)
+  2. The numbers agree with the earlier steps (04, 06): the fair FP32 baseline matters on the 4-node rome
+     and not on turin, as expected. Cold decode is 3.6x (the byte ratio), warm decode 6.7x, prefill
+     3.4-4.3x (VNNI-512 is 3.6x the FMA-512 peak, 07_machine-turin).
+
+Caveats: as rome; this node (c27) differs from the node of steps 02-09 (c1), but the ceilings agree
+  between turin nodes to 3 digits (07_machine-turin).

@@ -146,7 +146,7 @@ def fig1():
     fig.legend(handles=handles, loc="upper left", ncol=2, bbox_to_anchor=(0.0, 0.945), borderaxespad=0)
     title_block(fig, "INT8 speedup over the best FP32, by token count",
                 "Best configuration of each side per point (any thread count; FP32: parallel, midterm tiles, OpenBLAS). "
-                "Warm pools steps 04 and 06, cold is step 06.")
+                "Default first-touch page placement (FP32 handicapped on rome; fig6 has the fair baseline). Warm pools steps 04, 06.")
     fig.tight_layout(rect=(0, 0, 1, 0.9))
     save(fig, "fig1_int8_speedup")
 
@@ -389,14 +389,15 @@ def fig6():
     if not all(os.path.exists(p) for p in paths.values()):
         print("skip fig6: results/13_fair_baseline-{rome,turin}/fair.csv not found (run step 13 on ARC)")
         return
-    shapes = [("3072", "GPT-2 small, 768x3072"), ("4096", "GPT-2 medium, 1024x4096")]
-    fig, axs = plt.subplots(2, 2, figsize=(9.4, 6.6), sharex=True, sharey=True)
+    data = {m: load(f"results/13_fair_baseline-{m}/fair.csv") for m, _ in machines}
+    shapes = [(dff, t) for dff, t in (("3072", "GPT-2 small, 768x3072"), ("4096", "GPT-2 medium, 1024x4096"))
+              if any(r["d_ff"] == dff for rows in data.values() for r in rows)]  # only shapes that were run
+    fig, axs = plt.subplots(len(shapes), 2, figsize=(9.4, 3.6 * len(shapes) + 0.9), sharex=True, sharey=True, squeeze=False)
     for ci, (mach, mtitle) in enumerate(machines):
-        rows = load(f"results/13_fair_baseline-{mach}/fair.csv")
         for ri, (dff, stitle) in enumerate(shapes):
             ax = axs[ri][ci]
             best = defaultdict(lambda: math.inf)  # (kind, cold, M) -> ms
-            for r in rows:
+            for r in data[mach]:
                 if r["d_ff"] != dff:
                     continue
                 if r["variant"] == "opt_int8":
@@ -410,24 +411,27 @@ def fig6():
                 k = (kind, int(r["flush_mb"]) > 0, int(r["M"]))
                 best[k] = min(best[k], float(r["median_ms"]))
             Ms = sorted({k[2] for k in best if k[0] == "fp32"})
-            if not Ms:
-                ax.set_title(f"{mtitle}\n{stitle} (no data)" if ri == 0 else f"{stitle} (no data)", loc="left", fontsize=9.5)
-                continue
             xs = [math.log2(m) for m in Ms]
             ax.axhline(1.0, color=GRAY, linewidth=1.0, zorder=1)
+            ys = {}
             for cold, color in ((False, BLUE), (True, ORANGE)):
                 for kind, lw, alpha, marker in (("def", 1.4, 0.45, False), ("acc", 2.0, 1.0, True)):
-                    pts = [(x, best[("fp32", cold, m)] / best[(kind, cold, m)]) for x, m in zip(xs, Ms)
-                           if best.get((kind, cold, m), math.inf) < math.inf]
-                    if not pts:
-                        continue
-                    px, py = zip(*pts)
-                    ax.plot(px, py, color=color, linewidth=lw, alpha=alpha, solid_capstyle="round", zorder=3)
+                    y = [best[("fp32", cold, m)] / best[(kind, cold, m)] for m in Ms]
+                    ax.plot(xs, y, color=color, linewidth=lw, alpha=alpha, solid_capstyle="round", zorder=3)
                     if marker:
-                        ax.plot(px, py, "o", color=color, markersize=8, markeredgecolor=SURFACE, markeredgewidth=1.5, zorder=4)
-                        for idx in (0, len(px) - 1):
-                            ax.annotate(f"{py[idx]:.1f}x", (px[idx], py[idx]), xytext=(0, 9 if cold == (idx == 0) else -15),
-                                        textcoords="offset points", ha="center", fontsize=8.5, color=INK2)
+                        ys[cold] = y
+                        ax.plot(xs, y, "o", color=color, markersize=8, markeredgecolor=SURFACE, markeredgewidth=1.5, zorder=4)
+            for idx in (0, len(Ms) - 1):  # label the two ends: the larger value above, the smaller below
+                a, b = ys[False][idx], ys[True][idx]
+                if abs(math.log2(a / b)) < 0.15:
+                    ax.annotate(f"{(a + b) / 2:.1f}x", (xs[idx], max(a, b)), xytext=(0, 9), textcoords="offset points",
+                                ha="center", fontsize=8.5, color=INK2)
+                else:
+                    hi, lo = (a, b) if a > b else (b, a)
+                    ax.annotate(f"{hi:.1f}x", (xs[idx], hi), xytext=(0, 9), textcoords="offset points", ha="center",
+                                fontsize=8.5, color=INK2)
+                    ax.annotate(f"{lo:.1f}x", (xs[idx], lo), xytext=(0, -15), textcoords="offset points", ha="center",
+                                fontsize=8.5, color=INK2)
             ax.set_yscale("log", base=2)
             ax.set_yticks([1, 2, 4, 8, 16])
             ax.set_yticklabels(["1x", "2x", "4x", "8x", "16x"])
@@ -439,7 +443,7 @@ def fig6():
             ax.yaxis.grid(True)
             ax.set_axisbelow(True)
             ax.set_title(f"{mtitle}\n{stitle}" if ri == 0 else stitle, loc="left", fontsize=9.5)
-            if ri == 1:
+            if ri == len(shapes) - 1:
                 ax.set_xlabel("tokens per call (M); 1 = decode, 256 = prefill")
             if ci == 0:
                 ax.set_ylabel("speedup of INT8 over best FP32")
@@ -450,7 +454,7 @@ def fig6():
     fig.legend(handles=handles, loc="upper left", ncol=4, bbox_to_anchor=(0.0, 0.945), borderaxespad=0, columnspacing=1.4)
     title_block(fig, "INT8 speedup against a fair FP32 baseline, with the accurate quantisation recipe",
                 "FP32 variants run on interleaved pages; best configuration of each side per point. Source: step 13.")
-    fig.tight_layout(rect=(0, 0, 1, 0.87))
+    fig.tight_layout(rect=(0, 0, 1, 0.84 if len(shapes) == 1 else 0.87))
     save(fig, "fig6_fair_comparison")
 
 

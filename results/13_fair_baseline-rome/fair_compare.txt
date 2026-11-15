@@ -1,0 +1,21 @@
+# python3 scripts/fair_compare.py results/13_fair_baseline-rome/fair.csv
+== 1024x4096, warm (median ms; speedup = FP32 / INT8)
+   M     FP32   INT8-d   INT8-a   x def   x acc  acc/def   best FP32 configuration
+----------------------------------------------------------------------------------
+   1   0.2394   0.0350   0.0327    6.84    7.31     0.94   parallel_fp32 tiles t16
+   8   0.6281   0.1486   0.1413    4.23    4.45     0.95   midterm_fp32 midterm t16 tile32
+  32   1.4850   0.4059   0.3991    3.66    3.72     0.98   midterm_fp32 midterm t16 tile32
+  64   2.4685   0.7662   0.7611    3.22    3.24     0.99   midterm_fp32 midterm t16 tile32
+ 128   2.9630   1.4690   1.4605    2.02    2.03     0.99   openblas auto t16
+ 256   5.4776   2.8916   2.8842    1.89    1.90     1.00   openblas auto t16
+
+== 1024x4096, cold (median ms; speedup = FP32 / INT8)
+   M     FP32   INT8-d   INT8-a   x def   x acc  acc/def   best FP32 configuration
+----------------------------------------------------------------------------------
+   1   0.9374   0.2397   0.2291    3.91    4.09     0.96   parallel_fp32 tiles t16
+   8   1.2197   0.3202   0.2883    3.81    4.23     0.90   midterm_fp32 midterm t16 tile32
+  32   1.9492   0.7470   0.7107    2.61    2.74     0.95   midterm_fp32 midterm t16 tile32
+  64   3.0812   1.1558   1.1886    2.67    2.59     1.03   midterm_fp32 midterm t16 tile64
+ 128   4.0224   2.1408   2.1691    1.88    1.85     1.01   openblas auto t16
+ 256   6.2630   3.7165   3.7613    1.69    1.67     1.01   openblas auto t16
+

@@ -1,0 +1,37 @@
+Step 13 -- fair FP32 baseline (interleaved pages) and the accurate quantisation recipe, ARC rome (D-61)
+=========================================================================================================
+Date: 2026-11-14   Job 341299, node c57, exclusive (machine: 00_build_and_tests-rome/summary.txt; 4 NUMA nodes)
+Method: GPT-2 medium layer 12 only (data/gpt2 for the small layer was not exported on ARC: skipped.txt),
+  M = 1, 8, 32, 64, 128, 256, threads 4, 8, 16, warm and cold (256 MB flush), 20 reps, one process per
+  configuration. FP32: parallel (auto, tiles), midterm (tiles 32, 64), OpenBLAS, all under numactl
+  --interleave=all. INT8: opt_int8 (x86_avx2) with the default recipe (per-channel weights, symmetric
+  per-tensor activations; every earlier timing) and the accurate recipe (per-channel, asymmetric,
+  per-token), each under first-touch and interleaved placement, auto and tiles decompositions.
+  The whole step took 45 s. 26 of 26 commands exit 0.
+Script: 13_fair_baseline.sh   Commands: commands.txt   Logs: logs/   CSV: fair.csv
+Table: fair_compare.txt (python3 scripts/fair_compare.py fair.csv); figure: figures/fig6_fair_comparison
+
+Best FP32 / best INT8, accurate recipe (default recipe in brackets); fastest configuration of each side
+          warm                          cold
+   M     FP32   INT8   speedup        FP32   INT8   speedup
+   1    0.239  0.033  7.3x  (6.8x)    0.937  0.229  4.1x  (3.9x)
+   8    0.628  0.141  4.4x  (4.2x)    1.220  0.288  4.2x  (3.8x)
+  32    1.485  0.399  3.7x  (3.7x)    1.949  0.711  2.7x  (2.6x)
+  64    2.469  0.761  3.2x  (3.2x)    3.081  1.189  2.6x  (2.7x)
+ 128    2.963  1.461  2.0x  (2.0x)    4.022  2.169  1.9x  (1.9x)
+ 256    5.478  2.884  1.9x  (1.9x)    6.263  3.761  1.7x  (1.7x)
+
+Findings
+  1. The accurate recipe is free: accurate / default time over all 144 matched configurations has median
+     0.997 (p10 0.945, p90 1.017; the largest ratio, 1.44, is a ~0.03 ms run). At M = 8 it is 5-10% faster
+     (per-token scales need no cross-thread min/max reduction; untested explanation). Speed and the
+     +0.12% perplexity of step 11 therefore refer to the same recipe.
+  2. A fair FP32 baseline changes the rome numbers. The best FP32 is now parallel_fp32 with tiles on
+     interleaved pages: warm M = 1 0.239 ms (step 04: 0.365), cold M = 1 0.937 ms (step 06: 1.931).
+     INT8's speedup at cold decode drops from 6.8x to 4.1x -- the 4x byte ratio -- and at warm decode from
+     8.5x to 7.3x. Prefill (M >= 128) is unchanged, 1.7-2.0x: the AVX2 INT8 multiply-add has the FP32 rate.
+  3. The best INT8 cold configuration uses interleaved pages and mostly the tiles decomposition (step 12);
+     warm, first-touch placement is best.
+
+Caveats: medium layer only; one process per configuration, one job (cold NUMA numbers vary by up to ~30%
+  between jobs, 12_cold_numa-rome summary).
