@@ -16,6 +16,9 @@
 //    row count 1..MR, so M = 1 does no work on padding rows.
 #include "gemm.h"
 
+#if defined(__linux__)
+#include <sys/mman.h>
+#endif
 #if defined(__ARM_NEON)
 #include <arm_neon.h>
 #endif
@@ -447,8 +450,23 @@ void pack_b(const int8_t* B_kn, int K, int N, Int8Kernel kernel, PackedB* out) {
   out->Np = round_up_int(N, ki.nr);
   const size_t total = static_cast<size_t>(out->Np) * out->Kp;
   const bool block = g_weight_place == WeightPlace::Block;
-  if (block) out->data.resize_uninit(total);  // first touch happens in the loop below
-  else out->data.resize(total);
+  if (block) {
+    out->data.resize_uninit(total);  // first touch happens in the loop below
+#if defined(__linux__)
+    // Transparent huge pages would make the first touch place a whole 2 MB page (several threads'
+    // blocks of a 4 MB matrix) on one node, so ask for 4 KB pages, and drop any pages malloc recycled
+    // from an earlier use so that every page is faulted in by the thread that fills it (D-60).
+    // Only whole pages strictly inside the allocation are touched; failures are ignored (best effort).
+    const uintptr_t pg = 4096, a = reinterpret_cast<uintptr_t>(out->data.data());
+    const uintptr_t lo = (a + pg - 1) & ~(pg - 1), hi = (a + total) & ~(pg - 1);
+    if (hi > lo) {
+      madvise(reinterpret_cast<void*>(lo), hi - lo, MADV_NOHUGEPAGE);
+      madvise(reinterpret_cast<void*>(lo), hi - lo, MADV_DONTNEED);
+    }
+#endif
+  } else {
+    out->data.resize(total);
+  }
   out->zero_row.resize(out->Kp);
   int8_t* d = out->data.data();
   const int Kp = out->Kp, Np = out->Np;
