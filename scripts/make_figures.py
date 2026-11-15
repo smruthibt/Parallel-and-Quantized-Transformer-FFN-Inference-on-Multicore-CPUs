@@ -90,6 +90,9 @@ def fig1():
     fig, axs = plt.subplots(2, 2, figsize=(9.4, 6.6), sharex=True, sharey=True)
     for ci, (mach, mtitle) in enumerate(machines):
         rows = load(f"results/06_cold_cache-{mach}/cold.csv")
+        # warm: also pool step 04 (same job; it tunes FP32 further: parallel tiles, more midterm tiles), so "best FP32"
+        # is as strong as the recorded runs allow; cold uses step 06 only (the only cold data of that sweep)
+        rows = rows + [r for r in load(f"results/04_model_size-{mach}/model_size.csv") if int(r["flush_mb"]) == 0]
         for ri, (dff, stitle) in enumerate(shapes):
             ax = axs[ri][ci]
             fp32, int8 = defaultdict(lambda: math.inf), defaultdict(lambda: math.inf)
@@ -141,8 +144,8 @@ def fig1():
                       label="cold cache (256 MB flushed before every call)")]
     fig.legend(handles=handles, loc="upper left", ncol=2, bbox_to_anchor=(0.0, 0.945), borderaxespad=0)
     title_block(fig, "INT8 speedup over the best FP32, by token count",
-                "Best configuration of each side per point (any thread count; FP32: parallel, midterm tile 64, OpenBLAS). "
-                "Source: step 06.")
+                "Best configuration of each side per point (any thread count; FP32: parallel, midterm tiles, OpenBLAS). "
+                "Warm pools steps 04 and 06, cold is step 06.")
     fig.tight_layout(rect=(0, 0, 1, 0.9))
     save(fig, "fig1_int8_speedup")
 
