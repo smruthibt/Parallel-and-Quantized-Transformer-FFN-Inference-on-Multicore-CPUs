@@ -1,0 +1,59 @@
+ARCH=-march=native -mno-avxvnni
+job 341334 on c58, partition turin, 16 CPUs usable (pid 2211695's current affinity list: 0-15)
+modules: autotools:prun/2.2:cuda:ohpc:gnu12/12.4.0:hwloc/2.7.2:ucx/1.15.0:libfabric/1.19.0:openmpi4/4.1.6:openblas/0.3.21
+steps: 13_fair_baseline
+=== 13_fair_baseline  start 2026-11-15 00:10:40
+recording into results/13_fair_baseline_repeat-turin
+  gpt2_warm_fp32_p_auto_il: exit 0
+  gpt2_warm_fp32_p_tiles_il: exit 0
+  gpt2_warm_fp32_m32_il: exit 0
+  gpt2_warm_fp32_m64_il: exit 0
+  gpt2_warm_fp32_blas_il: exit 0
+  gpt2_warm_int8_def_il_auto: exit 0
+  gpt2_warm_int8_def_il_tiles: exit 0
+  gpt2_warm_int8_def_first_auto: exit 0
+  gpt2_warm_int8_def_first_tiles: exit 0
+  gpt2_warm_int8_acc_il_auto: exit 0
+  gpt2_warm_int8_acc_il_tiles: exit 0
+  gpt2_warm_int8_acc_first_auto: exit 0
+  gpt2_warm_int8_acc_first_tiles: exit 0
+  gpt2_cold_fp32_p_auto_il: exit 0
+  gpt2_cold_fp32_p_tiles_il: exit 0
+  gpt2_cold_fp32_m32_il: exit 0
+  gpt2_cold_fp32_m64_il: exit 0
+  gpt2_cold_fp32_blas_il: exit 0
+  gpt2_cold_int8_def_il_auto: exit 0
+  gpt2_cold_int8_def_il_tiles: exit 0
+  gpt2_cold_int8_def_first_auto: exit 0
+  gpt2_cold_int8_def_first_tiles: exit 0
+  gpt2_cold_int8_acc_il_auto: exit 0
+  gpt2_cold_int8_acc_il_tiles: exit 0
+  gpt2_cold_int8_acc_first_auto: exit 0
+  gpt2_cold_int8_acc_first_tiles: exit 0
+  gpt2-medium_warm_fp32_p_auto_il: exit 0
+  gpt2-medium_warm_fp32_p_tiles_il: exit 0
+  gpt2-medium_warm_fp32_m32_il: exit 0
+  gpt2-medium_warm_fp32_m64_il: exit 0
+  gpt2-medium_warm_fp32_blas_il: exit 0
+  gpt2-medium_warm_int8_def_il_auto: exit 0
+  gpt2-medium_warm_int8_def_il_tiles: exit 0
+  gpt2-medium_warm_int8_def_first_auto: exit 0
+  gpt2-medium_warm_int8_def_first_tiles: exit 0
+  gpt2-medium_warm_int8_acc_il_auto: exit 0
+  gpt2-medium_warm_int8_acc_il_tiles: exit 0
+  gpt2-medium_warm_int8_acc_first_auto: exit 0
+  gpt2-medium_warm_int8_acc_first_tiles: exit 0
+  gpt2-medium_cold_fp32_p_auto_il: exit 0
+  gpt2-medium_cold_fp32_p_tiles_il: exit 0
+  gpt2-medium_cold_fp32_m32_il: exit 0
+  gpt2-medium_cold_fp32_m64_il: exit 0
+  gpt2-medium_cold_fp32_blas_il: exit 0
+  gpt2-medium_cold_int8_def_il_auto: exit 0
+  gpt2-medium_cold_int8_def_il_tiles: exit 0
+  gpt2-medium_cold_int8_def_first_auto: exit 0
+  gpt2-medium_cold_int8_def_first_tiles: exit 0
+  gpt2-medium_cold_int8_acc_il_auto: exit 0
+  gpt2-medium_cold_int8_acc_il_tiles: exit 0
+  gpt2-medium_cold_int8_acc_first_auto: exit 0
+  gpt2-medium_cold_int8_acc_first_tiles: exit 0
+=== 13_fair_baseline  end   2026-11-15 00:12:02

@@ -17,3 +17,5 @@
 2026-11-14 22:00:32  job 341300  $ sbatch --parsable --partition=turin --nodes=1 --ntasks=1 --exclusive --mem=0 --time=03:00:00 --job-name=ffn-turin --output=results/slurm/%x-%j.out scripts/arc/job.sbatch 13_fair_baseline
 2026-11-14 23:56:18  job 341331  $ sbatch --parsable --partition=rome --nodes=1 --ntasks=1 --exclusive --mem=0 --time=01:00:00 --job-name=ffn-rome --output=results/slurm/%x-%j.out --exclude=c33 scripts/arc/job.sbatch 13_fair_baseline
 2026-11-14 23:56:18  job 341332  $ sbatch --parsable --partition=turin --nodes=1 --ntasks=1 --exclusive --mem=0 --time=01:00:00 --job-name=ffn-turin --output=results/slurm/%x-%j.out scripts/arc/job.sbatch 13_fair_baseline
+2026-11-15 00:10:38  job 341333  $ sbatch --parsable --partition=rome --nodes=1 --ntasks=1 --exclusive --mem=0 --time=01:00:00 --job-name=ffn-rome --output=results/slurm/%x-%j.out --exclude=c33 scripts/arc/job.sbatch 13_fair_baseline
+2026-11-15 00:10:38  job 341334  $ sbatch --parsable --partition=turin --nodes=1 --ntasks=1 --exclusive --mem=0 --time=01:00:00 --job-name=ffn-turin --output=results/slurm/%x-%j.out scripts/arc/job.sbatch 13_fair_baseline
