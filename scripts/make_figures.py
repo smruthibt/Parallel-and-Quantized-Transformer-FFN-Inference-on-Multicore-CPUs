@@ -7,6 +7,8 @@
 fig1  INT8 speedup over the best FP32 by token count        (step 06: rome, turin; warm and cold)
 fig2  What speeds up cold INT8: placement x decomposition   (step 12: rome, turin)
 fig3  Perplexity cost of INT8 FFNs, per quantisation config (step 11)
+fig4  Optimised INT8 kernels side by side                       (step 05: rome, turin, M2 Pro)
+fig5  Roofline of the FFN from measured ceilings            (steps 06, 07: rome, turin)
 
 Every number is recomputed from the CSVs each time; nothing is typed in. Colours: two categorical
 hues (blue, orange) validated with the dataviz skill's validate_palette.js (light mode, ALL CHECKS
@@ -241,9 +243,144 @@ def fig3():
     save(fig, "fig3_perplexity")
 
 
+# ------------------------------------------------------------------------------------------ fig 4
+KERNEL_SLOTS = [BLUE, ORANGE, "#1baf7a", "#eda100"]  # categorical slots 1-4, in order (validated, labels required)
+
+
+def fig4():
+    machines = [("rome", "results/05_int8_kernels-rome", "rome: EPYC 7302P (AVX2)", 16),
+                ("turin", "results/05_int8_kernels-turin", "turin: EPYC 9115 (AVX-512 VNNI)", 16),
+                ("m2", "results/05_int8_kernels", "M2 Pro (NEON, 8 performance cores)", 8)]
+    fig, axs = plt.subplots(2, 3, figsize=(12.6, 6.8), sharex=True)
+    for ci, (mach, rel, mtitle, nthr) in enumerate(machines):
+        rows = [r for r in load(rel + "/kernels.csv") if r["d_ff"] == "4096"]
+        kernels = list(dict.fromkeys(r["kernel"] for r in rows))
+        colored = [k for k in kernels if k != "scalar"]
+        color = {k: KERNEL_SLOTS[i] for i, k in enumerate(colored)}
+        color["scalar"] = GRAY
+        for ri, thr in enumerate((1, nthr)):
+            ax = axs[ri][ci]
+            ends = []
+            for k in kernels:
+                pts = sorted((int(r["M"]), float(r["gops"])) for r in rows if r["kernel"] == k and int(r["threads"]) == thr)
+                xs = [math.log2(m) for m, _ in pts]
+                ys = [g for _, g in pts]
+                ax.plot(xs, ys, color=color[k], linewidth=2, solid_capstyle="round", zorder=3)
+                ax.plot(xs, ys, "o", color=color[k], markersize=7, markeredgecolor=SURFACE, markeredgewidth=1.3, zorder=4)
+                ends.append((ys[-1], k, xs[-1]))
+            # direct labels right of the last point, pushed apart in log space so they never overlap
+            ends.sort()
+            lys = []
+            for y, k, x in ends:
+                ly = y
+                if lys and math.log10(ly / lys[-1]) < 0.085:
+                    ly = lys[-1] * 10 ** 0.085
+                lys.append(ly)
+                ax.text(x + 0.35, ly, k + (" (first)" if k == "x86" else ""), fontsize=8.5, color=INK2, va="center", ha="left")
+                ax.plot([x + 0.28, x + 0.33], [y, ly], color=GRID, linewidth=1.0, zorder=1)  # small leader when nudged
+            ax.set_yscale("log")
+            ax.yaxis.grid(True, which="major")
+            ax.set_axisbelow(True)
+            ax.set_xticks([math.log2(m) for m in (1, 8, 32, 64, 128, 256)])
+            ax.set_xticklabels(["1", "8", "32", "64", "128", "256"], fontsize=8.5)
+            ax.set_xlim(-0.4, 8 + 3.4)
+            ax.minorticks_off()
+            ax.tick_params(axis="y", length=0)
+            ax.set_title((mtitle + "\n" if ri == 0 else "") + ("1 thread" if thr == 1 else f"{thr} threads"), loc="left",
+                         fontsize=9.5)
+            if ri == 1:
+                ax.set_xlabel("tokens per call (M)")
+            if ci == 0:
+                ax.set_ylabel("FFN throughput (GOP/s, whole layer)")
+    title_block(fig, "Optimised INT8 kernels side by side (opt_int8, GPT-2 medium layer 12)",
+                "Whole-FFN throughput including quantisation, GELU and dequantisation; warm cache; scalar = portable packed kernel "
+                "(grey). Source: step 05.")
+    fig.tight_layout(rect=(0, 0, 1, 0.92))
+    save(fig, "fig4_int8_kernels")
+
+
+# ------------------------------------------------------------------------------------------ fig 5
+def fig5():
+    import roofline as rl  # scripts/roofline.py: same parsers, so the ceilings are the ones the text report uses
+
+    machines = [("rome", "rome: EPYC 7302P (Zen 2, AVX2)"), ("turin", "turin: EPYC 9115 (Zen 5, AVX-512 VNNI)")]
+    d, f = 1024, 4096
+    fig, axs = plt.subplots(1, 2, figsize=(11.0, 5.0), sharey=False)
+    for ax, (mach, mtitle) in zip(axs, machines):
+        mdir = os.path.join(ROOT, f"results/07_machine-{mach}")
+        peaks = rl.parse_peak(os.path.join(mdir, "logs", "peak.stdout.log"))
+        bw = rl.parse_membw(os.path.join(mdir, "logs", "membw.stdout.log"))
+        T = max(bw)
+        fp_form = next(x for x in ("fp32_fma_512", "fp32_fma_256", "fp32_fmla_128") if x in peaks)
+        i8_form = next(x for x in ("int8_vnni_512", "int8_vnni_256", "int8_smmla_128", "int8_sign_maddubs_256",
+                                   "int8_sdot_128") if x in peaks)
+        dram = bw[T][max(bw[T])]  # GB/s at the 1 GB working set
+        peak = {"FP32": 2 * peaks[fp_form][T], "INT8": 2 * peaks[i8_form][T]}
+        rows = [r for r in load(f"results/06_cold_cache-{mach}/cold.csv") if r["d_ff"] == str(f)]
+        best = {}
+        for r in rows:
+            fam = "INT8" if r["variant"].endswith("int8") else "FP32"
+            k = (int(r["M"]), fam, int(r["flush_mb"]) > 0)
+            t = float(r["median_ms"])
+            if k not in best or t < best[k]:
+                best[k] = t
+        Ms = sorted({k[0] for k in best})
+        xlo, xhi = 0.3, 1000.0
+        xs = np.array([xlo, xhi])
+        # roofs: DRAM bandwidth slope, then the compute ceilings (thin, neutral, labelled directly)
+        ax.plot(xs, xs * dram, color=INK2, linewidth=1.6, zorder=2)
+        for fam, ls in (("FP32", (0, (5, 3))), ("INT8", "-")):
+            ax.plot([peak[fam] / dram, xhi], [peak[fam]] * 2, color=INK2, linewidth=1.6, linestyle=ls, zorder=2)
+        if abs(math.log(peak["INT8"] / peak["FP32"])) < 0.1:  # nearly the same ceiling (AVX2 machine): one label
+            ax.annotate(f"INT8 {peak['INT8']:,.0f} | FP32 {peak['FP32']:,.0f} peak", (xhi, max(peak.values())), xytext=(-4, 7),
+                        textcoords="offset points", ha="right", fontsize=8.5, color=INK2)
+        else:
+            for fam, dy in (("INT8", 6), ("FP32", -14)):
+                ax.annotate(f"{fam} peak {peak[fam]:,.0f}", (xhi, peak[fam]), xytext=(-4, dy), textcoords="offset points",
+                            ha="right", fontsize=8.5, color=INK2)
+        ax.text(0.03, 0.95, f"diagonal: DRAM read {dram:.0f} GB/s", transform=ax.transAxes, ha="left", va="top",
+                fontsize=8.5, color=INK2)
+        for fam, marker, wbytes in (("FP32", "o", 4), ("INT8", "s", 1)):
+            for cold, color in ((False, BLUE), (True, ORANGE)):
+                ai = [4.0 * M * d * f / (2 * d * f * wbytes) for M in Ms]
+                gops = [4.0 * M * d * f / (best[(M, fam, cold)] * 1e6) for M in Ms]
+                ax.plot(ai, gops, color=color, linewidth=1.3, alpha=0.55, zorder=3)
+                ax.plot(ai, gops, marker, color=color, markersize=7.5, markeredgecolor=SURFACE, markeredgewidth=1.2,
+                        linestyle="none", zorder=4)
+                if cold:  # label the token count at both ends of each cold path
+                    for M, a, g in ((Ms[0], ai[0], gops[0]), (Ms[-1], ai[-1], gops[-1])):
+                        ax.annotate(f"M={M}", (a, g), xytext=(0, -14), textcoords="offset points", ha="center",
+                                    fontsize=7.8, color=MUTED)
+        ax.set_xscale("log", base=2)
+        ax.set_yscale("log")
+        ax.set_xlim(xlo, xhi)
+        ax.set_ylim(5, peak["INT8"] * 2.2)
+        ax.yaxis.grid(True)
+        ax.set_axisbelow(True)
+        ax.minorticks_off()
+        ax.set_xticks([0.5, 2, 8, 32, 128, 512])
+        ax.set_xticklabels(["0.5", "2", "8", "32", "128", "512"])
+        ax.tick_params(axis="y", length=0)
+        ax.set_title(mtitle, loc="left")
+        ax.set_xlabel("arithmetic intensity (ops per weight byte)")
+        ax.set_ylabel("GOP/s (whole FFN); peak labels in GOP/s")
+    legend = [Line2D([0], [0], marker="o", color="none", markerfacecolor=INK2, markeredgecolor=SURFACE, markersize=8,
+                     label="FP32 (best variant)"),
+              Line2D([0], [0], marker="s", color="none", markerfacecolor=INK2, markeredgecolor=SURFACE, markersize=8,
+                     label="INT8 (opt_int8)"),
+              Patch(facecolor=BLUE, label="warm cache"), Patch(facecolor=ORANGE, label="cold cache")]
+    fig.legend(handles=legend, loc="upper left", ncol=4, bbox_to_anchor=(0.0, 0.945), borderaxespad=0, columnspacing=1.6)
+    title_block(fig, "Roofline of the FFN from measured ceilings (GPT-2 medium layer 12, all cores)",
+                "Weight-byte intensity: FP32 M/2, INT8 2M ops per byte. Warm points can sit above the DRAM slope because "
+                "the weights are cache-resident. Source: steps 06, 07.")
+    fig.tight_layout(rect=(0, 0, 1, 0.87))
+    save(fig, "fig5_roofline")
+
+
 def main():
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     style()
-    figs = {"fig1": fig1, "fig2": fig2, "fig3": fig3}
+    figs = {"fig1": fig1, "fig2": fig2, "fig3": fig3, "fig4": fig4, "fig5": fig5}
     want = sys.argv[1:] or list(figs)
     for k in want:
         if k not in figs:
