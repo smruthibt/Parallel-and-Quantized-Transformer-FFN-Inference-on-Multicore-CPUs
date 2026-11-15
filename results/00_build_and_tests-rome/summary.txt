@@ -16,3 +16,9 @@ Result: 0 compiler warnings; kernels tested: scalar x86 x86_avx2; 2662 checks pa
     and thread count 1,2,3,4,7,16; INT8 FFN bit-identical across kernels, fusion, threads.
   * New GELU: vectorised = scalar bitwise; max relative error vs FP64 8.2e-7 (x >= -3), as on the Mac.
   * GPT-2 small layer 0 vs PyTorch: FP32 5.85e-07, INT8 8.615e-02 (same as Mac and turin).
+
+Re-run 2026-11-14 19:09 (job 341239, node c57; code with --place=block, D-60; results/slurm/ffn-rome-341239.out)
+  The logs/, env.txt and commands.txt of this folder are from that run; the text above describes the
+  earlier run of the same kernels. 0 compiler warnings; 2834 checks passed, 0 failed (2662 before):
+  + test_pack_place (D-60): pack_b with first-touch block placement writes the same bytes and
+    compensation values as the default packing, for every kernel x thread count x shape.

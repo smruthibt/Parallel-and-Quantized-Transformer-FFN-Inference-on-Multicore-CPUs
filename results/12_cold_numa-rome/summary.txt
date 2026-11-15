@@ -1,0 +1,53 @@
+Step 12 -- cold cache x page placement x decomposition, ARC rome (re-run, D-59 / D-60)
+===================================================================================
+Date: 2026-11-14   Job 341261, node c57, exclusive (job 341256, the first run of this script version,
+  was moved aside: 12_cold_numa-rome.old-*, local to ARC). Machine: 00_build_and_tests-rome/summary.txt
+  (4 NUMA nodes, 8 L3 slices; transparent huge pages [always] on the node).
+Method: GPT-2 medium layer 12 (data hashes = results/data_export_gpt2), 16 threads, M = 1, 8, 32, 256,
+  warm and cold (256 MB flush before every repetition), 20 reps. Page placement of the weights:
+    default      first touch by the main thread (all weight pages on its node)
+    interleave   numactl --interleave=all
+    place_block  --place=block (D-60): each thread first-touches its own column block of the packed
+                 INT8 weights (4 KB pages: MADV_NOHUGEPAGE + MADV_DONTNEED); opt_int8 only
+  and decomposition: auto, or --decomp=tiles ("+tiles": fine column blocks, every weight read once).
+  opt_int8 rows are repeated in 3 separate processes; tables show the median of the 3 process medians
+  (cold_numa_table.txt has the min-max spread).
+Script: 12_cold_numa.sh   Commands: commands.txt   Logs: logs/   CSV: cold_numa.csv
+Table: cold_numa_table.txt
+
+opt_int8, median ms, warm | cold
+                  default           interleave        interleave+tiles  place_block       place_block+tiles
+  M=1             0.043 | 0.505     0.042 | 0.284     0.043 | 0.325     0.033 | 0.423     0.033 | 0.423
+  M=8             0.151 | 1.434     0.148 | 0.909     0.149 | 0.383     0.152 | 0.935     0.154 | 0.514
+  M=32            0.407 | 3.882     0.407 | 1.800     0.440 | 1.003     0.406 | 3.044     0.448 | 1.056
+  M=256           2.895 | 3.745     2.892 | 3.858     2.887 | 3.829     2.896 | 3.764     2.892 | 3.785
+FP32 rows (parallel_fp32, midterm, openblas) are in the table; they have no place_block.
+
+Findings
+  1. The decomposition is the largest lever for cold weights. With auto, M = 8 / 32 have 2 / 8 row
+     blocks, so every column block of the weights is read by 2 / 8 threads; --decomp=tiles reads each
+     weight once. Cold, place_block+tiles is 2.8x (M = 8) and 3.7x (M = 32) faster than default and
+     within 5% of interleave+tiles at M = 32 (1.056 vs 1.003); at M = 8 interleave+tiles is 34% faster
+     (0.383 vs 0.514).
+  2. place_block with the auto decomposition helps only a little: 1.2x (M = 1), 1.5x (M = 8), 1.3x
+     (M = 32) over default, always behind interleave. The block placement matches the decomposition
+     only when auto has one row block (M <= 4); at M = 8 / 32 a thread reads columns that two or more
+     threads first-touched (D-60 Correction). At M = 1 it matches and still gains only 1.2x against
+     interleave's 1.8x (0.423 vs 0.284 ms); reason untested (block mode places only the weights).
+  3. The huge-page explanation was tested and is not supported: with 4 KB pages place_block is
+     unchanged (0.415 -> 0.423, 0.918 -> 0.935, 3.046 -> 3.044 ms at M = 1 / 8 / 32, before / after).
+     Not checked whether the madvise calls took effect (/proc/<pid>/numa_maps).
+  4. M = 256 and warm caches: no placement effect beyond noise. Warm opt_int8 M = 1: place_block 0.033
+     vs default 0.043 (3 processes each; turin, which has one node, shows the same direction, so
+     this is not NUMA; cause unknown, 5-10 us).
+
+Run-to-run variation (important for reading small differences)
+  Compared with the first run of this step (same node c57, same data, before D-60; git history of this
+  folder): median |difference| over 80 matching rows 1.3%, but 7 of 80 rows differ by more than 10%:
+  cold opt_int8 with interleave / tiles were 30-43% SLOWER in this run (interleave M = 8 0.635 -> 0.909,
+  interleave+tiles M = 1 0.237 -> 0.325, M = 32 0.749 -> 1.003 ms). Within this run the 3 processes
+  agree closely (spread table: e.g. default M = 1 cold 0.500-0.506, place_block 0.416-0.424), so
+  comparisons inside this run are sound; across jobs, treat cold NUMA numbers as +-30%. The ordering
+  of the placements and the 2-4x effect of tiles do not change.
+
+Caveats: medium layer only; one node (c57) and one job.

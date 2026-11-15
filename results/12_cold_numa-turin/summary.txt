@@ -1,0 +1,34 @@
+Step 12 -- cold cache x page placement x decomposition, ARC turin (control: one NUMA node; re-run)
+==============================================================================================
+Date: 2026-11-14   Job 341262, node c27 (the first run, job 341180, was on c0; job 341257 was moved aside:
+  12_cold_numa-turin.old-*, local to ARC). Machine: 00_build_and_tests-turin/summary.txt.
+Method: as 12_cold_numa-rome (GPT-2 medium layer 12, 16 threads, M = 1, 8, 32, 256, warm / cold,
+  20 reps; placements default / interleave / place_block, decompositions auto / tiles; opt_int8 rows in
+  3 separate processes, tables show the median). Turin has one NUMA node, so no placement should change anything.
+Script: 12_cold_numa.sh   Commands: commands.txt   Logs: logs/   CSV: cold_numa.csv
+Table: cold_numa_table.txt (with spread)
+
+opt_int8, median ms, warm | cold
+                  default           interleave        interleave+tiles  place_block       place_block+tiles
+  M=1             0.019 | 0.064     0.019 | 0.062     0.019 | 0.060     0.015 | 0.061     0.015 | 0.066
+  M=8             0.054 | 0.116     0.054 | 0.119     0.049 | 0.064     0.057 | 0.110     0.050 | 0.062
+  M=32            0.118 | 0.134     0.118 | 0.132     0.107 | 0.149     0.122 | 0.132     0.108 | 0.145
+  M=256           0.773 | 0.731     0.775 | 0.726     0.769 | 0.732     0.710 | 0.728     0.707 | 0.730
+
+Findings
+  1. Control passed: interleave and place_block (default decomposition) change nothing beyond noise
+     cold (all rows within the 3-process spread), so the rome effects are NUMA effects and not
+     artefacts of numactl or of the block packing code.
+  2. Tiles help cold INT8 at M = 8 here too (0.116 -> 0.064 ms with interleave+tiles, 0.062 with
+     place_block+tiles: disjoint column shares per thread instead of two row blocks each reading
+     all weights); at M = 1 and 32 they do not matter (M = 32 tiles are ~10% slower cold).
+  3. Warm opt_int8 M = 1: place_block 0.015 vs default 0.019 ms (both place_block labels, 3 processes
+     each). Turin has one node, so this is not NUMA; cause unknown (5 us). M = 256 warm: place_block
+     0.71 vs 0.77 (-8%), again unexplained.
+
+Run-to-run variation: compared with the first run (different node, c0; git history of this folder),
+  median |difference| over 80 matching rows 2.4%, but 10 of 80 rows differ by more than 10%, mostly
+  warm M = 1 rows of the FP32 variants (midterm_fp32 +48-62%: 0.283 -> 0.420 ms). Comparisons inside
+  this run are sound; across nodes/jobs treat sub-10% differences and small-M FP32 numbers with care.
+
+Caveats: medium layer only; one node and one job.
