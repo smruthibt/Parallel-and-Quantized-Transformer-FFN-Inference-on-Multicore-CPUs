@@ -47,8 +47,13 @@
   local (step 14), so page placement is not the cause; the advantage disappears in runs of several seconds. We
   suspect cache state left by the thread that wrote each block (untested).
 - Cold decode on the multi-node machine reaches only about 28% of the DRAM roof, even with good placement and
-  decomposition (candidates: write-back of the flush's dirty lines, TLB misses after the flush, per-call
-  overhead).
+  decomposition. A probe that reads the same 8.4 MB once after a flush (`ffn_coldread`, step 15) reaches 64%
+  of the roof with the benchmark's write flush and about 90% with a read-only flush, and fork/join costs
+  under 0.006 ms; so DRAM and start-up cost are not the limit, and the kernel's cold M = 1 call is about
+  2.3x slower than a bare read of its weights (1.4x on turin). The flush by writing also adds 0.04 ms of
+  write-back (rome) to every cold time. Not explained: why the kernel is faster with interleaved pages although
+  the bare read is faster with local ones. Untested candidates: TLB misses after the flush and the two
+  dependent parallel regions (W1, W2) each starting on cold data.
 - On the Apple machine `auto` selects SMMLA although SDOT measured 1.2-1.3x faster on one core; a re-check on
   a quiet machine is pending.
 
