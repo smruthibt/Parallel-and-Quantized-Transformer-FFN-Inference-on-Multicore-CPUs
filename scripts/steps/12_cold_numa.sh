@@ -19,7 +19,12 @@ PC=$(pcores "$BUILD")
 FLUSH_MB=${FLUSH_MB:-256}
 TILE_C=${TILE_C:-64}
 IL=(); command -v numactl >/dev/null && IL=(numactl --interleave=all)
-B=(--weights=data/gpt2-medium/layer12.ffnw --tokens=1,8,32,256 --threads=$PC --reps=20 --warmup=3 --stages)
+# Real GPT-2 medium layer 12 when the exported file is present. Otherwise random weights of the same
+# shape (1024 x 4096): the placement and cache effects depend on the shape, not the values, but the
+# numbers are then not comparable with the earlier runs (recorded in the log below).
+W=data/gpt2-medium/layer12.ffnw
+if [[ -f $W ]]; then WSRC=(--weights=$W); else WSRC=(--synthetic=1024,4096); echo "NOTE: $W missing, using synthetic 1024x4096 weights" | tee "$STEP_DIR/synthetic_weights.txt"; fi
+B=("${WSRC[@]}" --tokens=1,8,32,256 --threads=$PC --reps=20 --warmup=3 --stages)
 for fl in 0 "$FLUSH_MB"; do
   tag=$([[ $fl == 0 ]] && echo warm || echo cold)
   for v in parallel_fp32 midterm_fp32 openblas opt_int8; do
