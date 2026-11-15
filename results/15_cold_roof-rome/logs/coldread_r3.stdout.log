@@ -1,0 +1,105 @@
+# ffn_coldread
+# cpu            : AMD EPYC 7302P 16-Core Processor
+# cores          : 16 physical, 32 logical
+# caches (cpu0)  : L1d 32K  L2 512K  L3 16384K  
+# compiler       : g++ (12.4.0)
+# flags          : -O3 -march=native -mno-avxvnni -std=c++17 -ffp-contract=fast -g -Wall -Wextra -fopenmp -DHAVE_OPENBLAS -I/opt/ohpc/pub/libs/gnu12/openblas/0.3.21/include -Iinclude -Ibuild-rome
+# simd (compiled): avx2 fma 
+# int8 kernel    : auto -> x86_avx2; x86 flavor: x86 (2x4) = avx2 maddubs; x86_avx2 4x16 maddubs
+# midterm fp32   : avx2-fma 4x16 (midterm, unchanged)
+# openmp         : 201511, procs 16, max threads 16, schedule(runtime)=dynamic:1
+# env            : OMP_NUM_THREADS=(unset) OMP_PROC_BIND=spread OMP_PLACES=cores OMP_SCHEDULE=(unset)
+# blas           : OpenBLAS 0.3.21 DYNAMIC_ARCH NO_AFFINITY USE_OPENMP Zen MAX_THREADS=256
+# reps 300, flush 256 MB, median of reps
+
+threads   size_MB mode            median_ms      GB/s
+      1      1.00 cold_read          0.0828      12.7
+      1      1.00 cold_rdflush       0.0744      14.1
+      1      1.00 cold_empty         0.0045       0.0
+      1      1.00 warm_read          0.0143      73.2
+      1      2.00 cold_read          0.1610      13.0
+      1      2.00 cold_rdflush       0.1434      14.6
+      1      2.00 cold_empty         0.0045       0.0
+      1      2.00 warm_read          0.0284      73.7
+      1      4.00 cold_read          0.3563      11.8
+      1      4.00 cold_rdflush       0.3488      12.0
+      1      4.00 cold_empty         0.0045       0.0
+      1      4.00 warm_read          0.0563      74.5
+      1      8.40 cold_read          0.7233      12.2
+      1      8.40 cold_rdflush       0.6685      13.2
+      1      8.40 cold_empty         0.0046       0.0
+      1      8.40 warm_read          0.1172      75.2
+      1     16.00 cold_read          1.2112      13.9
+      1     16.00 cold_rdflush       1.0286      16.3
+      1     16.00 cold_empty         0.0047       0.0
+      1     16.00 warm_read          0.4273      39.3
+      1     32.00 cold_read          2.1279      15.8
+      1     32.00 cold_rdflush       1.9358      17.3
+      1     32.00 cold_empty         0.0047       0.0
+      1     32.00 warm_read          1.9611      17.1
+      1     64.00 cold_read          4.3093      15.6
+      1     64.00 cold_rdflush       4.1067      16.3
+      1     64.00 cold_empty         0.0046       0.0
+      1     64.00 warm_read          4.1517      16.2
+# fit cold_read     T=1: fixed cost a = 0.0801 ms, asymptotic bandwidth = 15.9 GB/s
+# fit cold_rdflush  T=1: fixed cost a = 0.0455 ms, asymptotic bandwidth = 16.7 GB/s
+      4      1.00 cold_read          0.0462      22.7
+      4      1.00 cold_rdflush       0.0402      26.1
+      4      1.00 cold_empty         0.0096       0.0
+      4      1.00 warm_read          0.0049     215.4
+      4      2.00 cold_read          0.0777      27.0
+      4      2.00 cold_rdflush       0.0632      33.2
+      4      2.00 cold_empty         0.0098       0.0
+      4      2.00 warm_read          0.0084     251.0
+      4      4.00 cold_read          0.1277      32.8
+      4      4.00 cold_rdflush       0.1018      41.2
+      4      4.00 cold_empty         0.0099       0.0
+      4      4.00 warm_read          0.0165     254.0
+      4      8.40 cold_read          0.2237      39.4
+      4      8.40 cold_rdflush       0.1877      46.9
+      4      8.40 cold_empty         0.0099       0.0
+      4      8.40 warm_read          0.0327     269.0
+      4     16.00 cold_read          0.3837      43.7
+      4     16.00 cold_rdflush       0.3236      51.8
+      4     16.00 cold_empty         0.0097       0.0
+      4     16.00 warm_read          0.0605     277.5
+      4     32.00 cold_read          0.7100      47.3
+      4     32.00 cold_rdflush       0.6369      52.7
+      4     32.00 cold_empty         0.0096       0.0
+      4     32.00 warm_read          0.1206     278.3
+      4     64.00 cold_read          1.5215      44.1
+      4     64.00 cold_rdflush       1.4662      45.8
+      4     64.00 cold_empty         0.0096       0.0
+      4     64.00 warm_read          0.4877     137.6
+# fit cold_read     T=4: fixed cost a = 0.0220 ms, asymptotic bandwidth = 45.5 GB/s
+# fit cold_rdflush  T=4: fixed cost a = -0.0031 ms, asymptotic bandwidth = 47.0 GB/s
+     16      1.00 cold_read          0.0202      51.9
+     16      1.00 cold_rdflush       0.0158      66.4
+     16      1.00 cold_empty         0.0057       0.0
+     16      1.00 warm_read          0.0051     204.0
+     16      2.00 cold_read          0.0345      60.8
+     16      2.00 cold_rdflush       0.0264      79.6
+     16      2.00 cold_empty         0.0056       0.0
+     16      2.00 warm_read          0.0058     364.0
+     16      4.00 cold_read          0.0655      64.0
+     16      4.00 cold_rdflush       0.0500      83.9
+     16      4.00 cold_empty         0.0056       0.0
+     16      4.00 warm_read          0.0072     582.3
+     16      8.40 cold_read          0.1321      66.7
+     16      8.40 cold_rdflush       0.0928      94.9
+     16      8.40 cold_empty         0.0055       0.0
+     16      8.40 warm_read          0.0111     794.1
+     16     16.00 cold_read          0.2475      67.8
+     16     16.00 cold_rdflush       0.1608     104.4
+     16     16.00 cold_empty         0.0056       0.0
+     16     16.00 warm_read          0.0191     880.0
+     16     32.00 cold_read          0.4890      68.6
+     16     32.00 cold_rdflush       0.3167     106.0
+     16     32.00 cold_empty         0.0055       0.0
+     16     32.00 warm_read          0.0352     952.0
+     16     64.00 cold_read          0.9898      67.8
+     16     64.00 cold_rdflush       0.7288      92.1
+     16     64.00 cold_empty         0.0056       0.0
+     16     64.00 warm_read          0.0694     967.2
+# fit cold_read     T=16: fixed cost a = 0.0029 ms, asymptotic bandwidth = 68.2 GB/s
+# fit cold_rdflush  T=16: fixed cost a = -0.0040 ms, asymptotic bandwidth = 94.1 GB/s

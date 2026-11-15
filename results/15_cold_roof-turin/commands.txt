@@ -1,0 +1,18 @@
+$ build-turin/ffn_coldread --threads=1\,4\,16 --reps=300
+  -> exit 0  [logs/coldread_r1.*.log]
+$ numactl --interleave=all build-turin/ffn_coldread --threads=1\,4\,16 --reps=300
+  -> exit 0  [logs/coldread_il_r1.*.log]
+$ numactl --interleave=all build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=300 --warmup=3 --flush=256 --decomp=tiles
+  -> exit 0  [logs/kernel_cold_il_tiles_r1.*.log]
+$ build-turin/ffn_coldread --threads=1\,4\,16 --reps=300
+  -> exit 0  [logs/coldread_r2.*.log]
+$ numactl --interleave=all build-turin/ffn_coldread --threads=1\,4\,16 --reps=300
+  -> exit 0  [logs/coldread_il_r2.*.log]
+$ numactl --interleave=all build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=300 --warmup=3 --flush=256 --decomp=tiles
+  -> exit 0  [logs/kernel_cold_il_tiles_r2.*.log]
+$ build-turin/ffn_coldread --threads=1\,4\,16 --reps=300
+  -> exit 0  [logs/coldread_r3.*.log]
+$ numactl --interleave=all build-turin/ffn_coldread --threads=1\,4\,16 --reps=300
+  -> exit 0  [logs/coldread_il_r3.*.log]
+$ numactl --interleave=all build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=300 --warmup=3 --flush=256 --decomp=tiles
+  -> exit 0  [logs/kernel_cold_il_tiles_r3.*.log]
