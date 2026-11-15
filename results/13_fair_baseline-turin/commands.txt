@@ -1,0 +1,52 @@
+$ numactl --interleave=all build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1\,8\,32\,64\,128\,256 --threads=4\,8\,16 --reps=20 --warmup=3 --stages --csv=results/13_fair_baseline-turin/fair.csv --flush=0 --variants=parallel_fp32 --decomp=auto --label=fp32_il
+  -> exit 0  [logs/gpt2-medium_warm_fp32_p_auto_il.*.log]
+$ numactl --interleave=all build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1\,8\,32\,64\,128\,256 --threads=4\,8\,16 --reps=20 --warmup=3 --stages --csv=results/13_fair_baseline-turin/fair.csv --flush=0 --variants=parallel_fp32 --decomp=tiles --label=fp32_il
+  -> exit 0  [logs/gpt2-medium_warm_fp32_p_tiles_il.*.log]
+$ numactl --interleave=all build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1\,8\,32\,64\,128\,256 --threads=4\,8\,16 --reps=20 --warmup=3 --stages --csv=results/13_fair_baseline-turin/fair.csv --flush=0 --variants=midterm_fp32 --tile=32 --label=fp32_il
+  -> exit 0  [logs/gpt2-medium_warm_fp32_m32_il.*.log]
+$ numactl --interleave=all build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1\,8\,32\,64\,128\,256 --threads=4\,8\,16 --reps=20 --warmup=3 --stages --csv=results/13_fair_baseline-turin/fair.csv --flush=0 --variants=midterm_fp32 --tile=64 --label=fp32_il
+  -> exit 0  [logs/gpt2-medium_warm_fp32_m64_il.*.log]
+$ numactl --interleave=all build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1\,8\,32\,64\,128\,256 --threads=4\,8\,16 --reps=20 --warmup=3 --stages --csv=results/13_fair_baseline-turin/fair.csv --flush=0 --variants=openblas --decomp=auto --label=fp32_il
+  -> exit 0  [logs/gpt2-medium_warm_fp32_blas_il.*.log]
+$ numactl --interleave=all build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1\,8\,32\,64\,128\,256 --threads=4\,8\,16 --reps=20 --warmup=3 --stages --csv=results/13_fair_baseline-turin/fair.csv --flush=0 --variants=opt_int8 --wq=per_channel --aq=sym --agran=per_tensor --decomp=auto --label=int8_def_il
+  -> exit 0  [logs/gpt2-medium_warm_int8_def_il_auto.*.log]
+$ numactl --interleave=all build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1\,8\,32\,64\,128\,256 --threads=4\,8\,16 --reps=20 --warmup=3 --stages --csv=results/13_fair_baseline-turin/fair.csv --flush=0 --variants=opt_int8 --wq=per_channel --aq=sym --agran=per_tensor --decomp=tiles --label=int8_def_il
+  -> exit 0  [logs/gpt2-medium_warm_int8_def_il_tiles.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1\,8\,32\,64\,128\,256 --threads=4\,8\,16 --reps=20 --warmup=3 --stages --csv=results/13_fair_baseline-turin/fair.csv --flush=0 --variants=opt_int8 --wq=per_channel --aq=sym --agran=per_tensor --decomp=auto --label=int8_def_first
+  -> exit 0  [logs/gpt2-medium_warm_int8_def_first_auto.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1\,8\,32\,64\,128\,256 --threads=4\,8\,16 --reps=20 --warmup=3 --stages --csv=results/13_fair_baseline-turin/fair.csv --flush=0 --variants=opt_int8 --wq=per_channel --aq=sym --agran=per_tensor --decomp=tiles --label=int8_def_first
+  -> exit 0  [logs/gpt2-medium_warm_int8_def_first_tiles.*.log]
+$ numactl --interleave=all build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1\,8\,32\,64\,128\,256 --threads=4\,8\,16 --reps=20 --warmup=3 --stages --csv=results/13_fair_baseline-turin/fair.csv --flush=0 --variants=opt_int8 --wq=per_channel --aq=asym --agran=per_token --decomp=auto --label=int8_acc_il
+  -> exit 0  [logs/gpt2-medium_warm_int8_acc_il_auto.*.log]
+$ numactl --interleave=all build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1\,8\,32\,64\,128\,256 --threads=4\,8\,16 --reps=20 --warmup=3 --stages --csv=results/13_fair_baseline-turin/fair.csv --flush=0 --variants=opt_int8 --wq=per_channel --aq=asym --agran=per_token --decomp=tiles --label=int8_acc_il
+  -> exit 0  [logs/gpt2-medium_warm_int8_acc_il_tiles.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1\,8\,32\,64\,128\,256 --threads=4\,8\,16 --reps=20 --warmup=3 --stages --csv=results/13_fair_baseline-turin/fair.csv --flush=0 --variants=opt_int8 --wq=per_channel --aq=asym --agran=per_token --decomp=auto --label=int8_acc_first
+  -> exit 0  [logs/gpt2-medium_warm_int8_acc_first_auto.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1\,8\,32\,64\,128\,256 --threads=4\,8\,16 --reps=20 --warmup=3 --stages --csv=results/13_fair_baseline-turin/fair.csv --flush=0 --variants=opt_int8 --wq=per_channel --aq=asym --agran=per_token --decomp=tiles --label=int8_acc_first
+  -> exit 0  [logs/gpt2-medium_warm_int8_acc_first_tiles.*.log]
+$ numactl --interleave=all build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1\,8\,32\,64\,128\,256 --threads=4\,8\,16 --reps=20 --warmup=3 --stages --csv=results/13_fair_baseline-turin/fair.csv --flush=256 --variants=parallel_fp32 --decomp=auto --label=fp32_il
+  -> exit 0  [logs/gpt2-medium_cold_fp32_p_auto_il.*.log]
+$ numactl --interleave=all build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1\,8\,32\,64\,128\,256 --threads=4\,8\,16 --reps=20 --warmup=3 --stages --csv=results/13_fair_baseline-turin/fair.csv --flush=256 --variants=parallel_fp32 --decomp=tiles --label=fp32_il
+  -> exit 0  [logs/gpt2-medium_cold_fp32_p_tiles_il.*.log]
+$ numactl --interleave=all build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1\,8\,32\,64\,128\,256 --threads=4\,8\,16 --reps=20 --warmup=3 --stages --csv=results/13_fair_baseline-turin/fair.csv --flush=256 --variants=midterm_fp32 --tile=32 --label=fp32_il
+  -> exit 0  [logs/gpt2-medium_cold_fp32_m32_il.*.log]
+$ numactl --interleave=all build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1\,8\,32\,64\,128\,256 --threads=4\,8\,16 --reps=20 --warmup=3 --stages --csv=results/13_fair_baseline-turin/fair.csv --flush=256 --variants=midterm_fp32 --tile=64 --label=fp32_il
+  -> exit 0  [logs/gpt2-medium_cold_fp32_m64_il.*.log]
+$ numactl --interleave=all build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1\,8\,32\,64\,128\,256 --threads=4\,8\,16 --reps=20 --warmup=3 --stages --csv=results/13_fair_baseline-turin/fair.csv --flush=256 --variants=openblas --decomp=auto --label=fp32_il
+  -> exit 0  [logs/gpt2-medium_cold_fp32_blas_il.*.log]
+$ numactl --interleave=all build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1\,8\,32\,64\,128\,256 --threads=4\,8\,16 --reps=20 --warmup=3 --stages --csv=results/13_fair_baseline-turin/fair.csv --flush=256 --variants=opt_int8 --wq=per_channel --aq=sym --agran=per_tensor --decomp=auto --label=int8_def_il
+  -> exit 0  [logs/gpt2-medium_cold_int8_def_il_auto.*.log]
+$ numactl --interleave=all build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1\,8\,32\,64\,128\,256 --threads=4\,8\,16 --reps=20 --warmup=3 --stages --csv=results/13_fair_baseline-turin/fair.csv --flush=256 --variants=opt_int8 --wq=per_channel --aq=sym --agran=per_tensor --decomp=tiles --label=int8_def_il
+  -> exit 0  [logs/gpt2-medium_cold_int8_def_il_tiles.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1\,8\,32\,64\,128\,256 --threads=4\,8\,16 --reps=20 --warmup=3 --stages --csv=results/13_fair_baseline-turin/fair.csv --flush=256 --variants=opt_int8 --wq=per_channel --aq=sym --agran=per_tensor --decomp=auto --label=int8_def_first
+  -> exit 0  [logs/gpt2-medium_cold_int8_def_first_auto.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1\,8\,32\,64\,128\,256 --threads=4\,8\,16 --reps=20 --warmup=3 --stages --csv=results/13_fair_baseline-turin/fair.csv --flush=256 --variants=opt_int8 --wq=per_channel --aq=sym --agran=per_tensor --decomp=tiles --label=int8_def_first
+  -> exit 0  [logs/gpt2-medium_cold_int8_def_first_tiles.*.log]
+$ numactl --interleave=all build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1\,8\,32\,64\,128\,256 --threads=4\,8\,16 --reps=20 --warmup=3 --stages --csv=results/13_fair_baseline-turin/fair.csv --flush=256 --variants=opt_int8 --wq=per_channel --aq=asym --agran=per_token --decomp=auto --label=int8_acc_il
+  -> exit 0  [logs/gpt2-medium_cold_int8_acc_il_auto.*.log]
+$ numactl --interleave=all build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1\,8\,32\,64\,128\,256 --threads=4\,8\,16 --reps=20 --warmup=3 --stages --csv=results/13_fair_baseline-turin/fair.csv --flush=256 --variants=opt_int8 --wq=per_channel --aq=asym --agran=per_token --decomp=tiles --label=int8_acc_il
+  -> exit 0  [logs/gpt2-medium_cold_int8_acc_il_tiles.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1\,8\,32\,64\,128\,256 --threads=4\,8\,16 --reps=20 --warmup=3 --stages --csv=results/13_fair_baseline-turin/fair.csv --flush=256 --variants=opt_int8 --wq=per_channel --aq=asym --agran=per_token --decomp=auto --label=int8_acc_first
+  -> exit 0  [logs/gpt2-medium_cold_int8_acc_first_auto.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1\,8\,32\,64\,128\,256 --threads=4\,8\,16 --reps=20 --warmup=3 --stages --csv=results/13_fair_baseline-turin/fair.csv --flush=256 --variants=opt_int8 --wq=per_channel --aq=asym --agran=per_token --decomp=tiles --label=int8_acc_first
+  -> exit 0  [logs/gpt2-medium_cold_int8_acc_first_tiles.*.log]
