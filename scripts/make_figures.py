@@ -390,6 +390,10 @@ def fig6():
         print("skip fig6: results/13_fair_baseline-{rome,turin}/fair.csv not found (run step 13 on ARC)")
         return
     data = {m: load(f"results/13_fair_baseline-{m}/fair.csv") for m, _ in machines}
+    for m, _ in machines:  # the small layer may have been run separately (OUT_TAG=_small)
+        extra = f"results/13_fair_baseline_small-{m}/fair.csv"
+        if os.path.exists(os.path.join(ROOT, extra)):
+            data[m] = data[m] + load(extra)
     shapes = [(dff, t) for dff, t in (("3072", "GPT-2 small, 768x3072"), ("4096", "GPT-2 medium, 1024x4096"))
               if any(r["d_ff"] == dff for rows in data.values() for r in rows)]  # only shapes that were run
     fig, axs = plt.subplots(len(shapes), 2, figsize=(9.4, 3.6 * len(shapes) + 0.9), sharex=True, sharey=True, squeeze=False)

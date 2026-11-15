@@ -18,7 +18,9 @@ set -u
 cd "$(dirname "$0")/../.."
 source scripts/lib_record.sh
 BUILD=${BUILD:-build}
-step_init results/13_fair_baseline "$0"
+# MODELS="gpt2:6" OUT_TAG=_small runs only the small layer into results/13_fair_baseline_small-<p>/ (the medium run stays)
+MODELS=${MODELS:-"gpt2:6 gpt2-medium:12"}
+step_init results/13_fair_baseline${OUT_TAG:-} "$0"
 
 FLUSH_MB=${FLUSH_MB:-256}
 THREADS=${THREADS:-4,8,16}
@@ -29,7 +31,7 @@ fi
 DEF=(--wq=per_channel --aq=sym --agran=per_tensor)   # the recipe of every earlier timing (D-09)
 ACC=(--wq=per_channel --aq=asym --agran=per_token)   # best recipe of steps 10/11
 
-for ml in gpt2:6 gpt2-medium:12; do
+for ml in $MODELS; do
   model=${ml%%:*}; layer=${ml##*:}
   W=data/$model/layer$layer.ffnw
   if [[ ! -f $W ]]; then
