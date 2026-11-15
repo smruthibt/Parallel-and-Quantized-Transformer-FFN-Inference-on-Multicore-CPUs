@@ -7,6 +7,8 @@
 #   default      as step 06
 #   interleave   numactl --interleave=all (pages spread over all nodes; skipped without numactl)
 #   interleave + --decomp=tiles (fine 2-D tiles: more column blocks, so each thread's B share is smaller)
+#   place_block  opt_int8 only: --place=block, each thread first-touches its own column block of the
+#                packed weights (D-60); default page policy, no numactl. Run next to the default/interleave rows.
 set -u
 cd "$(dirname "$0")/../.."
 source scripts/lib_record.sh
@@ -31,6 +33,9 @@ for fl in 0 "$FLUSH_MB"; do
         record "${tag}_${v}_interleave_tiles" "${IL[@]}" "$BUILD"/ffn_bench "${B[@]}" --flush=$fl --variants=$v \
           --decomp=tiles --label=interleave+tiles --csv="$STEP_DIR/cold_numa.csv"
       fi
+    fi
+    if [[ $v == opt_int8 ]]; then
+      record "${tag}_${v}_place_block" "$BUILD"/ffn_bench "${B[@]}" --flush=$fl --variants=$v --place=block         --label=place_block --csv="$STEP_DIR/cold_numa.csv"
     fi
   done
 done

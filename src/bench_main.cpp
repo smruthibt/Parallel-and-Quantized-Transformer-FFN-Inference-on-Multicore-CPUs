@@ -49,6 +49,8 @@ void usage() {
       "  --no-fuse             opt_int8: separate dequant/bias/GELU pass instead of fused epilogue\n"
       "  --decomp=auto|rows|tiles  parallel decomposition of the GEMMs (default auto)\n"
       "  --tile=T              midterm_fp32 tile edge (default 64; midterm-tuned: 256 Rome, 48 Turin)\n"
+      "  --place=main|block    first touch of the packed INT8 weights: calling thread (default) or one column\n"
+      "                        block per thread (NUMA placement, D-60; uses the largest --threads value)\n"
       "  --flush=MB            evict caches before every timed repetition by touching MB megabytes\n"
       "  --par-threshold=N     element-wise stages fork threads only above N elements (default 8192)\n"
       "  --seed=N              seed for synthetic data (default 42)\n"
@@ -121,6 +123,7 @@ bool parse_args(int argc, char** argv, Options* o) {
     else if (key == "--kernel") ok = parse_kernel(val, &o->kernel);
     else if (key == "--no-fuse") o->fuse = false;
     else if (key == "--decomp") ok = parse_decomp(val, &g_decomp);
+    else if (key == "--place") ok = parse_place(val, &g_weight_place);
     else if (key == "--tile") ok = parse_ints(val, &ints) && (g_midterm_tile = ints[0], true);
     else if (key == "--flush") o->flush_mb = val.empty() ? 256 : std::atoi(val.c_str());
     else if (key == "--par-threshold") g_par_threshold = std::atol(val.c_str());
@@ -306,9 +309,9 @@ int main(int argc, char** argv) {
               o.weights.empty() ? "synthetic" : o.weights.c_str(), d, f, o.acts.empty() ? "synthetic" : o.acts.c_str(),
               n_avail);
   std::printf(
-      "# config         : %s kernel=%s fuse=%d decomp=%s midterm_tile=%d reps=%d warmup=%d flush=%dMB "
+      "# config         : %s kernel=%s fuse=%d decomp=%s place=%s midterm_tile=%d reps=%d warmup=%d flush=%dMB "
       "par_threshold=%ld\n",
-      o.qc.describe().c_str(), kernel_name(resolve_kernel(o.kernel)), o.fuse, decomp_name(g_decomp), g_midterm_tile,
+      o.qc.describe().c_str(), kernel_name(resolve_kernel(o.kernel)), o.fuse, decomp_name(g_decomp), place_name(g_weight_place), g_midterm_tile,
       o.reps, o.warmup, o.flush_mb, g_par_threshold);
 
   // ---- FP32 reference output (the FFN is row-independent, so the first M
@@ -342,6 +345,9 @@ int main(int argc, char** argv) {
       std::fprintf(stderr, "warning: %s not available in this build, skipped\n", variant_name(v));
       continue;
     }
+    // --place=block cuts the weights by the thread count in force when they are packed.
+    if (g_weight_place == WeightPlace::Block && v == Variant::OptINT8)
+      set_threads(*std::max_element(o.threads.begin(), o.threads.end()));
     FFNRunner runner(w, v, o.qc, o.kernel, max_m, o.fuse);
     const char* kname = v == Variant::OptINT8 ? kernel_name(runner.kernel()) : v == Variant::MidtermFP32 ? "4x16" : "-";
     // midterm_fp32 has its own tiling (tile^3 blocks over 2-D C tiles), not --decomp.

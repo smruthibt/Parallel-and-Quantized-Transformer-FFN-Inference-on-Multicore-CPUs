@@ -103,6 +103,7 @@ gemm_f32_parallel / gemm_s8_parallel → ikj_parallel → choose_tiling(g_decomp
 gemm_f32_serial   / gemm_s8_serial   → ikj_block (whole matrix)
 gemm_midterm → [omp tile×tile loop, collapse(2) schedule(static)] → zero own C tile (zero_c)
                → for k block: for 4-row group: kernel_4x16 (AVX2 original | NEON port) + edge; leftover rows: edge
+pack_b (once, in the FFNRunner ctor) → [--place=block: omp parallel for, one column block per thread: memset + fill own block = first touch (D-60)] | [default: calling thread fills all]
 gemm_s8_packed → info_of(kernel) (MR, NR, uk[R-1]) → choose_tiling(g_decomp, MR, NR) → [omp tile loop, if parallel]
                  → for column panel, for row group of R ≤ MR rows: uk[R-1](rows, panel, Kp, comp+j, acc)
                    → per row: Epilogue::apply_row (fused) | memcpy int32 (unfused)
@@ -123,6 +124,7 @@ All threading is OpenMP (LLVM libomp on macOS, GCC libgomp on Linux) except Open
 | Activation ranges | `quantize_act` (quant.cpp) | per-token: rows; per-tensor: rows with `reduction(min,max)` | M·K ≥ `g_par_threshold` |
 | Quantise | `quantize_act` | `collapse(2)` rows × 256-column chunks | same |
 | Bias+GELU / bias / dequantise | `bias_gelu_inplace`, `bias_add_inplace`, `dequant_epilogue` | `collapse(2)` rows × 256-column chunks | M·N ≥ `g_par_threshold` |
+| Weight packing (first touch) | `pack_b` (gemm_int8_opt.cpp) | one column block per thread, `schedule(static)` (D-60) | `--place=block` |
 | Cache flush | `flush_caches` (bench_main.cpp) | 64-byte strides, `num_threads(omp_get_num_procs())` | `--flush` |
 | Overhead probe | `omp_overhead_bench` | empty regions, barriers | `--omp-overhead` |
 | Peak probe | `ffn_peak` `main` | one register-only loop per thread | every form × thread count |
@@ -141,6 +143,7 @@ main → normalize_omp_schedule; g_par_threshold = 1 (force parallel paths)
                          gemm_midterm bit-identical to serial for tiles 16/48/64/256 × threads, accumulate mode = 2·A·B)
      → test_int8_gemm   (basic + every available packed kernel, incl. x86_avx2 / x86_vnni256 / x86_vnni512,
                          vs int64 reference, bit-exact)
+     → test_pack_place  (pack_b --place=block bytes == default, every kernel × threads × shapes, D-60)
      → test_quant       (activation + weight round-trip, ranges, padding, column sums)
      → test_ffn         (all variants vs FP64 FFN; INT8 bit-identical across kernels/fusion/threads)
      → test_real_data   (data/gpt2/layer0.* vs PyTorch, skipped if absent)

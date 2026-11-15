@@ -428,6 +428,15 @@ bool parse_kernel(const std::string& s, Int8Kernel* out) {
 
 int packed_k(int K) { return round_up_int(K, kKAlign); }
 
+WeightPlace g_weight_place = WeightPlace::Main;
+const char* place_name(WeightPlace p) { return p == WeightPlace::Block ? "block" : "main"; }
+bool parse_place(const std::string& s, WeightPlace* p) {
+  if (s == "main") *p = WeightPlace::Main;
+  else if (s == "block") *p = WeightPlace::Block;
+  else return false;
+  return true;
+}
+
 void pack_b(const int8_t* B_kn, int K, int N, Int8Kernel kernel, PackedB* out) {
   kernel = resolve_kernel(kernel);
   const KernelInfo ki = info_of(kernel);
@@ -436,30 +445,53 @@ void pack_b(const int8_t* B_kn, int K, int N, Int8Kernel kernel, PackedB* out) {
   out->N = N;
   out->Kp = packed_k(K);
   out->Np = round_up_int(N, ki.nr);
-  out->data.resize(static_cast<size_t>(out->Np) * out->Kp);
+  const size_t total = static_cast<size_t>(out->Np) * out->Kp;
+  const bool block = g_weight_place == WeightPlace::Block;
+  if (block) out->data.resize_uninit(total);  // first touch happens in the loop below
+  else out->data.resize(total);
   out->zero_row.resize(out->Kp);
   int8_t* d = out->data.data();
-  const int Kp = out->Kp;
-  if (kernel == Int8Kernel::NeonI8mm) {
-    // Pair p holds B^T rows 2p and 2p+1, interleaved in 8-byte chunks:
-    //   [row 2p: k0..k7][row 2p+1: k0..k7][row 2p: k8..k15][row 2p+1: k8..k15] ...
-    for (int j = 0; j < N; ++j) {
-      int8_t* pair = d + static_cast<size_t>(j / 2) * 2 * Kp;
-      const int half = j & 1;
-      for (int k = 0; k < K; ++k) pair[(k / 8) * 16 + half * 8 + (k % 8)] = B_kn[static_cast<size_t>(k) * N + j];
+  const int Kp = out->Kp, Np = out->Np;
+
+  // Fill the packed bytes of output columns [j0, j1).
+  auto fill = [&](int j0, int j1) {
+    if (kernel == Int8Kernel::NeonI8mm) {
+      // Pair p holds B^T rows 2p and 2p+1, interleaved in 8-byte chunks:
+      //   [row 2p: k0..k7][row 2p+1: k0..k7][row 2p: k8..k15][row 2p+1: k8..k15] ...
+      for (int j = j0; j < j1; ++j) {
+        int8_t* pair = d + static_cast<size_t>(j / 2) * 2 * Kp;
+        const int half = j & 1;
+        for (int k = 0; k < K; ++k) pair[(k / 8) * 16 + half * 8 + (k % 8)] = B_kn[static_cast<size_t>(k) * N + j];
+      }
+    } else if (ki.kquad) {
+      // Panel of NR columns: [k/4][c][k%4].
+      const int NR = ki.nr;
+      for (int j = j0; j < j1; ++j) {
+        int8_t* panel = d + static_cast<size_t>(j / NR) * NR * Kp;
+        const int c = j % NR;
+        for (int k = 0; k < K; ++k)
+          panel[static_cast<size_t>(k / 4) * NR * 4 + c * 4 + (k % 4)] = B_kn[static_cast<size_t>(k) * N + j];
+      }
+    } else {
+      for (int j = j0; j < j1; ++j)
+        for (int k = 0; k < K; ++k) d[static_cast<size_t>(j) * Kp + k] = B_kn[static_cast<size_t>(k) * N + j];
     }
-  } else if (ki.kquad) {
-    // Panel of NR columns: [k/4][c][k%4].
-    const int NR = ki.nr;
-    for (int j = 0; j < N; ++j) {
-      int8_t* panel = d + static_cast<size_t>(j / NR) * NR * Kp;
-      const int c = j % NR;
-      for (int k = 0; k < K; ++k)
-        panel[static_cast<size_t>(k / 4) * NR * 4 + c * 4 + (k % 4)] = B_kn[static_cast<size_t>(k) * N + j];
-    }
+  };
+
+  if (!block) {
+    fill(0, N);
   } else {
-    for (int j = 0; j < N; ++j)
-      for (int k = 0; k < K; ++k) d[static_cast<size_t>(j) * Kp + k] = B_kn[static_cast<size_t>(k) * N + j];
+    // One block of tn columns per thread; tn is a multiple of NR so blocks never split a panel.
+    const int tn = round_up_int(ceil_div(N, max_threads()), std::max(32, ki.nr));
+    const int nb = ceil_div(N, tn);
+#pragma omp parallel for schedule(static)
+    for (int b = 0; b < nb; ++b) {
+      const int j0 = b * tn, j1 = std::min(N, j0 + tn);
+      const int jend = b == nb - 1 ? Np : std::min(Np, j0 + tn);  // the last block also owns the padding columns
+      const size_t lo = panel_offset(kernel, j0, Kp), hi = panel_offset(kernel, jend, Kp);
+      std::memset(d + lo, 0, hi - lo);  // first touch + zero (k and column padding)
+      fill(j0, j1);
+    }
   }
   out->comp.resize(0);
   if (ki.needs_comp) {

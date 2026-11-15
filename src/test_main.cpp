@@ -160,6 +160,35 @@ void test_fp32_gemm() {
 }
 
 // ------------------------------------------------------------------------
+// pack_b with first-touch placement must produce the same bytes as the default (D-60).
+void test_pack_place() {
+  std::printf("[pack place] block vs main packing\n");
+  Rng rng(5);
+  const int shapes[][2] = {{96, 13}, {200, 77}, {768, 192}, {64, 129}, {32, 3}};
+  for (const auto& sh : shapes) {
+    const int K = sh[0], N = sh[1];
+    Buffer<int8_t> B(static_cast<size_t>(K) * N);
+    fill_int8(rng, B.data(), B.size(), -127, 127);
+    for (Int8Kernel k : available_kernels()) {
+      g_weight_place = WeightPlace::Main;
+      PackedB ref;
+      pack_b(B.data(), K, N, k, &ref);
+      for (int t : thread_counts()) {
+        set_threads(t);
+        g_weight_place = WeightPlace::Block;
+        PackedB P;
+        pack_b(B.data(), K, N, k, &P);
+        g_weight_place = WeightPlace::Main;
+        CHECK(P.data.size() == ref.data.size() && std::memcmp(P.data.data(), ref.data.data(), ref.data.bytes()) == 0,
+              "block-packed bytes %s t=%d K=%d N=%d", kernel_name(k), t, K, N);
+        CHECK(P.comp.size() == ref.comp.size() &&
+                  (ref.comp.empty() || std::memcmp(P.comp.data(), ref.comp.data(), ref.comp.bytes()) == 0),
+              "block-packed comp %s t=%d K=%d N=%d", kernel_name(k), t, K, N);
+      }
+    }
+  }
+}
+
 void test_int8_gemm() {
   std::printf("[int8 gemm] kernels:");
   for (Int8Kernel k : available_kernels()) std::printf(" %s", kernel_name(k));
@@ -425,6 +454,7 @@ int main() {
   test_gelu();
   test_fp32_gemm();
   test_int8_gemm();
+  test_pack_place();
   test_quant();
   test_ffn();
   test_real_data();

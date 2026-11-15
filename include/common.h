@@ -36,11 +36,18 @@ class Buffer {
   explicit Buffer(size_t n) { resize(n); }
 
   void resize(size_t n) {
+    resize_uninit(n);
+    std::memset(ptr_.get(), 0, round_up(std::max<size_t>(n * sizeof(T), 1), kAlign));
+  }
+
+  // Allocates without touching the memory, so no page is placed yet (Linux places a page on the
+  // NUMA node of the thread that first writes it). The caller must write every byte, padding
+  // included, before reading (used by pack_b with WeightPlace::Block, D-60).
+  void resize_uninit(size_t n) {
     n_ = n;
     const size_t bytes = round_up(std::max<size_t>(n * sizeof(T), 1), kAlign);
     void* p = nullptr;
     if (posix_memalign(&p, kAlign, bytes) != 0 || p == nullptr) throw std::bad_alloc();
-    std::memset(p, 0, bytes);
     ptr_.reset(static_cast<T*>(p));
   }
 

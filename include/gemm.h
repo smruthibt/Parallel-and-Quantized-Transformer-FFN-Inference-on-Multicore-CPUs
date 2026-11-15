@@ -96,6 +96,18 @@ struct PackedB {
 int packed_k(int K);  // padded K used for activations fed to the packed kernels
 void pack_b(const int8_t* B_kn, int K, int N, Int8Kernel kernel, PackedB* out);
 
+// Where pack_b first-touches the packed weights (D-60). Linux puts a page on the NUMA node of the
+// thread that first writes it, and the default (Main) has the calling thread write everything, so
+// all weights sit on one node. Block: the weights are cut into one contiguous column block per
+// OpenMP thread (omp_get_max_threads() at pack time), and each thread writes its own block, which is
+// what that thread reads when a small-M GEMM gives each thread one column block (auto/tiles
+// decomposition at M < threads). Needs pinned threads (OMP_PROC_BIND) and the same thread count at
+// run time to mean anything; the packed bytes are identical either way.
+enum class WeightPlace { Main, Block };
+extern WeightPlace g_weight_place;  // set from the CLI (--place)
+const char* place_name(WeightPlace p);
+bool parse_place(const std::string& s, WeightPlace* p);
+
 // Optional fused epilogue applied as each micro-tile is produced:
 //   out[i,j] = act( sx[i] * sw[j] * (acc[i,j] - zx[i] * colsum[j]) + bias[j] )
 // zx / colsum are only used when asym is true.
