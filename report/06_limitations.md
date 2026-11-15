@@ -1,0 +1,62 @@
+# 6. Limitations and future work
+
+> Draft. Each item is backed by a caveat recorded in the `summary.txt` of the step it concerns.
+
+## 6.1 Scope
+
+- **FFN only.** Attention, layer norms, embeddings and the LM head stay FP32, and perplexity is that of the
+  FFN-only INT8 model. Attention (including the KV cache, which dominates long-context decode) is not
+  implemented; it was a stretch goal and was not started.
+- **Two model sizes, one layer each.** Timings use the middle layer of GPT-2 small and medium. Weight shape,
+  not layer identity, drives performance, but the accuracy results do vary by layer (Section 4.6), which is why
+  step 10 covers six layers.
+- **Token counts 1 to 256, 1 to 16 threads.** Longer prompts, batches of several sequences and more threads
+  were not measured. Energy and power were not measured.
+
+## 6.2 Measurement limits
+
+- **One node per partition, one job per number.** Cold-cache numbers on the multi-node machine moved by up
+  to 30-43% between two jobs on the same node (7 of 80 rows by more than 10%), while the three processes
+  inside one job agreed closely. Orderings and the 2-4x effects are stable; single-digit percentages are not
+  conclusions. A second node per partition was not measured.
+- **The cold-cache protocol** touches 256 MB before each call. It also evicts the activations and leaves
+  dirty lines whose write-back overlaps the timed call; it approximates a model whose layers stream through
+  once per token and is not a full-model measurement.
+- **Microbenchmark peaks are upper bounds** (no loads, no epilogue), and the 1 GB read test is a lower bound
+  of what the memory system delivers, so the DRAM roof is good to about 15%.
+- **The Apple machine is a development machine**: no thread pinning and background load. Its kernel
+  comparison (SDOT vs SMMLA) is within the machine's noise at 8 threads, and its steps 02-04 predate the final
+  code; ARC numbers are the reference.
+- **Accuracy by emulation.** Perplexity is computed with a PyTorch emulation of the INT8 pipeline that was
+  checked against the C++ outputs (agreement to 1e-7 in 42 of 48 cases, 2.4e-4 in the rest, step 11); the
+  windows are non-overlapping, so absolute perplexities are higher than with a sliding window, but the FP32
+  versus INT8 comparison is like for like.
+
+## 6.3 Results we could not explain
+
+- Block placement of the packed weights trails `numactl --interleave` at M = 1 (1.2x against 1.8x over the
+  default) although the decomposition matches there. The transparent-huge-page explanation was tested and not
+  supported. A candidate, untested, is that block mode places only the weights, while the activations and
+  per-column arrays stay on one node.
+- Block placement is 10-20% faster with warm caches, even on the one-node machine, where placement cannot
+  matter; the cause is unknown.
+- Cold decode on the multi-node machine reaches only about 28% of the DRAM roof, even with good placement and
+  decomposition (candidates: write-back of the flush's dirty lines, TLB misses after the flush, per-call
+  overhead).
+- On the Apple machine `auto` selects SMMLA although SDOT measured 1.2-1.3x faster on one core; a re-check on
+  a quiet machine is pending.
+
+## 6.4 Future work
+
+1. **Attention and the full model**, to move from "FFN" to tokens per second, and to see the effect of
+   quantised attention and a quantised KV cache.
+2. **Static (calibrated) activation scales**, to remove the per-call range scan and compare with the dynamic
+   scales used here; outlier-aware methods (smoothing, per-group scales) for the cases where per-token scales
+   are not enough [cite].
+3. **A NUMA-aware loader for all variants**, so that FP32 and INT8 are placed by the thread that reads each
+   column block (needs the weights repacked, since a thread's block of a row-major matrix is smaller than a
+   page), replacing `numactl --interleave`.
+4. **Other ISAs and sizes**: ARM server cores with SMMLA, AMX on recent Intel parts, larger models whose
+   weights never fit in cache.
+5. **Understanding the placement residual** with page-level inspection (`numa_maps`) and a placement of the
+   activations as well.

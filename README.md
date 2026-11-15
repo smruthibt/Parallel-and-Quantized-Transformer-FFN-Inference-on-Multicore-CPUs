@@ -85,3 +85,8 @@ ARC runs write `results/<step>-<partition>/` (see ARC above).
 
 Tables for every step folder: `scripts/make_tables.sh results/<step>[-<partition>] ...`; roofline:
 `python3 scripts/roofline.py results/07_machine-<p> results/06_cold_cache-<p>/cold.csv`.
+
+## Report
+
+`report/` holds the drafted sections of the final report, `figures/` the figures (regenerate with
+`python3 scripts/make_figures.py`), and `report/outline.md` the cross-step conclusions with their evidence.
