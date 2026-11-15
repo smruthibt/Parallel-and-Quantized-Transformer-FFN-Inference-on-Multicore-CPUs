@@ -23,6 +23,13 @@ ffn_test -- threads tested: 1 2 3 4 7 16
   w:per_channel a:sym/per_token      rel_l2 vs fp64 = 1.422e-02
   w:per_channel a:asym/per_tensor    rel_l2 vs fp64 = 1.359e-02
   w:per_channel a:asym/per_token     rel_l2 vs fp64 = 1.174e-02
-[gpt2 layer0] skipped (cannot open data/gpt2/layer0.ffnw)
+[gpt2 layer0] d_model=768 d_ff=3072 tokens=256
+  serial_fp32    rel_l2 vs PyTorch = 1.081e-06
+  parallel_fp32  rel_l2 vs PyTorch = 1.081e-06
+  midterm_fp32   rel_l2 vs PyTorch = 1.081e-06
+  serial_int8    rel_l2 vs PyTorch = 8.615e-02
+  parallel_int8  rel_l2 vs PyTorch = 8.615e-02
+  opt_int8       rel_l2 vs PyTorch = 8.615e-02
+  openblas       rel_l2 vs PyTorch = 3.381e-07
 
-4058 checks passed, 0 failed
+4366 checks passed, 0 failed

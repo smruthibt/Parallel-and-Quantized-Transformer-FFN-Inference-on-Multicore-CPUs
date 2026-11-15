@@ -1,0 +1,43 @@
+ARCH=-march=native -mno-avxvnni
+job 341338 on c58, partition turin, 16 CPUs usable (pid 2279223's current affinity list: 0-15)
+modules: autotools:prun/2.2:cuda:ohpc:gnu12/12.4.0:hwloc/2.7.2:ucx/1.15.0:libfabric/1.19.0:openmpi4/4.1.6:openblas/0.3.21
+steps: 00_build_and_tests 14_numa_pages
+=== 00_build_and_tests  start 2026-11-15 00:27:10
+note: previous results/00_build_and_tests-turin moved to results/00_build_and_tests-turin.old-20261115-002710
+recording into results/00_build_and_tests-turin
+  clean: exit 0
+  build: exit 0
+  test: exit 0
+  clean_novnni: exit 0
+  build_novnni: exit 0
+  test_novnni: exit 0
+=== 00_build_and_tests  end   2026-11-15 00:27:23
+=== 14_numa_pages  start 2026-11-15 00:27:23
+note: previous results/14_numa_pages-turin moved to results/14_numa_pages-turin.old-20261115-002723
+recording into results/14_numa_pages-turin
+  kernel_settings: exit 0
+  first_short_r1: exit 0
+  il_short_r1: exit 0
+  block_short_r1: exit 0
+  block_thp_short_r1: exit 0
+  first_long_r1: exit 0
+  il_long_r1: exit 0
+  block_long_r1: exit 0
+  block_thp_long_r1: exit 0
+  first_short_r2: exit 0
+  il_short_r2: exit 0
+  block_short_r2: exit 0
+  block_thp_short_r2: exit 0
+  first_long_r2: exit 0
+  il_long_r2: exit 0
+  block_long_r2: exit 0
+  block_thp_long_r2: exit 0
+  first_short_r3: exit 0
+  il_short_r3: exit 0
+  block_short_r3: exit 0
+  block_thp_short_r3: exit 0
+  first_long_r3: exit 0
+  il_long_r3: exit 0
+  block_long_r3: exit 0
+  block_thp_long_r3: exit 0
+=== 14_numa_pages  end   2026-11-15 00:27:51
