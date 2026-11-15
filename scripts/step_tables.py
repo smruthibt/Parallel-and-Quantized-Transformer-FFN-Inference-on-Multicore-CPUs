@@ -181,20 +181,38 @@ def schedule(rows):
 
 
 def coldnuma(rows):
-    g = {}
+    # A label can appear several times (REPEATS processes, step 12): report the median of the per-process
+    # medians and, when n > 1, the min-max spread in a second table.
+    g = defaultdict(list)
     for r in rows:
-        g[(r["variant"], int(r["M"]), r["label"], int(r["flush_mb"]) > 0)] = r
+        g[(r["variant"], int(r["M"]), r["label"], int(r["flush_mb"]) > 0)].append(f(r["median_ms"]))
     labels = list(dict.fromkeys(r["label"] for r in rows))
-    print(f"GPT-2 {shape(rows[0])}, {rows[0]['threads']} threads: median ms, warm | cold, per page placement / decomposition")
+    nmax = max(len(v) for v in g.values())
+    print(f"GPT-2 {shape(rows[0])}, {rows[0]['threads']} threads: median ms, warm | cold, per page placement / decomposition"
+          + (f" (median of up to {nmax} processes per cell)" if nmax > 1 else ""))
     hdr = f"{'variant':<14} {'M':>4} " + " ".join(f"{l:>24}" for l in labels)
     print(hdr)
     print("-" * len(hdr))
-    for v, M in sorted({(k[0], k[1]) for k in g}, key=lambda x: (x[0], x[1])):
-        def ms(r):
-            return f"{f(r['median_ms']):.4f}" if r else "-"
+    keys = sorted({(k[0], k[1]) for k in g}, key=lambda x: (x[0], x[1]))
 
-        cells = [f"{ms(g.get((v, M, l, False))):>11} | {ms(g.get((v, M, l, True))):<10}" for l in labels]
+    def ms(v, M, l, cold):
+        xs = g.get((v, M, l, cold))
+        return f"{statistics.median(xs):.4f}" if xs else "-"
+
+    for v, M in keys:
+        cells = [f"{ms(v, M, l, False):>11} | {ms(v, M, l, True):<10}" for l in labels]
         print(f"{v:<14} {M:>4} " + " ".join(f"{c:>24}" for c in cells))
+    if nmax > 1:
+        print("\nSpread over processes (min-max ms, cold only; rows with more than one process)")
+        print(hdr)
+        print("-" * len(hdr))
+        for v, M in keys:
+            cells = []
+            for l in labels:
+                xs = g.get((v, M, l, True))
+                cells.append(f"{min(xs):.3f}-{max(xs):.3f}" if xs and len(xs) > 1 else "-")
+            if any(c != "-" for c in cells):
+                print(f"{v:<14} {M:>4} " + " ".join(f"{c:>24}" for c in cells))
 
 
 # ----------------------------------------------------------------------------------- machine
