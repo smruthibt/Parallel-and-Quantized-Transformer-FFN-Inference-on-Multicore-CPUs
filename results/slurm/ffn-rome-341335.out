@@ -1,0 +1,32 @@
+ARCH=-march=native -mno-avxvnni
+job 341335 on c57, partition rome, 16 CPUs usable (pid 1767612's current affinity list: 0-15)
+modules: autotools:prun/2.2:cuda:ohpc:gnu12/12.4.0:hwloc/2.7.2:ucx/1.15.0:libfabric/1.19.0:openmpi4/4.1.6:openblas/0.3.21
+steps: 14_numa_pages
+=== 14_numa_pages  start 2026-11-15 00:24:13
+recording into results/14_numa_pages-rome
+  kernel_settings: exit 0
+  first_short_r1: exit 2
+  il_short_r1: exit 2
+  block_short_r1: exit 2
+  block_thp_short_r1: exit 2
+  first_long_r1: exit 2
+  il_long_r1: exit 2
+  block_long_r1: exit 2
+  block_thp_long_r1: exit 2
+  first_short_r2: exit 2
+  il_short_r2: exit 2
+  block_short_r2: exit 2
+  block_thp_short_r2: exit 2
+  first_long_r2: exit 2
+  il_long_r2: exit 2
+  block_long_r2: exit 2
+  block_thp_long_r2: exit 2
+  first_short_r3: exit 2
+  il_short_r3: exit 2
+  block_short_r3: exit 2
+  block_thp_short_r3: exit 2
+  first_long_r3: exit 2
+  il_long_r3: exit 2
+  block_long_r3: exit 2
+  block_thp_long_r3: exit 2
+=== 14_numa_pages  end   2026-11-15 00:24:25

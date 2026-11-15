@@ -1,0 +1,50 @@
+$ bash -c for\ f\ in\ /proc/sys/kernel/numa_balancing\ /sys/kernel/mm/transparent_hugepage/enabled\ /sys/kernel/mm/transparent_hugepage/defrag\ /sys/kernel/mm/transparent_hugepage/shmem_enabled\;\ do\ echo\ \"\$f:\ \$\(cat\ \$f\ 2\>\&1\)\"\;\ done\;\ numactl\ --hardware\ 2\>\&1\ \|\ head\ -12
+  -> exit 0  [logs/kernel_settings.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=50 --warmup=3 --page-report --place=main
+  -> exit 2  [logs/first_short_r1.*.log]
+$ numactl --interleave=all build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=50 --warmup=3 --page-report --place=main
+  -> exit 2  [logs/il_short_r1.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=50 --warmup=3 --page-report --place=block
+  -> exit 2  [logs/block_short_r1.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=50 --warmup=3 --page-report --place=block_thp
+  -> exit 2  [logs/block_thp_short_r1.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100000 --warmup=3 --page-report --place=main
+  -> exit 2  [logs/first_long_r1.*.log]
+$ numactl --interleave=all build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100000 --warmup=3 --page-report --place=main
+  -> exit 2  [logs/il_long_r1.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100000 --warmup=3 --page-report --place=block
+  -> exit 2  [logs/block_long_r1.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100000 --warmup=3 --page-report --place=block_thp
+  -> exit 2  [logs/block_thp_long_r1.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=50 --warmup=3 --page-report --place=main
+  -> exit 2  [logs/first_short_r2.*.log]
+$ numactl --interleave=all build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=50 --warmup=3 --page-report --place=main
+  -> exit 2  [logs/il_short_r2.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=50 --warmup=3 --page-report --place=block
+  -> exit 2  [logs/block_short_r2.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=50 --warmup=3 --page-report --place=block_thp
+  -> exit 2  [logs/block_thp_short_r2.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100000 --warmup=3 --page-report --place=main
+  -> exit 2  [logs/first_long_r2.*.log]
+$ numactl --interleave=all build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100000 --warmup=3 --page-report --place=main
+  -> exit 2  [logs/il_long_r2.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100000 --warmup=3 --page-report --place=block
+  -> exit 2  [logs/block_long_r2.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100000 --warmup=3 --page-report --place=block_thp
+  -> exit 2  [logs/block_thp_long_r2.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=50 --warmup=3 --page-report --place=main
+  -> exit 2  [logs/first_short_r3.*.log]
+$ numactl --interleave=all build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=50 --warmup=3 --page-report --place=main
+  -> exit 2  [logs/il_short_r3.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=50 --warmup=3 --page-report --place=block
+  -> exit 2  [logs/block_short_r3.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=50 --warmup=3 --page-report --place=block_thp
+  -> exit 2  [logs/block_thp_short_r3.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100000 --warmup=3 --page-report --place=main
+  -> exit 2  [logs/first_long_r3.*.log]
+$ numactl --interleave=all build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100000 --warmup=3 --page-report --place=main
+  -> exit 2  [logs/il_long_r3.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100000 --warmup=3 --page-report --place=block
+  -> exit 2  [logs/block_long_r3.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100000 --warmup=3 --page-report --place=block_thp
+  -> exit 2  [logs/block_thp_long_r3.*.log]
