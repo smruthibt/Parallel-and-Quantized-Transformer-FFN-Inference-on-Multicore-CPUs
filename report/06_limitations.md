@@ -18,7 +18,9 @@
 - **One node per partition, one job per number.** Cold-cache numbers on the multi-node machine moved by up
   to 30-43% between two jobs on the same node (7 of 80 rows by more than 10%), while the three processes
   inside one job agreed closely. Orderings and the 2-4x effects are stable; single-digit percentages are not
-  conclusions. A second node per partition was not measured.
+  conclusions. A repeat of step 13 (rome on the same node, turin on a different one) reproduced the 24 headline speedups of
+  each machine to a median of 3.1% (rome) and 1.7% (turin), with a few points moving 13-32% (rome's medium
+  cold decode, turin's warm M = 8); a second rome node was not measured.
 - **The cold-cache protocol** touches 256 MB before each call. It also evicts the activations and leaves
   dirty lines whose write-back overlaps the timed call; it approximates a model whose layers stream through
   once per token and is not a full-model measurement.

@@ -1,0 +1,14 @@
+Step 13 repeat -- job-to-job stability of the fair comparison, ARC turin (D-61)
+================================================================================
+Date: 2026-11-15   Job on node c58 (the first run was on c27: a node-to-node as well as a job-to-job
+  comparison), both model sizes in one job (OUT_TAG=_repeat). 52 of 52 commands exit 0.
+Comparison: repeat_compare.txt
+
+Result
+  Headline speedups (24 points): median |change| 1.7%, maximum 32.2%; 2 of 24 move by more than 10%:
+    medium, warm, M = 8: 5.09x -> 6.73x (+32%), M = 32: 7.29x -> 8.32x (+14%)
+  Everything else is within +-9%, most within +-3% (cold decode 3.62x -> 3.53x; prefill 4.26x -> 4.07x warm).
+  Single configurations (936 matched): median |difference| 1.8%, 6% above 10%, 9 above 30% (the largest are
+  30-90 us warm runs and a few midterm_fp32 M = 1-8 FP32 rows).
+Reading: the turin results are stable across two jobs and two nodes of the same model, which supports the
+  earlier statement that the ceilings agree between turin nodes to 3 digits (07_machine-turin).

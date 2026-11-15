@@ -65,7 +65,7 @@ numbers (the decisions log cites proposal sections 3, 4.1, 4.2, 4.4). I did not 
 | Claim | Source | Check |
 |---|---|---|
 | Cold decode INT8 gain = byte ratio | turin 3.6x (06-turin: both sides at 160-204 GB/s of a 180 GB/s ceiling); rome 4.1x with a fair baseline (13-rome) | state that the 1-GB read test is a lower bound, roof +-15% (07-turin caveat); rome used to look like 6.8x because of the FP32 first-touch handicap |
-| The accurate recipe is as fast as the default | 13: median ratio 0.997 / 0.994 (medium), 1.002 / 0.985 (small), 144 configurations each | single job per machine; outliers up to 1.81 are ~0.03 ms runs |
+| The accurate recipe is as fast as the default | 13: median ratio 0.997 / 0.994 (medium), 1.002 / 0.985 (small), 144 configurations each | two jobs per machine: headline speedups agree to a median of 3.1% (rome) / 1.7% (turin); largest moves 17% / 32% (13_fair_baseline_repeat); outliers up to 1.81 are ~0.03 ms runs |
 | Rome INT8 and FP32 have equal compute peaks | 07-rome: 50.3 vs 52.5 GMAC/s per core | ratio 1.0x |
 | Zen 5 VNNI-512 3.6x the FMA-512 peak | 07-turin: 3.8x per core, 3.6x on 16 cores | clock drop explains the gap |
 | Best FP32 is a fair opponent | 03, 04: midterm kernel tiles 32-64 (its Rome tile 256 is the worst), OpenBLAS at large M | D-33, D-51; use best_vs_best.txt |

@@ -1,0 +1,36 @@
+# python3 scripts/repeat_compare.py --a results/13_fair_baseline-rome/fair.csv results/13_fair_baseline_small-rome/fair.csv --b results/13_fair_baseline_repeat-rome/fair.csv
+shape      cache    M   run A   run B   change
+1024x4096  warm     1   7.31x   6.69x    -8.5%
+1024x4096  warm     8   4.45x   4.08x    -8.2%
+1024x4096  warm    32   3.72x   3.47x    -6.7%
+1024x4096  warm    64   3.24x   3.05x    -6.1%
+1024x4096  warm   128   2.03x   2.03x    -0.1%
+1024x4096  warm   256   1.90x   1.87x    -1.5%
+1024x4096  cold     1   4.09x   3.38x   -17.4%
+1024x4096  cold     8   4.23x   3.54x   -16.3%
+1024x4096  cold    32   2.74x   2.37x   -13.5%
+1024x4096  cold    64   2.59x   2.51x    -3.3%
+1024x4096  cold   128   1.85x   1.83x    -1.2%
+1024x4096  cold   256   1.67x   1.71x    +3.0%
+768x3072   warm     1   1.91x   1.86x    -2.7%
+768x3072   warm     8   1.86x   1.87x    +0.4%
+768x3072   warm    32   2.42x   2.44x    +0.9%
+768x3072   warm    64   2.11x   2.09x    -0.9%
+768x3072   warm   128   1.83x   1.84x    +0.6%
+768x3072   warm   256   1.78x   1.79x    +0.5%
+768x3072   cold     1   4.37x   4.46x    +2.1%
+768x3072   cold     8   3.82x   3.91x    +2.5%
+768x3072   cold    32   2.34x   2.64x   +13.0%
+768x3072   cold    64   2.40x   2.55x    +6.1%
+768x3072   cold   128   1.89x   1.99x    +5.2%
+768x3072   cold   256   1.78x   1.70x    -4.5%
+
+headline speedups: 24 points, median |change| 3.1%, max 17.4%, 4 above 10%
+configurations: 936 matched, median |diff| 0.9%, 93 (10%) above 10%, 12 above 30%
+largest differences (ms in A -> B):
+    +68.5%  d_ff=3072 int8_acc_il opt_int8 auto M=8 t=16 flush=256  0.3892 -> 0.6559
+    +59.3%  d_ff=4096 int8_def_il opt_int8 auto M=8 t=16 flush=256  0.6588 -> 1.0495
+    +46.9%  d_ff=4096 int8_acc_first opt_int8 auto M=1 t=8 flush=0  0.0446 -> 0.0656
+    +45.8%  d_ff=3072 int8_def_il opt_int8 auto M=1 t=4 flush=0  0.0466 -> 0.0679
+    +44.8%  d_ff=4096 int8_def_il opt_int8 auto M=1 t=8 flush=0  0.0448 -> 0.0649
+    +42.7%  d_ff=4096 int8_acc_il opt_int8 auto M=1 t=8 flush=0  0.0451 -> 0.0643

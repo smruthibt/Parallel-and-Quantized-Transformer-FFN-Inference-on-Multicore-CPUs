@@ -6,7 +6,7 @@
 
 | Regime | Binding limit | What INT8 changes | Measured gain |
 |---|---|---|---|
-| Decode, cold weights (M = 1) | DRAM bandwidth | a quarter of the bytes | 3.4-4.4x on both machines |
+| Decode, cold weights (M = 1) | DRAM bandwidth | a quarter of the bytes | 3.4-4.5x on both machines |
 | Decode, warm weights | cache bandwidth and latency | a quarter of the bytes stay in cache | 1.9-7.3x; small only where both weight sets fit on chip (rome, small layer: 1.9x) |
 | Small batch (M = 8-64) | memory-bound by the roofline, but per-call overhead is a visible share | fewer bytes, fused epilogue | up to 8.8x on turin, 1.9-4.4x on rome |
 | Prefill (M = 256) | arithmetic throughput | faster multiply-add *if the ISA has one* | 3.4-4.3x with VNNI-512; 1.7-1.9x with AVX2 |
@@ -52,7 +52,7 @@ Section 3 describes the changes; the measurements rank them.
 ## 5.4 Lessons about measuring
 
 The most instructive result is how much the answer depended on the baseline and the protocol. A first-touch
-FP32 baseline overstated rome's cold-decode gain at 6.8x against a fair 4.1x. The midterm's own tile size was
+FP32 baseline overstated rome's cold-decode gain at 6.8x against a fair 3.4-4.1x. The midterm's own tile size was
 the slowest for FFN shapes. The benchmark's default quantisation recipe looked fine in speed tests and cost
 31.6% perplexity. Cold-cache NUMA numbers moved by up to 30% between two jobs on the same node. None of these
 is visible in a single warm-cache table; each was found by adding a control (a one-NUMA-node machine, a tuned
@@ -60,7 +60,7 @@ opponent, a second recipe, a repeated job).
 
 ## 5.5 Conclusion
 
-INT8 relieves memory bandwidth at decode, giving about the 4x byte ratio (3.4-4.4x) on both machines, and arithmetic
+INT8 relieves memory bandwidth at decode, giving about the 4x byte ratio (3.4-4.5x) on both machines, and arithmetic
 throughput at prefill, giving 3.4-4.3x where the ISA has a fast INT8 multiply-add and 1.7-1.9x where it
 does not. Getting there needs a layout-aware kernel, a decomposition that reads each weight once, and a quantisation
 recipe chosen for quality; with those, the speed is also free of accuracy cost (+0.1% perplexity).

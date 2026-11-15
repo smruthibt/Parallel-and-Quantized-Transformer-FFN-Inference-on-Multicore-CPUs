@@ -18,14 +18,19 @@ step 13). Table 4.1 gives the speedups for GPT-2 medium; the small layer follows
 | M = 64 | 3.2x | 2.6x | 8.7x | 8.8x |
 | M = 256 (prefill) | 1.9x | 1.7x | 4.3x | 3.4x |
 
-*Table 4.1: INT8 speedup over the best FP32, GPT-2 medium layer 12, 16 threads* [step 13].
+*Table 4.1: INT8 speedup over the best FP32, GPT-2 medium layer 12, 16 threads* [step 13, first job].
 For GPT-2 small: rome 1.9x warm and 4.4x cold at M = 1, 1.8x at M = 256; turin 3.7x warm and 3.4x cold at
 M = 1, 3.4-3.7x at M = 256 [step 13, small].
 
+A second job (rome on the same node, turin on a different node) reproduces the 24 headline points of each
+machine to a median change of 3.1% (rome) and 1.7% (turin); 4 and 2 points move by more than 10%, the
+largest being rome's medium-layer cold decode (4.1x to 3.4x at M = 1) and turin's warm M = 8 (5.1x to 6.7x)
+[step 13 repeat]. Where the text quotes a range it spans both jobs.
+
 Three regimes appear, and the hardware explains each:
 
-1. **Decode with cold weights (M = 1) is a byte-ratio result.** Both machines land close to 4x: 4.1x on rome
-   and 3.6x on turin (3.4-4.4x across the two model sizes). Each weight is used once per call, the call is
+1. **Decode with cold weights (M = 1) is a byte-ratio result.** Both machines land close to 4x: rome 3.4-4.1x
+   (medium) and 4.4-4.5x (small), turin 3.4-3.6x, so 3.4-4.5x over both sizes and both jobs. Each weight is used once per call, the call is
    limited by DRAM bandwidth, and INT8 moves a quarter of the bytes. On turin both sides run at the DRAM read
    ceiling: the best FP32 streams 167-204 GB/s of weights and `opt_int8` 160 GB/s against a 180 GB/s ceiling
    [step 06].
@@ -38,7 +43,7 @@ Three regimes appear, and the hardware explains each:
    best ratios (up to 8.8x at M = 64) occur here.
 
 The sensitivity of these numbers to the FP32 baseline is itself a result. With the default first-touch page
-placement, rome's cold decode looked like 6.8x, more than the byte ratio, because the FP32 kernels run twice
+placement, rome's cold decode looked like 6.8x (medium), more than the byte ratio, because the FP32 kernels run twice
 as slowly when all weight pages sit on one NUMA node (Section 4.4); Figure 1 shows those earlier numbers and
 Figure 6 the fair ones. The tuned FP32 opponent matters as well: the midterm kernel's own tile size for Rome
 (256) is the slowest choice for FFN shapes, 3.5 times slower than a 64-wide tile at M = 256 [step 03].

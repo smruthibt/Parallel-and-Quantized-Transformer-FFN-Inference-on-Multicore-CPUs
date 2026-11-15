@@ -86,7 +86,9 @@ M = 1, 8, 32, 64, 128 and 256 (decode to prefill), with 1 to 16 threads.
 Between processes of the same configuration the median varies by 0.1% to 10% (CV), the noisiest case being
 the 30 us, 16-thread INT8 decode (step 08). Between two jobs on the same node the cold-cache, multi-node
 numbers moved by up to 30-43% in a few configurations (step 12), while ratios inside one job were stable; the
-text states when a conclusion rests on a single job. Every experiment is a script that records the exact
+text states when a conclusion rests on a single job. The headline comparison (step 13) was run twice: the 24
+speedups of each machine agree to a median of 3.1% (rome, same node) and 1.7% (turin, different node of the
+same model). Every experiment is a script that records the exact
 commands and exit codes, the stdout and stderr of every run, a machine and source snapshot (including a hash
 of every source file) and the CSV it produced, in `results/<step>[-<partition>]/` (D-30, D-36); the figures
 are regenerated from those CSVs by `scripts/make_figures.py`.
