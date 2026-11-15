@@ -111,8 +111,33 @@ column block of the weights from DRAM; fine column tiles (`tiles`) read every we
   equal within 1-3%.
 - Placement alone is a smaller lever: interleaving the pages (`numactl`) helps 1.8x at M = 1; our block
   placement (each thread first-touches the weights it later reads, Section 3.6) gives 1.2-1.5x on its own
-  and does not match interleaving at M = 1. A transparent-huge-page explanation was tested and not
-  supported; the cause is open [D-60].
+  and does not match interleaving at M = 1. The page-level check below shows that this is not because
+  the weights are badly placed; the cause is still open [D-60, D-62].
+Where the pages really are (step 14, `move_pages(2)` query, medium layer 12, 16 threads, three processes per
+cell; Table 4.3). The share is the fraction of the packed-weight pages on the NUMA node of the thread that
+reads their column block at M = 1.
+
+| placement (rome) | pages local to the reader | notes |
+|---|---|---|
+| default first touch | 25% (all on node 0); 68-72% after a run of several seconds | automatic NUMA balancing migrates pages |
+| `numactl --interleave` | 12-38% | spread over the nodes, in coarse chunks (huge pages) |
+| block | 100%, every process, before and after timing | `MADV_NOHUGEPAGE` returns 0; balancing does not move them |
+| block, huge pages allowed | 57-75% | a 2 MB page cannot be split between threads' blocks |
+
+*Table 4.3: placement of the packed INT8 weights on rome* [step 14, D-62]. On turin (one node) every
+placement is 100% local.
+
+- Block placement does what it is meant to do, so the gap to interleaving at M = 1 (1.2x against 1.8x) is not
+  a placement failure of the weights. One untested candidate remains: the small arrays (scales, bias,
+  activations) stay on node 0 with block placement and are spread with interleaving.
+- Default first touch is partly repaired by automatic balancing (it is on on rome, off on turin) in runs of
+  seconds but not in the short timed runs, which is one source of the run-to-run drift of the default
+  numbers above.
+- The warm advantage of block placement on turin (13.7-13.9 us against 14.3-16.3 us for the default at M = 1)
+  cannot come from page placement, since every placement is 100% local there, and it disappears in longer runs;
+  we suspect cache state left by the thread that wrote each block (untested). These step 14 timings are warm
+  (the 4 MB weights fit in cache) and say nothing about DRAM behaviour.
+
 - Turin, one NUMA node, is the control: interleaving and block placement change nothing beyond noise, while
   tiles still help at M = 8 (0.116 to 0.064 ms), the same duplicate-read effect.
 - The FP32 variants are hurt more by first-touch placement than INT8 is (INT8's 8.4 MB stays in the L3
