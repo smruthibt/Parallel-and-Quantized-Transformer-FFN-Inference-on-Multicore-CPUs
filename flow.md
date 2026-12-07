@@ -29,9 +29,10 @@ calls, threads, entry/exit points or files updates this file in the same change.
 | `numa_pages_table.py` `main` | `scripts/numa_pages_table.py` | Step 14: page-level placement table from the `--page-report` logs (D-62) |
 | `arm_selection_table.py` `main` | `scripts/arm_selection_table.py` | Step 16: paired SDOT/SMMLA latency ratios per cell; fails on a missing or duplicate pair (D-64) |
 | `cold_followup_table.py` `main` | `scripts/cold_followup_table.py` | Steps 17-18: medians per flush mode × eviction-buffer placement × warm-up × weight placement, never pooled across them; fails on missing or duplicate evidence (D-65, D-66) |
+| `cold_protocol_compare.py` `main` | `scripts/cold_protocol_compare.py` | Step 19: best FP32 vs best INT8 (accurate recipe) per shape × eviction protocol × M, speedup with per-repeat range; never pools protocols; fails on missing/duplicate evidence, warm rows, another recipe (D-67) |
 | `test_bench_cli.py` `main` | `scripts/test_bench_cli.py` | `ffn_bench` CLI checks: both flush modes, mapped/local eviction (Linux), unchanged numerical error, CSV append and schema protection, invalid mode rejected |
-| `test_followup_tables.py` | `scripts/test_followup_tables.py` | unittest: the two follow-up table scripts reject missing/duplicate evidence and keep protocols separate |
-| `make_tables.sh` | `scripts/make_tables.sh` | Regenerate a step folder's tables from its CSVs (summarize.py, best_table.py; numa_pages_table.py, arm_selection_table.py, cold_followup_table.py when their inputs exist), log commands; stops at the first failing command (`set -e`) |
+| `test_followup_tables.py` | `scripts/test_followup_tables.py` | unittest: the three follow-up table scripts reject missing/duplicate evidence and keep protocols separate |
+| `make_tables.sh` | `scripts/make_tables.sh` | Regenerate a step folder's tables from its CSVs (summarize.py, best_table.py; numa_pages_table.py, arm_selection_table.py, cold_followup_table.py, cold_protocol_compare.py when their inputs exist), log commands; stops at the first failing command (`set -e`) |
 
 ## ARC runs (`scripts/arc/`)
 
@@ -197,7 +198,7 @@ perplexity.py     → --validate: read .ffnw/.ffna + C++ dumps → Int8MLP per c
 | | abort | `FFNRunner::run` called with M > max_tokens (programming error) |
 | `ffn_test` | 0 / 1 | all checks passed / at least one failed |
 | `ffn_accuracy`, `ffn_peak`, `ffn_membw` | 0 / 1 / 2 | success / cannot load or write data / bad command line |
-| step scripts | — | each `record` notes its command's exit code in `commands.txt` and returns it; steps 00-15 continue on failure, steps 16-18 (`set -e`) stop at the first failing command |
+| step scripts | — | each `record` notes its command's exit code in `commands.txt` and returns it; steps 00-15 continue on failure, steps 16-19 (`set -e`) stop at the first failing command |
 | `job.sbatch` | 1 | a step script failed, or a step 00 command failed; later steps are skipped |
 
 ## Files
@@ -223,7 +224,7 @@ perplexity.py     → --validate: read .ffnw/.ffna + C++ dumps → Int8MLP per c
 | `scripts/lib_record.sh`, `scripts/steps/*.sh` | Experiment recording (`BUILD`, `STEP_SUFFIX` from the environment) |
 | `scripts/arc/sync_to_arc.sh`, `fetch_results.sh`, `submit.sh`, `job.sbatch` | Running the steps on ARC (D-35–D-38) |
 | `scripts/summarize.py`, `scripts/best_table.py`, `scripts/best_vs_best.py`, `scripts/make_tables.sh` | CSV → tables (full; best per thread count; best FP32 vs best INT8; per-folder driver) |
-| `scripts/arm_selection_table.py`, `scripts/cold_followup_table.py` | Tables for steps 16 and 17-18 (D-64-D-66) |
+| `scripts/arm_selection_table.py`, `scripts/cold_followup_table.py`, `scripts/cold_protocol_compare.py` | Tables for steps 16, 17-18 and 19 (D-64-D-67) |
 | `scripts/test_bench_cli.py`, `scripts/test_followup_tables.py` | Regression checks for the eviction options and the follow-up tables |
 | `midterm_ref/` | Verbatim copy of the midterm GEMM project (reference only; only `tools/stream.c` is built, unchanged); `PROVENANCE.txt` |
 | `data/` | Exported GPT-2 data (not source); `data/acc_dumps/` INT8 outputs from step 10 |

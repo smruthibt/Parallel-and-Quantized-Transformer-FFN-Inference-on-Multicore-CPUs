@@ -88,6 +88,7 @@ ARC runs write `results/<step>-<partition>/` (see ARC above).
 | 16_arm_selection | Five paired processes per ARM kernel, alternating order, both model sizes and 1/8 threads; checks SDOT vs SMMLA before selecting the default |
 | 17_cold_followup | Real FFN write/read eviction, short/settled warm-up, stage timings and page reports across main/block/block_thp/interleaved placement |
 | 18_flush_placement | Isolate eviction-buffer placement from weight placement; original allocation, matching base-page mapping, and worker-local pages under both flush protocols |
+| 19_cold_protocol | Step 13's cold FP32 vs INT8 (accurate recipe) comparison repeated under write/read eviction with the original and worker-local eviction buffers, 3 processes each (`scripts/cold_protocol_compare.py`) |
 
 Tables for every step folder: `scripts/make_tables.sh results/<step>[-<partition>] ...`; roofline:
 `python3 scripts/roofline.py results/07_machine-<p> results/06_cold_cache-<p>/cold.csv`.
@@ -98,6 +99,7 @@ Follow-up commands (run timing experiments without simultaneous builds or benchm
 bash scripts/steps/16_arm_selection.sh       # Mac with both ARM kernels and exported weights
 scripts/arc/submit.sh "rome turin" 00_build_and_tests 17_cold_followup
 scripts/arc/submit.sh "rome turin" 00_build_and_tests 18_flush_placement
+scripts/arc/submit.sh "rome turin" 00_build_and_tests 19_cold_protocol
 python3 scripts/test_bench_cli.py build/ffn_bench
 python3 scripts/test_followup_tables.py
 ```

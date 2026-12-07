@@ -50,5 +50,6 @@ for dir in "$@"; do
   [[ $dir == *14_numa_pages* ]] && run "$dir/numa_pages_table.txt" python3 scripts/numa_pages_table.py "$dir"
   [[ -f $dir/arm_selection.csv ]] && run "$dir/arm_selection_table.txt" python3 scripts/arm_selection_table.py "$dir/arm_selection.csv"
   [[ -f $dir/cold_followup.csv ]] && run "$dir/cold_followup_table.txt" python3 scripts/cold_followup_table.py "$dir/cold_followup.csv"
+  [[ -f $dir/cold_protocol.csv ]] && run "$dir/cold_protocol_table.txt" python3 scripts/cold_protocol_compare.py "$dir/cold_protocol.csv"
   echo "tables written for $dir"
 done
