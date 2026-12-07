@@ -6,13 +6,13 @@
 
 | Regime | Binding limit | What INT8 changes | Measured gain |
 |---|---|---|---|
-| Decode, cold weights (M = 1) | DRAM bandwidth | a quarter of the bytes | 3.4-4.5x on both machines |
+| Decode, cold weights (M = 1) | DRAM bandwidth | a quarter of the bytes | 3.4-5.6x on rome under every eviction protocol; 1.7-3.8x on turin, depending on the protocol and the node |
 | Decode, warm weights | cache bandwidth and latency | a quarter of the bytes stay in cache | 1.9-7.3x; small only where both weight sets fit on chip (rome, small layer: 1.9x) |
-| Small batch (M = 8-64) | memory-bound by the roofline, but per-call overhead is a visible share | fewer bytes, fused epilogue | up to 8.8x on turin, 1.9-4.4x on rome |
-| Prefill (M = 256) | arithmetic throughput | faster multiply-add *if the ISA has one* | 3.4-4.3x with VNNI-512; 1.7-1.9x with AVX2 |
+| Small batch (M = 8-64) | memory-bound by the roofline, but per-call overhead is a visible share | fewer bytes, fused epilogue | up to 8.9x on turin, 1.9-4.6x on rome |
+| Prefill (M = 256) | arithmetic throughput | faster multiply-add *if the ISA has one* | 3.4-4.3x with VNNI-512; 1.6-1.9x with AVX2 |
 
-*Table 5.1: summary of Section 4.1 (accurate recipe, fair FP32 baseline; cold rows under the default
-eviction protocol, Section 2.4).*
+*Table 5.1: summary of Section 4.1 (accurate recipe, fair FP32 baseline; cold rows over both step 13 jobs and
+the four eviction protocols of step 19, Tables 4.1 and 4.2).*
 
 The same instruction set explains both ends. With VNNI-512 the integer multiply-add is 3.6 times the FP32 FMA
 rate, so prefill is faster by about that factor; with AVX2 the two rates are equal (1.0x), so prefill is faster
@@ -62,15 +62,17 @@ the slowest for FFN shapes. The benchmark's default quantisation recipe looked f
 31.6% perplexity. Cold-cache NUMA numbers moved by up to 30% between two jobs on the same node. The cold-cache
 protocol itself was the largest hidden variable: where the pages of the eviction buffer lived made rome's cold
 decode up to 2.7 times slower and reversed the ranking of two weight placements, and the buffer's page size
-changed turin's by 1.75 times. None of these is visible in a single warm-cache table; each was found by adding
-a control (a one-NUMA-node machine, a tuned opponent, a second recipe, a repeated job, a second eviction
-buffer).
+changed turin's by 1.75 times. Even the node mattered: under the same protocol, turin's cold decode speedup
+was 3.6x on two nodes and 2.5x on another of the same model. None of these is visible in a single warm-cache
+table; each was found by adding a control (a one-NUMA-node machine, a tuned opponent, a second recipe, a
+repeated job, a second eviction buffer, a third node).
 
 ## 5.5 Conclusion
 
-INT8 relieves memory bandwidth at decode, giving about the 4x byte ratio (3.4-4.5x) on both machines, and arithmetic
-throughput at prefill, giving 3.4-4.3x where the ISA has a fast INT8 multiply-add and 1.7-1.9x where it
-does not. Getting there needs a layout-aware kernel, a decomposition that reads each weight once, and a quantisation
-recipe chosen for quality; with those, the speed is also free of accuracy cost (+0.1% perplexity). Cold-cache
-measurements, finally, must name their eviction protocol: changing only where the eviction buffer lives moved
-rome's cold decode by 2.7 times.
+INT8 relieves memory bandwidth at decode, giving about the 4x byte ratio on the Zen 2 machine (3.4-5.6x under
+every eviction protocol) and 1.7-3.8x on Zen 5, where the 35-90 us call depends on the protocol and the node,
+and arithmetic throughput at prefill, giving 3.4-4.3x where the ISA has a fast INT8 multiply-add and 1.6-1.9x
+where it does not. Getting there needs a layout-aware kernel, a decomposition that reads each weight once, and
+a quantisation recipe chosen for quality; with those, the speed is also free of accuracy cost (+0.1%
+perplexity). Cold-cache measurements, finally, must name their eviction protocol: changing only where the
+eviction buffer lives moved rome's cold decode by 2.7 times.

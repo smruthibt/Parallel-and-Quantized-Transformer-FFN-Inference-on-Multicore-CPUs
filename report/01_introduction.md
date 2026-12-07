@@ -9,18 +9,21 @@
 We study INT8 against FP32 inference of the GPT-2 feed-forward block (FFN) on multicore CPUs, built on the
 FP32 GEMM work of the course midterm. On two 16-core AMD machines that differ in the INT8 multiply-add
 instruction (Zen 2 with AVX2, Zen 5 with AVX-512 VNNI) we measure, for token counts from 1 (decode) to 256
-(prefill), which hardware limit INT8 relieves. With cold weights, decode is bandwidth-bound and INT8 is 3.4-4.5 times faster than the best FP32, the ratio of the bytes moved; at prefill the gain is a compute result that
-depends on the instruction set: 3.4-4.3 times with VNNI-512, 1.7-1.9 times with AVX2, where INT8 and FP32
+(prefill), which hardware limit INT8 relieves. With cold weights, decode on the Zen 2 machine is bandwidth-
+bound and INT8 is 3.4-5.6 times faster than the best FP32, about the ratio of the bytes moved, under every
+cache-eviction protocol we tested; on Zen 5 the INT8 decode call takes only 35-90 microseconds and its gain,
+1.7-3.8 times, depends on how the caches were emptied and on the node. At prefill the gain is a compute result
+that depends on the instruction set: 3.4-4.3 times with VNNI-512, 1.6-1.9 times with AVX2, where INT8 and FP32
 multiply-adds run at the same rate. Reaching these numbers required redesigning the kernels (x86 broadcast
 layout, unsigned activations with compensation, 512-bit registers, one instance per row count: up to 3.2 times
 over a first kernel), splitting columns instead of rows so that each weight is read once (2.8-3.9 times when
 the weights are cold), and a fair, NUMA-aware FP32 baseline, which cut the apparent cold-decode gain on one
-machine from 6.8 to 3.4-4.1 times. A control on the cold-cache protocol itself showed that where the
-eviction buffer's pages live changes cold decode times by up to 2.7 times and reverses the ranking of two
-weight placements, so cold numbers must name their protocol; the cold ratios above use one protocol for both
-sides. The quantisation recipe decides quality, not speed: per-channel weights with
-asymmetric per-token activations cost +0.1% WikiText-2 perplexity at no speed penalty, while the common
-per-tensor activation scale costs +6.5% (GPT-2 medium) to +31.6% (GPT-2 small).
+machine from 6.8 to 3.4-4.1 times. A control on the cold-cache protocol itself showed that where the eviction
+buffer's pages live changes cold decode times by up to 2.7 times and reverses the ranking of two weight
+placements, so cold numbers must name their protocol; re-measured under four protocols, the speedups from 64
+tokens up change by at most 20%. The quantisation recipe decides quality, not speed: per-channel weights with
+asymmetric per-token activations cost +0.1% WikiText-2 perplexity at no speed penalty, while the common per-
+tensor activation scale costs +6.5% (GPT-2 medium) to +31.6% (GPT-2 small).
 
 ## 1. Introduction
 

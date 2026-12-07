@@ -18,15 +18,19 @@
 - **One node per partition, one job per number.** Cold-cache numbers on the multi-node machine moved by up
   to 30-43% between two jobs on the same node (7 of 80 rows by more than 10%), while the three processes
   inside one job agreed closely. Orderings and the 2-4x effects are stable; single-digit percentages are not
-  conclusions. A repeat of step 13 (rome on the same node, turin on a different one) reproduced the 24 headline speedups of
-  each machine to a median of 3.1% (rome) and 1.7% (turin), with a few points moving 13-32% (rome's medium
-  cold decode, turin's warm M = 8); a second rome node was not measured.
+  conclusions. A repeat of step 13 (rome on the same node, turin on a different one) reproduced the 24
+  headline speedups of each machine to a median of 3.1% (rome) and 1.7% (turin), with a few points moving
+  13-32% (rome's medium cold decode, turin's warm M = 8). On a third node each (step 19, default protocol)
+  rome's cold speedups agreed within 12%, but turin's cold decode fell from 3.6x to 2.5x: the INT8 call at
+  M = 1 takes 0.039-0.046 ms on the two step 13 nodes and 0.052-0.057 ms on the three other turin nodes
+  measured, with the same CPU model and the same FP32 time.
 - **The cold-cache protocol** touches 256 MB before each call. It also evicts the activations; it
   approximates a model whose layers stream through once per token and is not a full-model measurement. How
   it evicts matters (Section 4.4): dirty lines, the eviction buffer's NUMA placement and its page size change
-  cold times by up to 2.7x (rome) and 1.75x (turin). The cold INT8:FP32 ratios of Section 4.1 are for the
-  default protocol applied to both sides; FP32 was not re-measured under the controlled protocols, and the
-  controls ran in one job per machine without hardware counters.
+  cold times by up to 2.7x (rome) and 1.75x (turin). Step 19 re-measured both sides under four protocols in
+  one job per machine (Table 4.2): from M = 64 up the speedups change by at most 20%, rome's cold decode stays
+  at 4.0-4.9x, and turin's cold decode spans 1.7-3.8x. Some turin cold timings imply more than the measured
+  180 GB/s read ceiling (234-240 GB/s), so they may include cache hits. No hardware counters were collected.
 - **Microbenchmark peaks are upper bounds** (no loads, no epilogue), and the 1 GB read test is a lower bound
   of what the memory system delivers, so the DRAM roof is good to about 15%.
 - **The Apple machine is a development machine**: no thread pinning and background load. Its kernel
@@ -59,7 +63,8 @@ Still open:
 - Why the eviction buffer's placement (rome) and page size (turin) have such large effects. Remote
   write-backs of dirty lines and TLB state after the flush are plausible mechanisms, but no hardware
   counters were collected, so neither is claimed.
-- How the cold INT8:FP32 ratios change under the controlled protocol (FP32 was not re-measured).
+- Why turin's cold INT8 decode is 0.039-0.046 ms on two nodes and 0.052-0.057 ms on three others of the same
+  model while FP32 is the same, and whether part of the weights survives the eviction on that machine.
 - The source of the transient warm differences between placements on turin.
 
 ## 6.4 Future work
@@ -74,7 +79,6 @@ Still open:
    page), replacing `numactl --interleave`.
 4. **Other ISAs and sizes**: ARM server cores with SMMLA, AMX on recent Intel parts, larger models whose
    weights never fit in cache.
-5. **Cold baselines under the controlled protocol, with hardware counters**: re-measure the FP32 variants
-   with read eviction and a worker-local, base-page eviction buffer, so that the cold INT8:FP32 ratios are
-   known under it, and collect TLB and remote-memory counters to attribute the eviction effects of
-   Section 4.4.
+5. **Hardware counters for the cold protocol**: TLB, remote-memory and L3 counters to attribute the eviction
+   effects of Section 4.4, the node-to-node difference on turin, and whether some weights survive the
+   eviction there; and a cold protocol closer to a real model, which evicts a layer by running the others.

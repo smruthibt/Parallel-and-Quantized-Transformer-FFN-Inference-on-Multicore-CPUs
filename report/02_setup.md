@@ -76,7 +76,8 @@ M = 1, 8, 32, 64, 128 and 256 (decode to prefill), with 1 to 16 threads.
   thread, so its pages follow the process's placement policy. Both details turned out to matter
   (Section 4.4): `--flush-mode=read` (evict by reading) and `--flush-place=mapped|local` (a base-page
   eviction buffer, touched serially or by each evicting thread) control them (D-65, D-66). Unless stated
-  otherwise, cold numbers use the default protocol, for FP32 and INT8 alike.
+  otherwise, cold numbers use the default protocol, for FP32 and INT8 alike; step 19 repeats the cold
+  comparison under four protocols (Section 4.1, Table 4.2).
 - **Best configuration.** The speedups of Section 4 compare the fastest configuration of each side (any
   thread count, decomposition and tile size), so that neither side is held back by its tuning. For FP32 this
   includes the midterm kernel at several tile sizes, OpenBLAS, and, on the NUMA machine, interleaved pages

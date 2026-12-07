@@ -61,6 +61,7 @@ environment (`torch 2.15`, `transformers 5.23`); the SHA-256 of every exported f
 | 16 | paired re-check of SDOT against SMMLA on the M2 | 4.2 |
 | 17 | write against read eviction, short against settled warm-up | 4.4 |
 | 18 | eviction-buffer placement separated from weight placement | 4.3, 4.4, 6.3 |
+| 19 | cold FP32 vs INT8 under four eviction protocols | 4.1, 6.2 |
 
 On the cluster, one command submits a step to both machines and a table script regenerates its tables:
 

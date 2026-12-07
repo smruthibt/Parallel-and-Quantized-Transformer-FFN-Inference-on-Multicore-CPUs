@@ -27,26 +27,62 @@ machine to a median change of 3.1% (rome) and 1.7% (turin); 4 and 2 points move 
 largest being rome's medium-layer cold decode (4.1x to 3.4x at M = 1) and turin's warm M = 8 (5.1x to 6.7x)
 [step 13 repeat]. Where the text quotes a range it spans both jobs.
 
+**The cold columns under other eviction protocols.** Table 4.1's cold columns use the benchmark's default
+eviction protocol (Section 2.4), and Section 4.4 shows that the protocol changes INT8's cold time by up to
+2.7x. Step 19 therefore re-ran both sides under four protocols in one job per machine: write or read
+eviction, with the original eviction buffer (`main`, the default) or a worker-local base-page buffer
+(`local`); the same FP32 configurations as step 13, the accurate recipe, 16 threads, three processes per
+configuration (D-67).
+
+| medium layer, cold | rome write `main` | read `main` | write `local` | read `local` | turin write `main` | read `main` | write `local` | read `local` |
+|---|---|---|---|---|---|---|---|---|
+| M = 1 (decode) | 4.0x | 4.0x | 4.9x | 4.8x | 2.5x | 3.8x | 1.7x | 2.8x |
+| M = 8 | 4.0x | 3.7x | 4.1x | 4.3x | 6.5x | 6.7x | 2.6x | 3.8x |
+| M = 32 | 2.4x | 2.7x | 2.5x | 2.9x | 6.6x | 7.4x | 4.4x | 5.6x |
+| M = 64 | 2.6x | 2.6x | 2.6x | 2.8x | 8.9x | 8.6x | 7.8x | 7.9x |
+| M = 256 (prefill) | 1.7x | 1.6x | 1.6x | 1.6x | 4.1x | 3.9x | 3.9x | 3.7x |
+
+*Table 4.2: INT8 speedup over the best FP32 with cold weights, by eviction protocol; GPT-2 medium layer 12,
+16 threads, median of three processes* [step 19; one job per machine, rome node c20, turin node c2].
+
+- **Rome:** the default protocol reproduces Table 4.1 within 12% on a different node. FP32 does not react to
+  the protocol (0.94-0.99 ms at M = 1), while INT8 gains from the worker-local eviction buffer, so cold
+  decode rises from 4.0x to 4.8-4.9x (small layer: 4.0-5.6x). From M = 64 up the four protocols agree within
+  10%.
+- **Turin, M >= 64:** the protocol changes the speedup by at most 15% for the medium layer and 20% for the
+  small one, and by at most 10% at M = 256.
+- **Turin, M = 1-32:** the protocol changes the speedup by up to 2.5 times. The INT8 calls at M = 1-8 take
+  only 35-110 us, and a base-page eviction buffer slows them far more than FP32 (M = 8: INT8 0.053 to
+  0.112 ms, FP32 0.341 to 0.297 ms), the page-size effect of Section 4.4. Cold decode spans 1.7-3.8x (medium)
+  and 1.9-2.9x (small).
+- **Turin cold decode also depends on the node.** Under the default protocol INT8 at M = 1 took 0.039-0.046 ms
+  on the two nodes of step 13 (c27, c58) and 0.052-0.057 ms on the three nodes of every other turin job (c1,
+  c2, c4; steps 06 and 17-19), while FP32 took the same time (0.142 ms on c27, 0.144 ms on c2) [steps 06, 13,
+  17-19]. The
+  CPU model is the same and the cause was not identified. Table 4.1's 3.6x is therefore the high end; on
+  node c2 the same protocol gives 2.5x.
+- **Some turin cold timings exceed the measured DRAM read ceiling** of 180 GB/s (Table 2.2): FP32 at M = 1
+  moves 33.6 MB in 0.14 ms (234 GB/s) and INT8 under read eviction 8.4 MB in 0.035 ms (240 GB/s). Either part
+  of the weights survives the 256 MB eviction on this machine or the 1 GB read test understates short
+  transfers, so turin cold times at small M may include cache hits.
+
 Three regimes appear, and the hardware explains each:
 
-1. **Decode with cold weights (M = 1) is a byte-ratio result.** Both machines land close to 4x: rome 3.4-4.1x
-   (medium) and 4.4-4.5x (small), turin 3.4-3.6x, so 3.4-4.5x over both sizes and both jobs. Each weight is used once per call, the call is
-   limited by DRAM bandwidth, and INT8 moves a quarter of the bytes. On turin both sides run at the DRAM read
-   ceiling: the best FP32 streams 167-204 GB/s of weights and `opt_int8` 160 GB/s against a 180 GB/s ceiling
-   [step 06].
+1. **Decode with cold weights (M = 1) is a byte-ratio result on rome; on turin it depends on the protocol and
+   the node.** Each weight is used once per call and INT8 moves a quarter of the bytes. On rome both sides
+   move their weights at about the same rate (34 GB/s each at M = 1 under the default protocol, step 19), and
+   INT8 is 3.4-4.1x (medium) and 4.4-4.5x (small) faster over the two step 13 jobs, 4.0-4.9x and 4.0-5.6x over
+   the four protocols of step 19. On turin the INT8 decode call takes only 35-90 us (medium layer). In step 06
+   both sides ran close to the DRAM read ceiling (the best FP32 167-204 GB/s of weights, `opt_int8` 160 GB/s,
+   against 180 GB/s), and step 13 gave 3.4-3.6x, but over the protocols of step 19 the gain is 1.7-3.8x
+   (medium) and 1.9-2.9x (small).
 2. **Prefill (M = 256) is a compute result, and only where the ISA allows it.** Turin's VNNI-512 multiply-add
    is 3.6 times the FMA peak, and the measured speedup at M = 256 is 3.4-4.3x. Rome's AVX2 INT8 sequence has
-   exactly the FP32 FMA rate (Table 2.2), yet INT8 is still 1.7-1.9x faster there: the arithmetic is no
-   faster, so the gain comes from the four-times smaller weights and from register blocking.
+   exactly the FP32 FMA rate (Table 2.2), yet INT8 is still 1.6-1.9x faster there under every protocol: the
+   arithmetic is no faster, so the gain comes from the four-times smaller weights and from register blocking.
 3. **In between, per-call overhead dominates.** At M = 8-64 the roofline says the call is memory-bound, but
    a run takes only 30-300 us, and fork/join, quantisation and the epilogue cost a visible fraction; turin's
-   best ratios (up to 8.8x at M = 64) occur here.
-
-All cold numbers in this section use the benchmark's default eviction protocol (Section 2.4), for FP32 and
-INT8 alike. A later control (Section 4.4, steps 17-18) shows that the protocol itself changes INT8's cold
-decode time by up to 2.7x on rome and 1.75x on turin. FP32 was not re-measured under the controlled
-protocols, so the cold ratios above hold for the default protocol; how they change under another one was
-not measured.
+   best ratios (up to 8.9x at M = 64) occur here.
 
 The sensitivity of these numbers to the FP32 baseline is itself a result. With the default first-touch page
 placement, rome's cold decode looked like 6.8x (medium), more than the byte ratio, because the FP32 kernels run twice
@@ -92,7 +128,7 @@ The figure uses the step 06 data (default page placement) [step 07].
   measured values are 83-102 (93-113%) and 319-321 GOP/s (88-89%): both run at the DRAM limit, and INT8's
   four-times higher intensity is exactly its gain. This holds for the default protocol, whose eviction
   buffer is backed by huge pages (step 18); with a base-page eviction buffer the same INT8 call is 1.75x slower
-  (Section 4.4).
+  (Section 4.4), and Table 4.2 shows what that does to the speedup.
 - **Turin, M >= 64:** compute-bound; FP32 reaches 20-51% of the FMA-512 peak and INT8 30-49% of the VNNI-512
   peak for the whole FFN including GELU and requantisation (the INT8 GEMM alone reaches 61% of the
   single-core peak, Section 4.2).
@@ -120,7 +156,7 @@ column block of the weights from DRAM; fine column tiles (`tiles`) read every we
 | interleave + tiles | 0.325 | 0.383 | 1.003 | 3.829 |
 | first-touch by block + tiles | 0.423 | 0.514 | 1.056 | 3.785 |
 
-*Table 4.2: cold `opt_int8` on rome* [step 12; run-to-run drift between jobs up to 30%].
+*Table 4.3: cold `opt_int8` on rome* [step 12; run-to-run drift between jobs up to 30%].
 
 - The decomposition is the largest lever: tiles with interleaved or block-placed pages are 2.8-3.7x (M = 8)
   and 3.7-3.9x (M = 32) faster than the default. At M = 256 nothing changes, and with warm caches the placements are
@@ -132,7 +168,7 @@ column block of the weights from DRAM; fine column tiles (`tiles`) read every we
   shows that the ordering reverses once the eviction buffer is placed locally [D-60, D-62, D-66].
 
 Where the pages really are (step 14, `move_pages(2)` query, medium layer 12, 16 threads, three processes per
-cell; Table 4.3). The share is the fraction of the packed-weight pages on the NUMA node of the thread that
+cell; Table 4.4). The share is the fraction of the packed-weight pages on the NUMA node of the thread that
 reads their column block at M = 1.
 
 | placement (rome) | pages local to the reader | notes |
@@ -142,11 +178,11 @@ reads their column block at M = 1.
 | block | 100%, every process, before and after timing | `MADV_NOHUGEPAGE` returns 0; balancing does not move them |
 | block, huge pages allowed | 57-75% | a 2 MB page cannot be split between threads' blocks |
 
-*Table 4.3: placement of the packed INT8 weights on rome* [step 14, D-62]. On turin (one node) every
+*Table 4.4: placement of the packed INT8 weights on rome* [step 14, D-62]. On turin (one node) every
 placement is 100% local.
 
 - Block placement does what it is meant to do, so the gap to interleaving at M = 1 (1.2x against 1.8x) is not
-  a placement failure of the weights; Table 4.4 below shows where it comes from.
+  a placement failure of the weights; Table 4.5 below shows where it comes from.
 - Default first touch is partly repaired by automatic balancing (it is on on rome, off on turin) in runs of
   seconds but not in the short timed runs, which is one source of the run-to-run drift of the default
   numbers above.
@@ -181,7 +217,7 @@ allocation control), or as the same mapping with each evicting thread first-touc
 | block weights, read eviction | 0.181 | 0.179 | 0.102 |
 | interleaved weights, read eviction | 0.145 | 0.140 | 0.142 |
 
-*Table 4.4: cold `opt_int8` on rome by eviction protocol and eviction-buffer placement; GPT-2 medium layer 12,
+*Table 4.5: cold `opt_int8` on rome by eviction protocol and eviction-buffer placement; GPT-2 medium layer 12,
 16 threads, tiles, 1000 warm-up calls, 100 repetitions, median of three processes; warm: 0.032-0.033 ms*
 [step 18, one job].
 
@@ -205,9 +241,9 @@ allocation control), or as the same mapping with each evicting thread first-touc
   block weights, write eviction), as they should on one node, but the original buffer gives 0.054 ms. Its
   mapping had huge pages and the controls did not, so on turin the buffer's page size, not NUMA, changes the
   cold time by 1.75x. The mechanism (for instance TLB state after the flush) was not measured.
-- These controls ran in one job per machine without hardware counters, and FP32 was not re-measured under
-  them. The cold numbers elsewhere in Section 4 and in Figures 1, 2, 5 and 6 are kept as measured, under the
-  default protocol for both sides.
+- These controls ran in one job per machine without hardware counters. Step 19 re-measured FP32 and INT8
+  together under four of these protocols (Table 4.2); the other cold numbers in Section 4 and in Figures 1,
+  2, 5 and 6 are kept as measured, under the default protocol for both sides.
 
 ## 4.5 Ablations
 
@@ -242,7 +278,7 @@ FP32) is the cost that matters for use:
 | per-channel, symmetric per-token | +0.36% | +0.07% |
 | per-channel, asymmetric per-token (accurate recipe) | +0.12% | +0.08% |
 
-*Table 4.5: perplexity increase over FP32* [step 11] [check].
+*Table 4.6: perplexity increase over FP32* [step 11] [check].
 With per-channel weights and per-token scales an INT8 FFN costs almost nothing, and the larger model is
 1.5-5 times less sensitive in every configuration. Decode is per-token by construction, so decode runs in the
 good case. The accurate recipe has no speed price: its time relative to the default recipe has a median of

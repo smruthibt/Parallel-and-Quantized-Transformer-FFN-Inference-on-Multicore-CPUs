@@ -24,3 +24,4 @@ Figure captions to write when pasting the figures in: fig1 INT8 speedup with def
 fig2 NUMA placement x decomposition (step 12); fig3 perplexity by recipe (step 11); fig4 kernels (step 05);
 fig5 roofline (steps 06, 07); fig6 the fair comparison (step 13), which is the headline figure. The cold
 panels of fig1, fig2, fig5 and fig6 use the default cold-cache protocol (Section 2.4); say so in their captions.
+Table 4.2 (step 19) gives the cold speedups under the other protocols; fig6's turin cold decode is the high end.
