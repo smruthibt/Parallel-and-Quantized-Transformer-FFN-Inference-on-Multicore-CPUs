@@ -1,0 +1,25 @@
+# ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1,8 --threads=12 --reps=3 --warmup=3 --stages --flush=256 --flush-mode=read --flush-place=main --page-report --csv=results/19_cold_protocol-m2-smoke/cold_protocol.csv --variants=midterm_fp32 --tile=32 --label=fp32_first_r1
+# cpu            : Apple M2 Pro
+# cores          : 12 physical, 12 logical
+# core types     : 8 performance + 4 efficiency
+# caches (P-core): L1d 128 KiB, L2 16384 KiB (shared per cluster), line 128 B
+# compiler       : c++ (Apple LLVM 21.0.0 (clang-2100.1.1.101))
+# flags          : -O3 -march=native -std=c++17 -ffp-contract=fast -g -Wall -Wextra -Xpreprocessor -fopenmp -I/opt/homebrew/opt/libomp/include -DHAVE_OPENBLAS -I/opt/homebrew/opt/openblas/include -Iinclude -Ibuild
+# simd (compiled): neon dotprod i8mm 
+# int8 kernel    : auto -> neon_dot; x86 flavor: unavailable
+# midterm fp32   : neon 4x16 (port of the midterm AVX2 kernel)
+# openmp         : 202011, procs 12, max threads 12, schedule(runtime)=static
+# env            : OMP_NUM_THREADS=(unset) OMP_PROC_BIND=(unset) OMP_PLACES=(unset) OMP_SCHEDULE=(unset)
+# blas           : OpenBLAS 0.3.29 DYNAMIC_ARCH NO_AFFINITY USE_OPENMP neoversen1 MAX_THREADS=56
+# data           : data/gpt2/layer6.ffnw (d_model=768 d_ff=3072), activations: data/gpt2/layer6.ffna (256 tokens)
+# config         : w:per_channel a:sym/per_tensor kernel=neon_dot fuse=1 decomp=auto place=main midterm_tile=32 reps=3 warmup=3 flush=256MB flush_mode=read flush_place=main par_threshold=8192
+
+variant        kernel        M  thr  median_ms       p10       p90    cv%      tok/s    GOP/s  x_sfp32  relL2_fp32 relL2_torch
+midterm_fp32   4x16          1   12     0.4702    0.4555    0.5342   10.7       2127     20.1      nan   0.000e+00   4.562e-07
+                       stages(ms): gemm1=0.2382 bias_gelu=0.0045 gemm2=0.2268 bias2=0.0011
+midterm_fp32   4x16          8   12     0.6853    0.6774    0.7483    6.9      11673    110.2      nan   0.000e+00   8.955e-07
+                       stages(ms): gemm1=0.3322 bias_gelu=0.0400 gemm2=0.2996 bias2=0.0035
+#   flush buffer   268435456 B: page nodes unavailable
+# flush mapping huge pages: -1 kB
+
+# peak RSS (whole process): 278.9 MiB

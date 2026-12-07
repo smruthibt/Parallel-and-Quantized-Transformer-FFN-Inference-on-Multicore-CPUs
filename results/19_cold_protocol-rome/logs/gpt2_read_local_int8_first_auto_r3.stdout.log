@@ -1,0 +1,114 @@
+# ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1,8,32,64,128,256 --threads=16 --reps=20 --warmup=3 --stages --flush=256 --flush-mode=read --flush-place=local --page-report --csv=results/19_cold_protocol-rome/cold_protocol.csv --variants=opt_int8 --wq=per_channel --aq=asym --agran=per_token --decomp=auto --place=main --label=int8_first_r3
+# cpu            : AMD EPYC 7302P 16-Core Processor
+# cores          : 16 physical, 32 logical
+# caches (cpu0)  : L1d 32K  L2 512K  L3 16384K  
+# compiler       : g++ (12.4.0)
+# flags          : -O3 -march=native -mno-avxvnni -std=c++17 -ffp-contract=fast -g -Wall -Wextra -fopenmp -DHAVE_OPENBLAS -I/opt/ohpc/pub/libs/gnu12/openblas/0.3.21/include -Iinclude -Ibuild-rome
+# simd (compiled): avx2 fma 
+# int8 kernel    : auto -> x86_avx2; x86 flavor: x86 (2x4) = avx2 maddubs; x86_avx2 4x16 maddubs
+# midterm fp32   : avx2-fma 4x16 (midterm, unchanged)
+# openmp         : 201511, procs 16, max threads 16, schedule(runtime)=static
+# env            : OMP_NUM_THREADS=(unset) OMP_PROC_BIND=spread OMP_PLACES=cores OMP_SCHEDULE=(unset)
+# blas           : OpenBLAS 0.3.21 DYNAMIC_ARCH NO_AFFINITY USE_OPENMP Zen MAX_THREADS=256
+# data           : data/gpt2/layer6.ffnw (d_model=768 d_ff=3072), activations: data/gpt2/layer6.ffna (256 tokens)
+# config         : w:per_channel a:asym/per_token kernel=x86_avx2 fuse=1 decomp=auto place=main midterm_tile=64 reps=20 warmup=3 flush=256MB flush_mode=read flush_place=local par_threshold=8192
+
+variant        kernel        M  thr  median_ms       p10       p90    cv%      tok/s    GOP/s  x_sfp32  relL2_fp32 relL2_torch
+# placement after packing: place=main threads=16 numa_balancing=1 transparent_hugepage=[always] madvise never
+#   W1 packed: 2359296 B, 577 pages, huge pages in its mapping 2048 kB, madvise(NOHUGEPAGE) rc 1, madvise(DONTNEED) rc 1
+#     block thread cpu node  pages  pages per node           on the reader's node
+#         0      0   0    0     37  0:37                       100%
+#         1      1   1    0     37  0:37                       100%
+#         2      2   2    0     37  0:37                       100%
+#         3      3   3    0     37  0:37                       100%
+#         4      4   4    1     37  0:37                         0%
+#         5      5   5    1     37  0:37                         0%
+#         6      6   6    1     37  0:37                         0%
+#         7      7   7    1     37  0:37                         0%
+#         8      8   8    2     37  0:37                         0%
+#         9      9   9    2     37  0:37                         0%
+#        10     10  10    2     37  0:37                         0%
+#        11     11  11    2     37  0:37                         0%
+#        12     12  12    3     37  0:37                         0%
+#        13     13  13    3     37  0:37                         0%
+#        14     14  14    3     37  0:37                         0%
+#        15     15  15    3     37  0:37                         0%
+#     W1 packed: nodes {0:577}; 25% of the pages are on the node of the thread that reads their block
+#   W2 packed: 2359296 B, 577 pages, huge pages in its mapping 2048 kB, madvise(NOHUGEPAGE) rc 1, madvise(DONTNEED) rc 1
+#     block thread cpu node  pages  pages per node           on the reader's node
+#         0      0   0    0     49  0:49                       100%
+#         1      1   1    0     49  0:49                       100%
+#         2      2   2    0     49  0:49                       100%
+#         3      3   3    0     49  0:49                       100%
+#         4      4   4    1     49  0:49                         0%
+#         5      5   5    1     49  0:49                         0%
+#         6      6   6    1     49  0:49                         0%
+#         7      7   7    1     49  0:49                         0%
+#         8      8   8    2     49  0:49                         0%
+#         9      9   9    2     49  0:49                         0%
+#        10     10  10    2     49  0:49                         0%
+#        11     11  11    2     49  0:49                         0%
+#     W2 packed: nodes {0:577}; 33% of the pages are on the node of the thread that reads their block
+#   comp1                  0 B,     0 pages, nodes {}, untouched 0
+#   scale1             12288 B,     4 pages, nodes {0:4}, untouched 0
+#   bias1              12288 B,     4 pages, nodes {0:4}, untouched 0
+#   x quantised       196608 B,    49 pages, nodes {0:49}, untouched 0
+#   h quantised       786432 B,   193 pages, nodes {0:193}, untouched 0
+#   h fp32           3145728 B,   769 pages, nodes {0:769}, untouched 0
+opt_int8       x86_avx2      1   16     0.2347    0.2318    0.2387    1.5       4260     40.2      nan   5.181e-02   5.181e-02
+                       stages(ms): quant_x=0.0074 gemm1=0.1123 quant_h=0.0039 gemm2=0.1094
+opt_int8       x86_avx2      8   16     0.4333    0.4310    0.4366    0.8      18465    174.3      nan   4.764e-02   4.764e-02
+                       stages(ms): quant_x=0.0109 gemm1=0.2078 quant_h=0.0173 gemm2=0.1967
+opt_int8       x86_avx2     32   16     0.9751    0.9692    0.9868    0.9      32817    309.7      nan   4.867e-02   4.867e-02
+                       stages(ms): quant_x=0.0190 gemm1=0.4831 quant_h=0.0154 gemm2=0.4595
+opt_int8       x86_avx2     64   16     1.0258    1.0123    1.0474    1.5      62391    588.8      nan   4.947e-02   4.947e-02
+                       stages(ms): quant_x=0.0239 gemm1=0.5140 quant_h=0.0199 gemm2=0.4599
+opt_int8       x86_avx2    128   16     1.2945    1.2848    1.3064    1.0      98878    933.1      nan   4.804e-02   4.804e-02
+                       stages(ms): quant_x=0.0344 gemm1=0.6462 quant_h=0.0292 gemm2=0.5848
+opt_int8       x86_avx2    256   16     2.3200    2.2973    2.3493    0.9     110344   1041.3      nan   4.810e-02   4.810e-02
+                       stages(ms): quant_x=0.0553 gemm1=1.2637 quant_h=0.0488 gemm2=0.9546
+# placement after timing: place=main threads=16 numa_balancing=1 transparent_hugepage=[always] madvise never
+#   W1 packed: 2359296 B, 577 pages, huge pages in its mapping 2048 kB, madvise(NOHUGEPAGE) rc 1, madvise(DONTNEED) rc 1
+#     block thread cpu node  pages  pages per node           on the reader's node
+#         0      0   0    0     37  0:37                       100%
+#         1      1   1    0     37  0:37                       100%
+#         2      2   2    0     37  0:37                       100%
+#         3      3   3    0     37  0:37                       100%
+#         4      4   4    1     37  0:37                         0%
+#         5      5   5    1     37  0:37                         0%
+#         6      6   6    1     37  0:37                         0%
+#         7      7   7    1     37  0:37                         0%
+#         8      8   8    2     37  0:37                         0%
+#         9      9   9    2     37  0:37                         0%
+#        10     10  10    2     37  0:37                         0%
+#        11     11  11    2     37  0:37                         0%
+#        12     12  12    3     37  0:37                         0%
+#        13     13  13    3     37  0:37                         0%
+#        14     14  14    3     37  0:37                         0%
+#        15     15  15    3     37  0:37                         0%
+#     W1 packed: nodes {0:577}; 25% of the pages are on the node of the thread that reads their block
+#   W2 packed: 2359296 B, 577 pages, huge pages in its mapping 2048 kB, madvise(NOHUGEPAGE) rc 1, madvise(DONTNEED) rc 1
+#     block thread cpu node  pages  pages per node           on the reader's node
+#         0      0   0    0     49  0:49                       100%
+#         1      1   1    0     49  0:49                       100%
+#         2      2   2    0     49  0:49                       100%
+#         3      3   3    0     49  0:49                       100%
+#         4      4   4    1     49  0:49                         0%
+#         5      5   5    1     49  0:49                         0%
+#         6      6   6    1     49  0:49                         0%
+#         7      7   7    1     49  0:49                         0%
+#         8      8   8    2     49  0:49                         0%
+#         9      9   9    2     49  0:49                         0%
+#        10     10  10    2     49  0:49                         0%
+#        11     11  11    2     49  0:49                         0%
+#     W2 packed: nodes {0:577}; 33% of the pages are on the node of the thread that reads their block
+#   comp1                  0 B,     0 pages, nodes {}, untouched 0
+#   scale1             12288 B,     4 pages, nodes {0:4}, untouched 0
+#   bias1              12288 B,     4 pages, nodes {0:4}, untouched 0
+#   x quantised       196608 B,    49 pages, nodes {0:49}, untouched 0
+#   h quantised       786432 B,   193 pages, nodes {0:193}, untouched 0
+#   h fp32           3145728 B,   769 pages, nodes {0:769}, untouched 0
+#   flush buffer   268435456 B, 65536 pages, nodes {0:16384, 1:16384, 2:16384, 3:16384}, untouched 0
+# flush mapping huge pages: 0 kB
+
+# peak RSS (whole process): 295.7 MiB

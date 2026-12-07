@@ -1,0 +1,74 @@
+$ build/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8 --threads=12 --reps=3 --warmup=3 --stages --flush=256 --flush-mode=write --flush-place=main --page-report --csv=results/19_cold_protocol-m2-smoke/cold_protocol.csv --variants=parallel_fp32 --decomp=auto --label=fp32_first_r1
+  -> exit 0  [logs/gpt2_write_main_fp32_p_auto_first_r1.*.log]
+$ build/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8 --threads=12 --reps=3 --warmup=3 --stages --flush=256 --flush-mode=write --flush-place=main --page-report --csv=results/19_cold_protocol-m2-smoke/cold_protocol.csv --variants=parallel_fp32 --decomp=tiles --label=fp32_first_r1
+  -> exit 0  [logs/gpt2_write_main_fp32_p_tiles_first_r1.*.log]
+$ build/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8 --threads=12 --reps=3 --warmup=3 --stages --flush=256 --flush-mode=write --flush-place=main --page-report --csv=results/19_cold_protocol-m2-smoke/cold_protocol.csv --variants=midterm_fp32 --tile=32 --label=fp32_first_r1
+  -> exit 0  [logs/gpt2_write_main_fp32_m32_first_r1.*.log]
+$ build/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8 --threads=12 --reps=3 --warmup=3 --stages --flush=256 --flush-mode=write --flush-place=main --page-report --csv=results/19_cold_protocol-m2-smoke/cold_protocol.csv --variants=midterm_fp32 --tile=64 --label=fp32_first_r1
+  -> exit 0  [logs/gpt2_write_main_fp32_m64_first_r1.*.log]
+$ build/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8 --threads=12 --reps=3 --warmup=3 --stages --flush=256 --flush-mode=write --flush-place=main --page-report --csv=results/19_cold_protocol-m2-smoke/cold_protocol.csv --variants=openblas --decomp=auto --label=fp32_first_r1
+  -> exit 0  [logs/gpt2_write_main_fp32_blas_first_r1.*.log]
+$ build/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8 --threads=12 --reps=3 --warmup=3 --stages --flush=256 --flush-mode=write --flush-place=main --page-report --csv=results/19_cold_protocol-m2-smoke/cold_protocol.csv --variants=opt_int8 --wq=per_channel --aq=asym --agran=per_token --decomp=auto --place=main --label=int8_first_r1
+  -> exit 0  [logs/gpt2_write_main_int8_first_auto_r1.*.log]
+$ build/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8 --threads=12 --reps=3 --warmup=3 --stages --flush=256 --flush-mode=write --flush-place=main --page-report --csv=results/19_cold_protocol-m2-smoke/cold_protocol.csv --variants=opt_int8 --wq=per_channel --aq=asym --agran=per_token --decomp=tiles --place=main --label=int8_first_r1
+  -> exit 0  [logs/gpt2_write_main_int8_first_tiles_r1.*.log]
+$ build/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8 --threads=12 --reps=3 --warmup=3 --stages --flush=256 --flush-mode=write --flush-place=main --page-report --csv=results/19_cold_protocol-m2-smoke/cold_protocol.csv --variants=opt_int8 --wq=per_channel --aq=asym --agran=per_token --decomp=auto --place=block --label=int8_block_r1
+  -> exit 0  [logs/gpt2_write_main_int8_block_auto_r1.*.log]
+$ build/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8 --threads=12 --reps=3 --warmup=3 --stages --flush=256 --flush-mode=write --flush-place=main --page-report --csv=results/19_cold_protocol-m2-smoke/cold_protocol.csv --variants=opt_int8 --wq=per_channel --aq=asym --agran=per_token --decomp=tiles --place=block --label=int8_block_r1
+  -> exit 0  [logs/gpt2_write_main_int8_block_tiles_r1.*.log]
+$ build/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8 --threads=12 --reps=3 --warmup=3 --stages --flush=256 --flush-mode=read --flush-place=main --page-report --csv=results/19_cold_protocol-m2-smoke/cold_protocol.csv --variants=parallel_fp32 --decomp=auto --label=fp32_first_r1
+  -> exit 0  [logs/gpt2_read_main_fp32_p_auto_first_r1.*.log]
+$ build/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8 --threads=12 --reps=3 --warmup=3 --stages --flush=256 --flush-mode=read --flush-place=main --page-report --csv=results/19_cold_protocol-m2-smoke/cold_protocol.csv --variants=parallel_fp32 --decomp=tiles --label=fp32_first_r1
+  -> exit 0  [logs/gpt2_read_main_fp32_p_tiles_first_r1.*.log]
+$ build/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8 --threads=12 --reps=3 --warmup=3 --stages --flush=256 --flush-mode=read --flush-place=main --page-report --csv=results/19_cold_protocol-m2-smoke/cold_protocol.csv --variants=midterm_fp32 --tile=32 --label=fp32_first_r1
+  -> exit 0  [logs/gpt2_read_main_fp32_m32_first_r1.*.log]
+$ build/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8 --threads=12 --reps=3 --warmup=3 --stages --flush=256 --flush-mode=read --flush-place=main --page-report --csv=results/19_cold_protocol-m2-smoke/cold_protocol.csv --variants=midterm_fp32 --tile=64 --label=fp32_first_r1
+  -> exit 0  [logs/gpt2_read_main_fp32_m64_first_r1.*.log]
+$ build/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8 --threads=12 --reps=3 --warmup=3 --stages --flush=256 --flush-mode=read --flush-place=main --page-report --csv=results/19_cold_protocol-m2-smoke/cold_protocol.csv --variants=openblas --decomp=auto --label=fp32_first_r1
+  -> exit 0  [logs/gpt2_read_main_fp32_blas_first_r1.*.log]
+$ build/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8 --threads=12 --reps=3 --warmup=3 --stages --flush=256 --flush-mode=read --flush-place=main --page-report --csv=results/19_cold_protocol-m2-smoke/cold_protocol.csv --variants=opt_int8 --wq=per_channel --aq=asym --agran=per_token --decomp=auto --place=main --label=int8_first_r1
+  -> exit 0  [logs/gpt2_read_main_int8_first_auto_r1.*.log]
+$ build/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8 --threads=12 --reps=3 --warmup=3 --stages --flush=256 --flush-mode=read --flush-place=main --page-report --csv=results/19_cold_protocol-m2-smoke/cold_protocol.csv --variants=opt_int8 --wq=per_channel --aq=asym --agran=per_token --decomp=tiles --place=main --label=int8_first_r1
+  -> exit 0  [logs/gpt2_read_main_int8_first_tiles_r1.*.log]
+$ build/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8 --threads=12 --reps=3 --warmup=3 --stages --flush=256 --flush-mode=read --flush-place=main --page-report --csv=results/19_cold_protocol-m2-smoke/cold_protocol.csv --variants=opt_int8 --wq=per_channel --aq=asym --agran=per_token --decomp=auto --place=block --label=int8_block_r1
+  -> exit 0  [logs/gpt2_read_main_int8_block_auto_r1.*.log]
+$ build/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8 --threads=12 --reps=3 --warmup=3 --stages --flush=256 --flush-mode=read --flush-place=main --page-report --csv=results/19_cold_protocol-m2-smoke/cold_protocol.csv --variants=opt_int8 --wq=per_channel --aq=asym --agran=per_token --decomp=tiles --place=block --label=int8_block_r1
+  -> exit 0  [logs/gpt2_read_main_int8_block_tiles_r1.*.log]
+$ build/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8 --threads=12 --reps=3 --warmup=3 --stages --flush=256 --flush-mode=read --flush-place=main --page-report --csv=results/19_cold_protocol-m2-smoke/cold_protocol.csv --variants=parallel_fp32 --decomp=auto --label=fp32_first_r2
+  -> exit 0  [logs/gpt2_read_main_fp32_p_auto_first_r2.*.log]
+$ build/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8 --threads=12 --reps=3 --warmup=3 --stages --flush=256 --flush-mode=read --flush-place=main --page-report --csv=results/19_cold_protocol-m2-smoke/cold_protocol.csv --variants=parallel_fp32 --decomp=tiles --label=fp32_first_r2
+  -> exit 0  [logs/gpt2_read_main_fp32_p_tiles_first_r2.*.log]
+$ build/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8 --threads=12 --reps=3 --warmup=3 --stages --flush=256 --flush-mode=read --flush-place=main --page-report --csv=results/19_cold_protocol-m2-smoke/cold_protocol.csv --variants=midterm_fp32 --tile=32 --label=fp32_first_r2
+  -> exit 0  [logs/gpt2_read_main_fp32_m32_first_r2.*.log]
+$ build/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8 --threads=12 --reps=3 --warmup=3 --stages --flush=256 --flush-mode=read --flush-place=main --page-report --csv=results/19_cold_protocol-m2-smoke/cold_protocol.csv --variants=midterm_fp32 --tile=64 --label=fp32_first_r2
+  -> exit 0  [logs/gpt2_read_main_fp32_m64_first_r2.*.log]
+$ build/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8 --threads=12 --reps=3 --warmup=3 --stages --flush=256 --flush-mode=read --flush-place=main --page-report --csv=results/19_cold_protocol-m2-smoke/cold_protocol.csv --variants=openblas --decomp=auto --label=fp32_first_r2
+  -> exit 0  [logs/gpt2_read_main_fp32_blas_first_r2.*.log]
+$ build/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8 --threads=12 --reps=3 --warmup=3 --stages --flush=256 --flush-mode=read --flush-place=main --page-report --csv=results/19_cold_protocol-m2-smoke/cold_protocol.csv --variants=opt_int8 --wq=per_channel --aq=asym --agran=per_token --decomp=auto --place=main --label=int8_first_r2
+  -> exit 0  [logs/gpt2_read_main_int8_first_auto_r2.*.log]
+$ build/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8 --threads=12 --reps=3 --warmup=3 --stages --flush=256 --flush-mode=read --flush-place=main --page-report --csv=results/19_cold_protocol-m2-smoke/cold_protocol.csv --variants=opt_int8 --wq=per_channel --aq=asym --agran=per_token --decomp=tiles --place=main --label=int8_first_r2
+  -> exit 0  [logs/gpt2_read_main_int8_first_tiles_r2.*.log]
+$ build/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8 --threads=12 --reps=3 --warmup=3 --stages --flush=256 --flush-mode=read --flush-place=main --page-report --csv=results/19_cold_protocol-m2-smoke/cold_protocol.csv --variants=opt_int8 --wq=per_channel --aq=asym --agran=per_token --decomp=auto --place=block --label=int8_block_r2
+  -> exit 0  [logs/gpt2_read_main_int8_block_auto_r2.*.log]
+$ build/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8 --threads=12 --reps=3 --warmup=3 --stages --flush=256 --flush-mode=read --flush-place=main --page-report --csv=results/19_cold_protocol-m2-smoke/cold_protocol.csv --variants=opt_int8 --wq=per_channel --aq=asym --agran=per_token --decomp=tiles --place=block --label=int8_block_r2
+  -> exit 0  [logs/gpt2_read_main_int8_block_tiles_r2.*.log]
+$ build/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8 --threads=12 --reps=3 --warmup=3 --stages --flush=256 --flush-mode=write --flush-place=main --page-report --csv=results/19_cold_protocol-m2-smoke/cold_protocol.csv --variants=parallel_fp32 --decomp=auto --label=fp32_first_r2
+  -> exit 0  [logs/gpt2_write_main_fp32_p_auto_first_r2.*.log]
+$ build/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8 --threads=12 --reps=3 --warmup=3 --stages --flush=256 --flush-mode=write --flush-place=main --page-report --csv=results/19_cold_protocol-m2-smoke/cold_protocol.csv --variants=parallel_fp32 --decomp=tiles --label=fp32_first_r2
+  -> exit 0  [logs/gpt2_write_main_fp32_p_tiles_first_r2.*.log]
+$ build/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8 --threads=12 --reps=3 --warmup=3 --stages --flush=256 --flush-mode=write --flush-place=main --page-report --csv=results/19_cold_protocol-m2-smoke/cold_protocol.csv --variants=midterm_fp32 --tile=32 --label=fp32_first_r2
+  -> exit 0  [logs/gpt2_write_main_fp32_m32_first_r2.*.log]
+$ build/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8 --threads=12 --reps=3 --warmup=3 --stages --flush=256 --flush-mode=write --flush-place=main --page-report --csv=results/19_cold_protocol-m2-smoke/cold_protocol.csv --variants=midterm_fp32 --tile=64 --label=fp32_first_r2
+  -> exit 0  [logs/gpt2_write_main_fp32_m64_first_r2.*.log]
+$ build/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8 --threads=12 --reps=3 --warmup=3 --stages --flush=256 --flush-mode=write --flush-place=main --page-report --csv=results/19_cold_protocol-m2-smoke/cold_protocol.csv --variants=openblas --decomp=auto --label=fp32_first_r2
+  -> exit 0  [logs/gpt2_write_main_fp32_blas_first_r2.*.log]
+$ build/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8 --threads=12 --reps=3 --warmup=3 --stages --flush=256 --flush-mode=write --flush-place=main --page-report --csv=results/19_cold_protocol-m2-smoke/cold_protocol.csv --variants=opt_int8 --wq=per_channel --aq=asym --agran=per_token --decomp=auto --place=main --label=int8_first_r2
+  -> exit 0  [logs/gpt2_write_main_int8_first_auto_r2.*.log]
+$ build/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8 --threads=12 --reps=3 --warmup=3 --stages --flush=256 --flush-mode=write --flush-place=main --page-report --csv=results/19_cold_protocol-m2-smoke/cold_protocol.csv --variants=opt_int8 --wq=per_channel --aq=asym --agran=per_token --decomp=tiles --place=main --label=int8_first_r2
+  -> exit 0  [logs/gpt2_write_main_int8_first_tiles_r2.*.log]
+$ build/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8 --threads=12 --reps=3 --warmup=3 --stages --flush=256 --flush-mode=write --flush-place=main --page-report --csv=results/19_cold_protocol-m2-smoke/cold_protocol.csv --variants=opt_int8 --wq=per_channel --aq=asym --agran=per_token --decomp=auto --place=block --label=int8_block_r2
+  -> exit 0  [logs/gpt2_write_main_int8_block_auto_r2.*.log]
+$ build/ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1\,8 --threads=12 --reps=3 --warmup=3 --stages --flush=256 --flush-mode=write --flush-place=main --page-report --csv=results/19_cold_protocol-m2-smoke/cold_protocol.csv --variants=opt_int8 --wq=per_channel --aq=asym --agran=per_token --decomp=tiles --place=block --label=int8_block_r2
+  -> exit 0  [logs/gpt2_write_main_int8_block_tiles_r2.*.log]
+$ python3 scripts/cold_protocol_compare.py results/19_cold_protocol-m2-smoke/cold_protocol.csv --repeats=2
+  -> exit 0  [logs/table.*.log]

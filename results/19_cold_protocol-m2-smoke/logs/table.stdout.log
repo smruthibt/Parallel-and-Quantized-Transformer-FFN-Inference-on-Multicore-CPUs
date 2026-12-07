@@ -1,0 +1,20 @@
+Cold, best FP32 vs best INT8 (accurate recipe) per eviction protocol (flush_mode:flush_place).
+Median over 2 processes per configuration; speedup = FP32 / INT8; range = per-repeat speedups.
+
+== data/gpt2/layer6.ffnw, write:main
+   M   FP32 ms   INT8 ms  speedup         range   best FP32 | best INT8
+-----------------------------------------------------------------------
+   1    0.4278    0.1556     2.75   2.51-3.18     midterm_fp32 midterm first t12 tile64 | opt_int8 tiles first t12
+   8    0.7678    0.2448     3.14   3.05-3.24     midterm_fp32 midterm first t12 tile64 | opt_int8 tiles block t12
+
+== data/gpt2/layer6.ffnw, read:main
+   M   FP32 ms   INT8 ms  speedup         range   best FP32 | best INT8
+-----------------------------------------------------------------------
+   1    0.3838    0.1227     3.13   3.02-3.19     midterm_fp32 midterm first t12 tile64 | opt_int8 auto block t12
+   8    0.6957    0.2387     2.91   2.84-2.91     midterm_fp32 midterm first t12 tile32 | opt_int8 tiles first t12
+
+Speedup by protocol (FP32 / INT8):
+== data/gpt2/layer6.ffnw
+   M   write:main    read:main
+   1         2.75         3.13
+   8         3.14         2.91

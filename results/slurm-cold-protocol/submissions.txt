@@ -1,0 +1,2 @@
+2026-12-07 01:44:32  job 358276  $ sbatch --parsable --partition=rome --nodes=1 --ntasks=1 --exclusive --mem=0 --time=01:30:00 --job-name=ffn-rome --output=results/slurm/%x-%j.out --exclude=c33 scripts/arc/job.sbatch 00_build_and_tests 19_cold_protocol
+2026-12-07 01:44:32  job 358277  $ sbatch --parsable --partition=turin --nodes=1 --ntasks=1 --exclusive --mem=0 --time=01:30:00 --job-name=ffn-turin --output=results/slurm/%x-%j.out scripts/arc/job.sbatch 00_build_and_tests 19_cold_protocol

@@ -1,0 +1,1 @@
+$ python3 scripts/cold_protocol_compare.py results/19_cold_protocol-m2-smoke/cold_protocol.csv > results/19_cold_protocol-m2-smoke/cold_protocol_table.txt

@@ -1,0 +1,100 @@
+Cold, best FP32 vs best INT8 (accurate recipe) per eviction protocol (flush_mode:flush_place).
+Median over 3 processes per configuration; speedup = FP32 / INT8; range = per-repeat speedups.
+
+== data/gpt2-medium/layer12.ffnw, write:main
+   M   FP32 ms   INT8 ms  speedup         range   best FP32 | best INT8
+-----------------------------------------------------------------------
+   1    0.9726    0.2449     3.97   3.74-4.24     parallel_fp32 tiles il t16 | opt_int8 tiles il t16
+   8    1.1740    0.2972     3.95   3.45-4.10     midterm_fp32 midterm il t16 tile32 | opt_int8 tiles il t16
+  32    1.8424    0.7671     2.40   2.34-2.40     midterm_fp32 midterm il t16 tile32 | opt_int8 tiles il t16
+  64    3.0350    1.1538     2.63   2.62-2.66     midterm_fp32 midterm il t16 tile64 | opt_int8 tiles block t16
+ 128    3.9846    2.1163     1.88   1.86-1.91     openblas auto il t16 | opt_int8 tiles block t16
+ 256    6.3122    3.7502     1.68   1.67-1.71     openblas auto il t16 | opt_int8 tiles first t16
+
+== data/gpt2-medium/layer12.ffnw, read:main
+   M   FP32 ms   INT8 ms  speedup         range   best FP32 | best INT8
+-----------------------------------------------------------------------
+   1    0.9892    0.2481     3.99   3.69-5.14     parallel_fp32 tiles il t16 | opt_int8 tiles block t16
+   8    1.1250    0.3012     3.74   3.68-3.82     midterm_fp32 midterm il t16 tile32 | opt_int8 tiles block t16
+  32    1.7076    0.6359     2.69   2.63-2.71     midterm_fp32 midterm il t16 tile32 | opt_int8 tiles block t16
+  64    2.8311    1.0784     2.63   2.54-2.77     midterm_fp32 midterm il t16 tile32 | opt_int8 tiles il t16
+ 128    3.6734    2.0080     1.83   1.83-1.85     openblas auto il t16 | opt_int8 tiles first t16
+ 256    5.9298    3.6698     1.62   1.60-1.62     openblas auto il t16 | opt_int8 tiles first t16
+
+== data/gpt2-medium/layer12.ffnw, write:local
+   M   FP32 ms   INT8 ms  speedup         range   best FP32 | best INT8
+-----------------------------------------------------------------------
+   1    0.9449    0.1928     4.90   4.87-5.07     parallel_fp32 tiles il t16 | opt_int8 auto block t16
+   8    1.1592    0.2838     4.08   3.99-4.33     midterm_fp32 midterm il t16 tile32 | opt_int8 tiles block t16
+  32    1.8464    0.7399     2.50   2.45-2.78     midterm_fp32 midterm il t16 tile32 | opt_int8 tiles il t16
+  64    3.0212    1.1783     2.56   2.56-2.64     midterm_fp32 midterm il t16 tile64 | opt_int8 tiles block t16
+ 128    3.8642    2.1287     1.82   1.80-1.84     openblas auto il t16 | opt_int8 tiles il t16
+ 256    6.1402    3.7272     1.65   1.64-1.66     openblas auto il t16 | opt_int8 tiles il t16
+
+== data/gpt2-medium/layer12.ffnw, read:local
+   M   FP32 ms   INT8 ms  speedup         range   best FP32 | best INT8
+-----------------------------------------------------------------------
+   1    0.9844    0.2040     4.83   4.78-4.83     midterm_fp32 midterm il t16 tile32 | opt_int8 auto block t16
+   8    1.1336    0.2616     4.33   4.29-4.46     midterm_fp32 midterm il t16 tile32 | opt_int8 tiles block t16
+  32    1.7256    0.6008     2.87   2.87-2.91     midterm_fp32 midterm il t16 tile32 | opt_int8 tiles block t16
+  64    2.8874    1.0342     2.79   2.74-2.79     midterm_fp32 midterm il t16 tile32 | opt_int8 tiles il t16
+ 128    3.5686    1.9582     1.82   1.79-1.89     openblas auto il t16 | opt_int8 tiles il t16
+ 256    5.8920    3.6152     1.63   1.60-1.66     openblas auto il t16 | opt_int8 tiles il t16
+
+== data/gpt2/layer6.ffnw, write:main
+   M   FP32 ms   INT8 ms  speedup         range   best FP32 | best INT8
+-----------------------------------------------------------------------
+   1    0.6472    0.1553     4.17   4.21-4.25     parallel_fp32 tiles il t16 | opt_int8 tiles il t16
+   8    0.7547    0.2051     3.68   3.14-3.78     midterm_fp32 midterm il t16 tile32 | opt_int8 tiles il t16
+  32    1.2005    0.4966     2.42   2.08-2.45     midterm_fp32 midterm il t16 tile32 | opt_int8 tiles il t16
+  64    1.7091    0.7203     2.37   2.30-2.42     midterm_fp32 midterm il t16 tile64 | opt_int8 tiles block t16
+ 128    2.4954    1.2814     1.95   1.90-1.96     openblas auto il t16 | opt_int8 tiles block t16
+ 256    3.7904    2.2708     1.67   1.65-1.73     openblas auto il t16 | opt_int8 tiles block t16
+
+== data/gpt2/layer6.ffnw, read:main
+   M   FP32 ms   INT8 ms  speedup         range   best FP32 | best INT8
+-----------------------------------------------------------------------
+   1    0.6020    0.1522     3.95   3.95-4.30     parallel_fp32 tiles il t16 | opt_int8 auto il t16
+   8    0.7228    0.1960     3.69   3.60-3.71     midterm_fp32 midterm il t16 tile32 | opt_int8 tiles il t16
+  32    1.0796    0.3764     2.87   2.79-2.88     midterm_fp32 midterm il t16 tile64 | opt_int8 tiles il t16
+  64    1.6050    0.6542     2.45   2.40-2.47     midterm_fp32 midterm il t16 tile64 | opt_int8 tiles il t16
+ 128    2.1766    1.2099     1.80   1.79-1.92     openblas auto il t16 | opt_int8 tiles il t16
+ 256    3.4967    2.1971     1.59   1.55-1.65     openblas auto il t16 | opt_int8 auto first t16
+
+== data/gpt2/layer6.ffnw, write:local
+   M   FP32 ms   INT8 ms  speedup         range   best FP32 | best INT8
+-----------------------------------------------------------------------
+   1    0.5957    0.1296     4.60   4.60-4.91     midterm_fp32 midterm il t16 tile32 | opt_int8 auto block t16
+   8    0.7102    0.1990     3.57   3.52-3.79     midterm_fp32 midterm il t16 tile32 | opt_int8 tiles block t16
+  32    1.1847    0.4679     2.53   2.49-2.54     midterm_fp32 midterm il t16 tile32 | opt_int8 tiles block t16
+  64    1.7053    0.7429     2.30   2.23-2.37     midterm_fp32 midterm il t16 tile64 | opt_int8 tiles block t16
+ 128    2.3391    1.2512     1.87   1.87-1.93     openblas auto il t16 | opt_int8 auto il t16
+ 256    3.7023    2.2129     1.67   1.63-1.69     openblas auto il t16 | opt_int8 tiles il t16
+
+== data/gpt2/layer6.ffnw, read:local
+   M   FP32 ms   INT8 ms  speedup         range   best FP32 | best INT8
+-----------------------------------------------------------------------
+   1    0.6038    0.1075     5.62   5.45-6.66     midterm_fp32 midterm il t16 tile64 | opt_int8 tiles il t16
+   8    0.6884    0.1510     4.56   4.47-5.02     midterm_fp32 midterm il t16 tile32 | opt_int8 tiles il t16
+  32    1.0692    0.3555     3.01   2.99-2.99     midterm_fp32 midterm il t16 tile32 | opt_int8 tiles il t16
+  64    1.5787    0.6286     2.51   2.51-2.53     midterm_fp32 midterm il t16 tile64 | opt_int8 tiles il t16
+ 128    2.1423    1.1557     1.85   1.85-1.87     openblas auto il t16 | opt_int8 auto il t16
+ 256    3.4386    2.1788     1.58   1.57-1.62     openblas auto il t16 | opt_int8 auto il t16
+
+Speedup by protocol (FP32 / INT8):
+== data/gpt2-medium/layer12.ffnw
+   M   write:main    read:main  write:local   read:local
+   1         3.97         3.99         4.90         4.83
+   8         3.95         3.74         4.08         4.33
+  32         2.40         2.69         2.50         2.87
+  64         2.63         2.63         2.56         2.79
+ 128         1.88         1.83         1.82         1.82
+ 256         1.68         1.62         1.65         1.63
+== data/gpt2/layer6.ffnw
+   M   write:main    read:main  write:local   read:local
+   1         4.17         3.95         4.60         5.62
+   8         3.68         3.69         3.57         4.56
+  32         2.42         2.87         2.53         3.01
+  64         2.37         2.45         2.30         2.51
+ 128         1.95         1.80         1.87         1.85
+ 256         1.67         1.59         1.67         1.58

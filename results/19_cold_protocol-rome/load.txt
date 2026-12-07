@@ -1,0 +1,3 @@
+ 01:44:44 up 47 days, 15:20,  0 users,  load average: 0.82, 0.18, 0.06
+ 01:48:29 up 47 days, 15:23,  0 users,  load average: 11.14, 6.68, 2.77
+ 01:52:27 up 47 days, 15:27,  0 users,  load average: 12.86, 9.59, 4.81

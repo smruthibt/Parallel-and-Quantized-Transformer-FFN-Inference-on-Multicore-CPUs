@@ -1,0 +1,32 @@
+# ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1,8,32,64,128,256 --threads=16 --reps=20 --warmup=3 --stages --flush=256 --flush-mode=write --flush-place=main --page-report --csv=results/19_cold_protocol-rome/cold_protocol.csv --variants=parallel_fp32 --decomp=tiles --label=fp32_first_r2
+# cpu            : AMD EPYC 7302P 16-Core Processor
+# cores          : 16 physical, 32 logical
+# caches (cpu0)  : L1d 32K  L2 512K  L3 16384K  
+# compiler       : g++ (12.4.0)
+# flags          : -O3 -march=native -mno-avxvnni -std=c++17 -ffp-contract=fast -g -Wall -Wextra -fopenmp -DHAVE_OPENBLAS -I/opt/ohpc/pub/libs/gnu12/openblas/0.3.21/include -Iinclude -Ibuild-rome
+# simd (compiled): avx2 fma 
+# int8 kernel    : auto -> x86_avx2; x86 flavor: x86 (2x4) = avx2 maddubs; x86_avx2 4x16 maddubs
+# midterm fp32   : avx2-fma 4x16 (midterm, unchanged)
+# openmp         : 201511, procs 16, max threads 16, schedule(runtime)=static
+# env            : OMP_NUM_THREADS=(unset) OMP_PROC_BIND=spread OMP_PLACES=cores OMP_SCHEDULE=(unset)
+# blas           : OpenBLAS 0.3.21 DYNAMIC_ARCH NO_AFFINITY USE_OPENMP Zen MAX_THREADS=256
+# data           : data/gpt2-medium/layer12.ffnw (d_model=1024 d_ff=4096), activations: data/gpt2-medium/layer12.ffna (256 tokens)
+# config         : w:per_channel a:sym/per_tensor kernel=x86_avx2 fuse=1 decomp=tiles place=main midterm_tile=64 reps=20 warmup=3 flush=256MB flush_mode=write flush_place=main par_threshold=8192
+
+variant        kernel        M  thr  median_ms       p10       p90    cv%      tok/s    GOP/s  x_sfp32  relL2_fp32 relL2_torch
+parallel_fp32  -             1   16     2.3480    2.3287    2.3883    1.0        426      7.1      nan   0.000e+00   1.978e-06
+                       stages(ms): gemm1=1.2447 bias_gelu=0.0245 gemm2=1.0717 bias2=0.0039
+parallel_fp32  -             8   16     4.1313    4.1166    4.1802    1.1       1936     32.5      nan   0.000e+00   1.104e-06
+                       stages(ms): gemm1=1.6226 bias_gelu=0.0206 gemm2=2.4737 bias2=0.0086
+parallel_fp32  -            32   16     8.3535    7.7538    9.4129    9.6       3831     64.3      nan   0.000e+00   1.078e-06
+                       stages(ms): gemm1=2.9420 bias_gelu=0.0336 gemm2=5.2900 bias2=0.0116
+parallel_fp32  -            64   16    12.6181   12.5457   12.7046    0.5       5072     85.1      nan   0.000e+00   1.091e-06
+                       stages(ms): gemm1=4.1127 bias_gelu=0.0309 gemm2=8.4487 bias2=0.0104
+parallel_fp32  -           128   16    23.5369   22.0302   23.8929   10.5       5438     91.2      nan   0.000e+00   1.132e-06
+                       stages(ms): gemm1=8.6235 bias_gelu=0.0466 gemm2=14.8585 bias2=0.0133
+parallel_fp32  -           256   16    30.7845   30.4449   31.3195    1.1       8316    139.5      nan   0.000e+00   1.153e-06
+                       stages(ms): gemm1=10.5029 bias_gelu=0.0839 gemm2=20.1746 bias2=0.0192
+#   flush buffer   268435456 B, 65537 pages, nodes {0:16477, 1:16384, 2:15872, 3:16804}, untouched 0
+# flush mapping huge pages: 260096 kB
+
+# peak RSS (whole process): 303.1 MiB

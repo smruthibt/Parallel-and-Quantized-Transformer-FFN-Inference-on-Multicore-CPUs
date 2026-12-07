@@ -1,0 +1,6 @@
+Step 19 jobs, 2026-12-07 (America/New_York)
+Remote checkout: ~/Parallel_Project_cold_protocol_20261207; model data symlinked to ~/Parallel_Project/data.
+358276 (rome c20): 00_build_and_tests (3022 checks passed) + 19_cold_protocol, 12 min, 384 processes, all exit 0.
+358277 (turin c2): 00_build_and_tests (4366 and 3022 no-VNNI checks passed) + 19_cold_protocol, 6 min, 384 processes, all exit 0.
+Local copies: results/19_cold_protocol-{rome,turin}/, results/00_build_and_tests-cold-protocol-{rome,turin}/.
+Interpretation: decisions.md D-67.
