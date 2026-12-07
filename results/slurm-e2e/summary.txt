@@ -1,0 +1,14 @@
+Step 20 (second turin node) and step 21 jobs, 2026-12-07 (America/New_York)
+Remote checkout: ~/Parallel_Project_e2e_20261207; model data symlinked to ~/Parallel_Project/data.
+Python: python_setup.txt is the log of scripts/arc/setup_python.sh on the login node (venv, packages, Hugging Face
+downloads with sha256, offline load check), including the interrupted and failed passes and why (D-73).
+Node c2 pinned (NODELIST): c0, where the first step 20 ran, was taken by a 24-hour GPU-partition job.
+358371 (turin c2): 00_build_and_tests (4366 and 3022 no-VNNI checks passed) + 20_layer_cycle, 23 min, 672 processes,
+  all exit 0; then 21_e2e_gpt2 stopped at its first Python call (.venv/bin/python: No such file or directory: the
+  compute nodes have no /usr/bin/python3.12). Fixed by a uv-installed CPython 3.12.12 in the shared home.
+358450 (turin c2): 00_build_and_tests (4366 and 3022 checks passed) + 21_e2e_gpt2, 7 min, 20 commands, all exit 0;
+  its kernels and isolated prediction come from job 358371's step 20 on the same node.
+Local copies: results/20_layer_cycle-turin-c2/ (job 358371), results/21_e2e_gpt2-turin/ and
+  results/00_build_and_tests-e2e-turin/ (job 358450). Job 358371's step 00 folder and failed step 21 folder were
+  replaced on ARC by job 358450's (step_init moves them to .old-*); its .out file keeps their exit codes.
+Interpretation: decisions.md D-71 (step 20 on c2), D-70, D-72, D-73 (step 21).

@@ -1,0 +1,1865 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Parallel and Quantized Transformer FFN Inference on Multicore CPUs</title>
+<style>
+@page { size: Letter; margin: 2.0cm 2.1cm 2.2cm 2.1cm;
+        @bottom-center { content: counter(page); font: 9pt "Times New Roman", serif; color: #444; } }
+html { font: 10.5pt/1.38 "Times New Roman", Times, serif; color: #111; }
+body { max-width: 46em; margin: 0 auto; padding: 0 0.5em; }
+h1 { font-size: 18pt; text-align: center; margin: 0 0 0.3em; line-height: 1.2; }
+.byline { text-align: center; margin: 0 0 1.6em; }
+.byline p { margin: 0.1em 0; text-align: center; }
+h2 { font-size: 13.5pt; margin: 1.4em 0 0.45em; break-after: avoid; }
+h3 { font-size: 11.5pt; margin: 1.1em 0 0.35em; break-after: avoid; }
+p { margin: 0.45em 0; text-align: justify; hyphens: auto; }
+ul, ol { margin: 0.4em 0; padding-left: 1.6em; }
+li { margin: 0.18em 0; }
+code { font-family: Menlo, Consolas, monospace; font-size: 0.84em; }
+pre { font-size: 7.8pt; line-height: 1.3; background: #f5f5f3; padding: 0.55em 0.8em; border-radius: 3px;
+      white-space: pre-wrap; break-inside: avoid; }
+pre code { font-size: inherit; }
+blockquote { margin: 0.7em 1.5em; font-style: italic; }
+table { border-collapse: collapse; margin: 0.8em auto 0.3em; font-size: 8.8pt; line-height: 1.25;
+        break-inside: avoid; }
+th, td { border-top: 0.5pt solid #999; border-bottom: 0.5pt solid #999; padding: 0.2em 0.45em;
+         text-align: left; vertical-align: top; }
+thead th { border-top: 1pt solid #111; border-bottom: 0.8pt solid #111; }
+tbody tr:last-child td { border-bottom: 1pt solid #111; }
+p.figure { text-align: center; margin: 1em 0 0.2em; break-after: avoid; break-inside: avoid; }
+p.figure img { max-width: 100%; max-height: 8.6in; }
+p.caption { font-size: 9pt; line-height: 1.3; margin: 0.25em 0 1em; text-align: justify; }
+table + p.caption { break-before: avoid; }
+.references p { text-align: left; padding-left: 2.2em; text-indent: -2.2em; margin: 0.25em 0; font-size: 9.5pt; }
+a { color: inherit; text-decoration: none; }
+</style>
+</head>
+<body>
+<h1>Parallel and Quantized Transformer FFN Inference on Multicore CPUs</h1>
+<div class="byline">
+<p><strong>Smruthi Bangalore Thandava Murthy (sbangal6) and Vineeta Vishwas Bhujle (vbhujle)</strong></p>
+<p>CSC 548 Parallel Systems, Fall 2026, NC State University</p>
+</div>
+<h2>Abstract</h2>
+<p>We compare INT8 and FP32 inference for the feed-forward block (FFN) of GPT-2 on multicore CPUs. The work builds
+on the FP32 matrix multiplication from the course midterm. We use two 16-core AMD machines that differ in
+their INT8 instructions: Zen 2 with AVX2 and Zen 5 with AVX-512 VNNI. For calls from 1 token (decode) up to
+256 tokens (prefill), we ask which hardware limit INT8 relieves.</p>
+<p>Decode is limited by memory bandwidth. Benchmarks that flush the cache before every call give INT8 3.4-6.0
+times on Zen 2. On Zen 5 they give only 1.7-3.8 times, depending on the flush method and the node. Some of those
+Zen 5 timings are faster than the measured DRAM bandwidth allows, which suggests that part of the weights
+survives the flush. A second benchmark calls copies of one layer in turn and reads an attention-sized buffer
+between calls. It gives 4.5-5.8 times on both machines, at or above the ratio of the bytes moved. Prefill is limited by arithmetic, and there the gain depends on the instruction set. With VNNI-512, INT8 is
+3.4-4.3 times faster for one layer and 2.5-2.6 times faster with the layers cycled. With AVX2, where INT8 and
+FP32 multiply-adds run at the same rate, it is 1.6-1.9 times faster.</p>
+<p>Three changes were needed to reach these numbers. We redesigned the INT8 kernels, which gave up to 3.2 times
+over a first kernel. We split the weights into column tiles, so that fewer threads read the same
+weights. On Zen 2 with cold weights at 8-32 tokens, the tiles alone gave 1.8-2.9 times, and together with
+NUMA-aware page placement 2.8-3.9 times. And we gave FP32 a fair, NUMA-aware baseline, which cut the apparent
+cold-decode gain on Zen 2 from 6.8 to 3.4-4.1 times. We also found that the memory placement of the
+buffer used to flush the cache changes cold decode times by up to 2.7 times. Every cold measurement therefore
+has to say how the cache was flushed.</p>
+<p>We then called our kernels from GPT-2 small in PyTorch on one Zen 5 node. There the INT8 FFN is 3.2-3.5 times
+faster than our FP32 FFN, against 5.3 times in the layer-cycling benchmark on the same node. Each call costs
+about 0.02 ms more inside the model. Each generated token is 1.61-1.74 times faster than with stock PyTorch,
+but only 1.14-1.18 times faster than with our FP32 FFN, because that FFN is just 16-17% of a decode step.
+Amdahl's law predicts this within 8%. The FFN weights shrink from 216 to 55 MiB.</p>
+<p>The quantisation recipe decides accuracy, while its median effect on speed is under 2%. Per-channel weights with asymmetric per-token
+activations cost +0.1% WikiText-2 perplexity, both in our emulation and inside the model. A single scale for
+all activations costs +6.5% (GPT-2 medium) to +31.6% (GPT-2 small).</p>
+<h2>1. Introduction</h2>
+<p>Running a language model on a CPU involves two kinds of work. Generating one token (decode) multiplies a
+single row of activations by every weight matrix. Each weight is used once per call, so the call is limited
+by memory bandwidth. Processing a prompt (prefill) reuses each weight for many tokens, so it is limited by
+arithmetic throughput. Quantising weights and activations to 8-bit integers (INT8) is the standard way to
+speed up both [1, 2]. INT8 moves a quarter of the bytes. On hardware with integer dot-product
+instructions it also multiplies faster than floating point. Yet the benefit is usually reported as a single
+number. This project asks a more detailed question:</p>
+<blockquote>
+<p>For a transformer feed-forward block on a multicore CPU, <strong>which hardware limit does INT8 relieve at each
+token count? How must the kernel, the data layout and the parallel decomposition change to use it? What
+does it cost in accuracy? And how much of the gain reaches the whole model?</strong></p>
+</blockquote>
+<p>We study the FFN, the feed-forward network of the transformer [3]. It holds about two thirds of a
+GPT-2 block's parameters [4] and consists of two large matrix multiplications with a GELU in
+between. This is where weight traffic and arithmetic throughput matter most, and it is small enough to
+implement and analyse completely.</p>
+<p>The course midterm already optimised this kind of FP32 matrix multiplication, and we do not repeat that work.
+The midterm's optimised kernel, adapted to FFN shapes, and OpenBLAS serve as the FP32 baselines. The new work
+is everything specific to INT8: the quantisation scheme, the packed layouts and micro-kernels, the changes to
+the parallel decomposition, the roofline analysis and the accuracy evaluation. Finally, we call our kernels
+from a full GPT-2 model in PyTorch to see how much of the FFN's gain survives in the whole model.</p>
+<p><strong>Contributions.</strong></p>
+<ol>
+<li>A controlled comparison of FP32 and INT8 FFN inference on two 16-core cluster machines, plus an Apple
+laptop for the ARM kernels and the accuracy study. It covers seven variants, token counts from 1 to 256,
+and warm and cold caches. Both sides get the same tuning effort (Sections 3.1, 3.7, 4.1).</li>
+<li>A family of INT8 kernels for x86 (AVX2, and AVX-512 VNNI at 256 and 512 bits) and ARM (SDOT, SMMLA). We
+measure the effect of each design step (Sections 3.4, 4.2).</li>
+<li>A roofline analysis [5] built on measured ceilings instead of vendor figures. It shows that INT8
+relieves DRAM bandwidth at decode. It relieves multiply throughput at prefill only where the instruction
+set allows it (Sections 2.2, 4.3).</li>
+<li>Evidence that with cold weights on a machine with several NUMA nodes, the parallel decomposition matters as
+much as the arithmetic. An unfair FP32 baseline can overstate the INT8 gain by two thirds or more. The way a
+cold-cache benchmark flushes the cache can change cold times by up to 2.7 times and reverse the ranking of
+two weight placements (Sections 4.1, 4.4).</li>
+<li>A quality evaluation based on the FFN's output error and on WikiText-2 [6] perplexity. It shows
+that the quantisation recipe decides quality, while its median effect on speed is under 2% (Section 4.6).</li>
+<li>A layer-cycling benchmark that comes closer to the cache state of a decode step than a flush does. It calls
+copies of one layer in turn and reads a buffer the size of the attention weights between calls. On Zen 5 it
+gives a higher decode gain and a lower prefill gain than the flushing benchmarks (Section 4.7).</li>
+<li>An end-to-end GPT-2 measurement with our kernels called from PyTorch, through a C interface that shares
+PyTorch's OpenMP runtime. We report latency, memory and perplexity, and we check an Amdahl prediction against
+the measured whole-model speedup. The FFN speedup inside the model is lower than in either benchmark
+(Sections 3.8, 4.8).</li>
+</ol>
+<p><strong>Organisation.</strong> Section 2 describes the machines and how we measure. Section 3 covers the implementation and
+Section 4 the results. Section 5 discusses what the results mean in practice, Section 6 lists the limitations,
+and Section 7 explains how to reproduce everything.</p>
+<p><strong>Conventions.</strong> The text uses two kinds of tags that point into the code archive. A step tag such as
+&quot;[step 13]&quot; after a number names the experiment that measured it. Each step is a script
+<code>scripts/steps/NN_*.sh</code> with its recorded output in <code>results/NN_*/</code>, one folder per machine, and Section 7.4
+lists them all. A tag such as &quot;D-67&quot; names an entry in the decision log <code>decisions.md</code>. Each entry records a
+design choice, the alternatives we considered, the reason and the evidence. Speedups are FP32 time divided by
+INT8 time, and &quot;M&quot; is the number of tokens in one call.</p>
+<p><strong>Relation to the midterm.</strong> The midterm studied one FP32 matrix multiplication (GEMM). The FFN contains two of
+them. Our extension covers the FFN's shapes, which are rectangular and go down to a single row, and adds an INT8
+pipeline on top. The feedback on our proposal pointed out the overlap with the midterm, and we reshaped the
+project in response (D-01). The new contribution is the INT8 analysis, not a faster FP32 GEMM.</p>
+<h2>2. Experimental setup</h2>
+<h3>2.1 Machines</h3>
+<p>The final measurements ran on two exclusive nodes of the NC State ARC cluster. We chose them because they
+differ in exactly the two things this study is about: the INT8 multiply-add instruction and the memory
+system. A third machine, an Apple laptop, was used for development and for the accuracy experiments.
+Table 2.1 lists all three.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>rome (ARC)</th>
+<th>turin (ARC)</th>
+<th>Apple M2 Pro</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CPU</td>
+<td>AMD EPYC 7302P, Zen 2</td>
+<td>AMD EPYC 9115, Zen 5</td>
+<td>Apple M2 Pro</td>
+</tr>
+<tr>
+<td>Cores used</td>
+<td>16, one thread per core</td>
+<td>16, no SMT</td>
+<td>8 performance (+4 efficiency)</td>
+</tr>
+<tr>
+<td>INT8 multiply-add</td>
+<td>AVX2 <code>vpmaddubsw</code>+<code>vpmaddwd</code></td>
+<td>AVX-512 VNNI <code>vpdpbusd</code></td>
+<td>SDOT, SMMLA</td>
+</tr>
+<tr>
+<td>Max clock</td>
+<td>3.0 GHz</td>
+<td>4.1 GHz</td>
+<td>--</td>
+</tr>
+<tr>
+<td>L2 per core</td>
+<td>512 KB</td>
+<td>1 MB</td>
+<td>--</td>
+</tr>
+<tr>
+<td>L3</td>
+<td>8 x 16 MB (one per 2-core CCX)</td>
+<td>2 x 32 MB (one per 8-core CCD)</td>
+<td>24 MB SLC</td>
+</tr>
+<tr>
+<td>NUMA nodes</td>
+<td>4 (NPS4)</td>
+<td>1</td>
+<td>1</td>
+</tr>
+<tr>
+<td>Role</td>
+<td>AVX2, multi-node memory</td>
+<td>VNNI, single node</td>
+<td>development, accuracy</td>
+</tr>
+</tbody>
+</table>
+<p class="caption"><em>Table 2.1: Machines, as reported by <code>lscpu</code> in the <code>env.txt</code> of every step. Table 2.2 gives the measured
+ceilings.</em></p>
+<p>Rome has neither AVX-512 nor VNNI, so its INT8 multiply-accumulate runs at the same rate as FP32 FMA. Turin
+has VNNI-512, and the M2 has dot-product instructions. We use the cluster nodes exclusively
+(<code>--exclusive --mem=0</code>) and pin threads with <code>OMP_PLACES=cores OMP_PROC_BIND=spread</code>, as in the midterm (D-35).
+macOS cannot pin threads, so the Mac timings are development data only (D-28). The code is built on the compute
+node with GCC 12.4.0 and <code>-O3 -march=native -ffp-contract=fast</code>. It links against OpenBLAS 0.3.21
+[7] and libgomp (D-38). On turin, the assembler of that toolchain cannot encode AVX-VNNI. The
+256-bit <code>vpdpbusd</code> therefore runs in its AVX-512 encoding (<code>-mno-avxvnni</code>, D-41).</p>
+<h3>2.2 Measured machine ceilings</h3>
+<p>The roofline analysis in Section 4.3 uses ceilings we measured on each machine instead of vendor figures
+(D-49). We measured the peak rate of every multiply-accumulate form the kernels use, with loops that only touch
+registers (<code>ffn_peak</code>). We also measured read bandwidth as a function of working-set size (<code>ffn_membw</code>), ran the
+course's copy of the STREAM benchmark [8], and timed the OpenMP fork/join cost.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>rome</th>
+<th>turin</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>FP32 FMA peak, 16 cores</td>
+<td>827 GMAC/s (ymm)</td>
+<td>1831 GMAC/s (zmm)</td>
+</tr>
+<tr>
+<td>INT8 multiply-add peak, 16 cores</td>
+<td>813 GMAC/s (maddubs+madd)</td>
+<td>6599 GMAC/s (<code>vpdpbusd</code> zmm)</td>
+</tr>
+<tr>
+<td>INT8 : FP32 compute ratio</td>
+<td><strong>1.0x</strong></td>
+<td><strong>3.6x</strong> (3.8x per core)</td>
+</tr>
+<tr>
+<td>DRAM read bandwidth, 16 cores</td>
+<td>125 GB/s</td>
+<td>180 GB/s</td>
+</tr>
+<tr>
+<td>STREAM triad</td>
+<td>~100 GB/s</td>
+<td>~126 GB/s</td>
+</tr>
+<tr>
+<td>Aggregate L3 read bandwidth</td>
+<td>~1.05 TB/s</td>
+<td>1.2-1.5 TB/s</td>
+</tr>
+<tr>
+<td>OpenMP fork/join, 16 threads</td>
+<td>4.3 us</td>
+<td>2.7 us</td>
+</tr>
+</tbody>
+</table>
+<p class="caption"><em>Table 2.2: Ceilings measured in step 07.</em> The M2 Pro's performance cores reach 216 GMAC/s with SDOT and with
+SMMLA, against 50 GMAC/s for FP32 FMA. That is a ratio of 4.3x.</p>
+<p>The compute ratio is the key fact. It is 1.0x on Zen 2, 3.6x on Zen 5 and 4.3x on the M2. Any INT8 speedup
+beyond that ratio has to come from moving fewer bytes.</p>
+<h3>2.3 Workloads</h3>
+<p>The unit of work is one GPT-2 FFN (Section 3.1). We use layer 6 of GPT-2 small (768 x 3072, 18.9 MB in FP32,
+4.7 MB in INT8) and layer 12 of GPT-2 medium (1024 x 4096, 33.6 MB in FP32, 8.4 MB in INT8). These are the
+middle layers of the two models, and they also have the strongest activation outliers (D-40). The weights and
+the FFN inputs come from a PyTorch forward pass over a fixed public-domain text. We keep PyTorch's FFN output to
+check our results against (D-18, D-22). The token counts are M = 1, 8, 32, 64, 128 and 256, from decode to
+prefill, with 1 to 16 threads.</p>
+<p>Two later experiments go beyond a single layer. Layer cycling (step 20, Section 4.7) calls 12 or 24 copies of
+the same layer in turn. These are the numbers of blocks in GPT-2 small and medium. The end-to-end runs (step 21,
+Section 4.8) use the whole GPT-2 small model from Hugging Face transformers [9] on PyTorch
+[10]. They use prompts of 32 and 256 tokens from the WikiText-2 test split, and each prompt is followed
+by 64 generated tokens.</p>
+<h3>2.4 Measurement protocol</h3>
+<ul>
+<li><strong>Statistic.</strong> Every configuration runs 3 warm-up and 20 timed repetitions in one process. We report the
+median and also record p10, p90 and the coefficient of variation (D-21). Each variant runs in its own process
+(D-26).</li>
+<li><strong>What is timed.</strong> A call includes the dynamic quantisation of the activations, both GEMMs, the epilogues and
+the requantisation of the hidden activations. The one-time quantisation and packing of the weights is reported
+separately (D-07).</li>
+<li><strong>Warm and cold.</strong> &quot;Warm&quot; repeats the call back to back, so the weights stay in cache if they fit. &quot;Cold&quot;
+touches a 256 MB buffer on every core before each repetition. The buffer is larger than the last-level cache
+of every machine, so the weights must come from DRAM. This is meant to match a model whose layers stream
+through once per token (D-52). The flush also evicts the activations. We call the way the cache is emptied
+the <em>eviction protocol</em>. The default protocol writes one byte per cache line. This leaves dirty lines, and
+their write-back overlaps the timed call. Its buffer is also zeroed by the main thread, so its pages follow
+the process's placement policy. Both details turned out to matter (Section 4.4). Two options control them.
+<code>--flush-mode=read</code> evicts by reading instead of writing. <code>--flush-place=mapped|local</code> uses a buffer of base
+pages, touched by one thread or by each evicting thread (D-65, D-66). Unless we say otherwise, cold numbers
+use the default protocol for both FP32 and INT8. Step 19 repeats the cold comparison under four protocols
+(Section 4.1, Table 4.2).</li>
+<li><strong>Layer after layer.</strong> In a model, each layer's weights are evicted by running the other layers. Layer
+cycling builds L independent copies of the weights and calls them in turn. Each call is one sample. Before
+each call it can also read a separate 9 or 16 MB buffer with all threads, outside the timed region. That is
+the size of one block's FP32 attention weights in GPT-2 small or medium (D-71). It is still a benchmark.
+All copies are of one middle layer, and the read stands in for attention without computing it.</li>
+<li><strong>Best configuration.</strong> The speedups in Section 4 compare the fastest configuration of each side, over every
+thread count, decomposition and tile size. This way neither side is held back by poor tuning. For FP32 the
+candidates include the midterm kernel at several tile sizes, OpenBLAS, and interleaved pages on the NUMA
+machine (D-33, D-51, step 13).</li>
+<li><strong>Accuracy.</strong> We measure the quantisation error on all 256 captured tokens of six layers (step 10). We measure
+perplexity on the WikiText-2 test set [6], using non-overlapping 1024-token windows as in the
+evaluation of GPTQ [11]. For this, every block's FFN is replaced by an emulation of our C++ INT8
+pipeline, which we checked against the C++ outputs (step 11, D-56).</li>
+<li><strong>End to end.</strong> Each GPT-2 configuration runs in its own process. A process does 2 warm-up runs and 5 timed
+runs, each with one prompt call and 64 decode steps. We run three processes per configuration in alternating
+order and report the median over processes of each process's median. Every block's MLP is timed inside the
+same runs, so the FFN's share comes from the very runs it is compared with. Memory is the process's private
+resident memory (<code>RssAnon</code>) after setup and after the runs. Perplexity runs in separate processes over all
+1024-token windows of the WikiText-2 test set (D-70).</li>
+</ul>
+<h3>2.5 Variation and reproducibility</h3>
+<p>Between processes of the same configuration, the median varies by 0.1% to 10% (CV). The noisiest case is the
+30 us, 16-thread INT8 decode (step 08). Between two jobs on the same node, the cold-cache numbers on the
+multi-node machine moved by up to 30-43% in a few configurations (step 12). Ratios inside one job were stable,
+and the text says when a conclusion rests on a single job. We ran the headline comparison (step 13) twice. The 24
+speedups of each machine agree to a median of 3.1% on rome (same node) and 1.7% on turin (a different node of
+the same model).</p>
+<p>Every experiment is a script. It records the exact commands, their exit codes and the output of every run. It
+also saves a snapshot of the machine, a hash of every source file and the CSV the run produced. Everything goes
+into <code>results/&lt;step&gt;[-&lt;partition&gt;]/</code> (D-30, D-36). The figures are regenerated from
+those CSVs by <code>scripts/make_figures.py</code>.</p>
+<h2>3. Implementation</h2>
+<p>This section describes the code behind the measurements in Section 4. It is about 3,750 lines of C++17 with
+OpenMP, built with a plain Makefile (D-02). We first define what is computed. Then we explain how it is
+quantised, packed, multiplied and parallelised, and finally how we check it.</p>
+<h3>3.1 What is computed, and the variants compared</h3>
+<p>A GPT-2 feed-forward block computes <code>Y = GELU(X W1 + b1) W2 + b2</code>. Here <code>X</code> has shape <code>M x d_model</code>, <code>W1</code> is
+<code>d_model x d_ff</code> and <code>W2</code> is <code>d_ff x d_model</code>. <code>M</code> is the number of tokens in the call. It is 1 for decode and
+goes up to 256 for prefill in our runs. We use the FFN shapes of GPT-2 small (768 x 3072, layer 6) and GPT-2
+medium (1024 x 4096, layer 12). The weights and inputs are real. We exported them from the PyTorch models,
+together with the FFN inputs and outputs of a forward pass over a fixed text (D-18).</p>
+<p>Seven variants run the same block (D-04, D-23):</p>
+<table>
+<thead>
+<tr>
+<th>Variant</th>
+<th>What it is</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>serial_fp32</code>, <code>parallel_fp32</code></td>
+<td>one i-k-j loop template, FP32</td>
+</tr>
+<tr>
+<td><code>serial_int8</code>, <code>parallel_int8</code></td>
+<td>the <em>same</em> loop template on int8 with int32 accumulation</td>
+</tr>
+<tr>
+<td><code>midterm_fp32</code></td>
+<td>the course midterm's tiled, SIMD, OpenMP GEMM adapted to FFN shapes</td>
+</tr>
+<tr>
+<td><code>openblas</code></td>
+<td><code>cblas_sgemm</code> from OpenBLAS 0.3.21</td>
+</tr>
+<tr>
+<td><code>opt_int8</code></td>
+<td>packed weights, register-blocked SIMD micro-kernels, fused epilogue</td>
+</tr>
+</tbody>
+</table>
+<p>The two pairs that share a loop template act as a control. Comparing <code>parallel_fp32</code> with <code>parallel_int8</code> shows
+the effect of the data type alone, without any optimisation. The real comparison is <code>opt_int8</code> against
+<code>midterm_fp32</code> and OpenBLAS. We do not redo the FP32 optimisation. The midterm kernel and OpenBLAS are the FP32
+baselines (D-01).</p>
+<h3>3.2 Quantisation</h3>
+<p><strong>Weights</strong> are quantised once and symmetrically to int8 values in [-127, 127] (D-08). They use either one scale
+per output column (per-channel) or one scale for the whole tensor: <code>q = clamp(round(w / s), -127, 127)</code>. We leave
+the value -128 unused because the x86 sign trick (Section 3.4) cannot negate it.</p>
+<p><strong>Activations</strong> are quantised dynamically from each input's own range, inside the timed path (D-07). There are
+two options:</p>
+<ul>
+<li>Symmetric: <code>s = max|x| / 127</code> and <code>q = clamp(round(x / s), -127, 127)</code>.</li>
+<li>Asymmetric: <code>s = (max(x, 0) - min(x, 0)) / 255</code> and <code>q = clamp(round(x / s) + z, -128, 127)</code>. The zero point
+<code>z</code> makes 0 exactly representable [1] (D-10).</li>
+</ul>
+<p>The scale is either per tensor or per token. A GEMM then produces exact int32 sums, and an epilogue converts
+them back:</p>
+<pre><code>out[i, j] = act( s_x[i] * s_w[j] * ( acc[i, j] - z_x[i] * colsum[j] ) + bias[j] )
+</code></pre>
+<p>Here <code>colsum[j]</code> is the sum over k of the quantised weights in column j. It is computed once, together with the
+weights. For symmetric activations <code>z_x = 0</code>. The hidden activation <code>H = GELU(...)</code> is requantised before the
+second GEMM. One FFN call therefore has two quantisations, two integer GEMMs and two epilogues. Quantising,
+dequantising and requantising the activations is part of every INT8 timing. The one-time quantisation and
+packing of the weights is reported separately as <code>prep_ms</code>.</p>
+<p>We use two recipes in the evaluation. The <em>default</em> recipe uses per-channel weights and symmetric per-tensor
+activations. The first rounds of timing used it. The <em>accurate</em> recipe uses per-channel weights and asymmetric
+per-token activations. Section 4.6 shows why their quality differs, and step 13 shows that they run at the same
+speed.</p>
+<h3>3.3 Weight layout and packing</h3>
+<p>The FP32 and basic INT8 kernels keep the weights as exported, in <code>[K, N]</code> row-major order (D-03). The optimised
+INT8 kernels use a repacked copy, made once, just as high-performance GEMMs pack their operands [12]. The
+reason is that SIMD dot-product instructions sum along <code>K</code> in groups of 4 or 8 bytes. In the <code>[K, N]</code> layout
+that would need gathers (D-11). <code>K</code> is padded with zeros to a multiple of 32, and <code>N</code> to the kernel's column
+block. The activations are stored with the same padded <code>K</code>. There are two packed layouts:</p>
+<ul>
+<li><strong>Dot layout</strong>, used by the scalar kernel, NEON SDOT/SMMLA and the first x86 kernel. It stores <code>B^T</code>, so the <code>K</code>
+weights of each output column are contiguous. A kernel computes dot products and sums them horizontally at
+the end.</li>
+<li><strong>Broadcast layout</strong>, used by the redesigned x86 kernels (D-46). The weights are cut into panels of <code>NR</code>
+columns. Inside a panel, for every group of four <code>k</code> values (a &quot;k-quad&quot;), the four bytes of each column sit
+next to each other: <code>panel[k/4][column][k%4]</code>. One vector load then holds <code>vector_bytes / 4</code> columns, with four
+<code>k</code> values each.</li>
+</ul>
+<h3>3.4 INT8 micro-kernels</h3>
+<p>Each micro-kernel computes an <code>MR x NR</code> block of int32 accumulators over the whole padded <code>K</code>, while the block
+stays in registers. Table 3.1 lists the kernels with the x86 [13] and Arm [14] instructions they use.</p>
+<table>
+<thead>
+<tr>
+<th>Kernel</th>
+<th>Block</th>
+<th>Instruction</th>
+<th>Layout</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>scalar</code></td>
+<td>4x4</td>
+<td>compiler-vectorised dot product</td>
+<td>dot</td>
+</tr>
+<tr>
+<td><code>neon_dot</code></td>
+<td>4x4</td>
+<td>SDOT (<code>vdotq_s32</code>)</td>
+<td>dot</td>
+</tr>
+<tr>
+<td><code>neon_i8mm</code></td>
+<td>4x8</td>
+<td>SMMLA (<code>vmmlaq_s32</code>)</td>
+<td>dot, row pairs interleaved</td>
+</tr>
+<tr>
+<td><code>x86</code> (first kernel)</td>
+<td>2x4</td>
+<td><code>vpmaddubsw</code>+<code>vpmaddwd</code>, or 256-bit <code>vpdpbusd</code></td>
+<td>dot</td>
+</tr>
+<tr>
+<td><code>x86_avx2</code></td>
+<td>4x16</td>
+<td><code>vpmaddubsw</code>+<code>vpmaddwd</code></td>
+<td>broadcast</td>
+</tr>
+<tr>
+<td><code>x86_vnni256</code></td>
+<td>4x32</td>
+<td>256-bit <code>vpdpbusd</code></td>
+<td>broadcast</td>
+</tr>
+<tr>
+<td><code>x86_vnni512</code></td>
+<td>4x64</td>
+<td>512-bit <code>vpdpbusd</code></td>
+<td>broadcast</td>
+</tr>
+</tbody>
+</table>
+<p class="caption"><em>Table 3.1: The optimised INT8 kernels. <code>--kernel=auto</code> picks the widest one the build supports.</em></p>
+<p><strong>Signed times signed on x86.</strong> The x86 multiply-accumulate instructions multiply an <em>unsigned</em> byte by a
+<em>signed</em> byte. Our first kernels and <code>x86_avx2</code> form the signed product as <code>|a| * (b * sign(a))</code>. This is exact.
+Because <code>|a| &lt;= 128</code> and <code>|b| &lt;= 127</code>, every <code>vpmaddubsw</code> pair sum is at most 32512, which is below the int16
+saturation limit (D-13). The VNNI kernels use a cheaper route (D-46). They shift the activations to unsigned
+values with <code>a + 128 = a XOR 0x80</code>, applied to the broadcast 32-bit word. This works because</p>
+<pre><code>sum_k (a_k + 128) b_k  =  sum_k a_k b_k  +  128 * sum_k b_k
+</code></pre>
+<p>The packer stores <code>comp[j] = 128 * sum_k b[k, j]</code>, and the kernel subtracts it once per tile. This is exact in
+int32 for <code>K &lt; 66,000</code>. It also removes the per-row <code>abs</code> and per-pair <code>sign</code> instructions of the sign trick.
+<code>vpdpbusd</code> accumulates directly in int32, without an int16 intermediate, so the shift cannot saturate. On AVX2 it
+would saturate, which is why <code>x86_avx2</code> keeps the sign trick.</p>
+<p><strong>One kernel instance per row count.</strong> Each broadcast kernel is a template over the number of rows,
+<code>R = 1..4</code>. At M = 1 it does one row of work. A fixed 4-row kernel would instead process three rows of zero
+padding. For <code>R = 1</code> and <code>R = 2</code> the accumulators are replicated four and two times. This keeps at least 16 and
+8 independent dependency chains in flight. Section 4.2 measures what each of these steps gains.</p>
+<h3>3.5 Fused epilogue and vectorised GELU</h3>
+<p>The epilogue (dequantise, add the bias, apply GELU) runs on each micro-tile while it is still in registers. No
+<code>M x N</code> int32 buffer is written and read back (D-15). The fused path and the separate pass call the same per-row
+routine, so they give identical results. The option <code>--no-fuse</code> switches to the separate pass for the ablation
+in Section 4.5.</p>
+<p>GPT-2 uses the tanh form of GELU [15], <code>0.5 x (1 + tanh(sqrt(2/pi) (x + 0.044715 x^3)))</code>. Before we
+changed it, the scalar library <code>tanh</code> was the largest cost at large <code>M</code>. It took about 70% of the first GEMM's
+time inside <code>opt_int8</code> at M = 256 on one Zen 5 core. We now evaluate the function through the exact identity
+<code>0.5 (1 + tanh u) = 1 / (1 + exp(-2u))</code>. It uses a Cephes-style [16] <code>expf</code>, which is a polynomial plus
+an exponent built directly in the bit pattern, and one division. This version vectorises (D-45). Every
+multiply-add is an explicit <code>fma</code>, so the vector body and the scalar remainder round identically. The relative
+error against FP64 is at most about 1e-6 for <code>x &gt;= -3</code>. The scans for the activation range use integer max and
+min on the float bit patterns. This is exact and vectorises without <code>-ffast-math</code>. All variants use this code,
+so it does not favour FP32 or INT8.</p>
+<h3>3.6 Parallel decomposition</h3>
+<p>All threading uses OpenMP [17]. The output <code>C[M, N]</code> is cut into <code>tm x tn</code> tiles, and a <code>collapse(2)</code> loop
+hands them out (D-06, D-27). There are three decompositions:</p>
+<ul>
+<li><code>rows</code>: one full-width block of rows per thread. This gives no speedup at M = 1.</li>
+<li><code>tiles</code>: fine 2-D tiles, at most 16 rows tall and 512 columns wide, and at least four per thread.</li>
+<li><code>auto</code> (the default): first blocks of rows, at most one per thread, and then just enough column blocks to make
+the tile count a multiple of the thread count.</li>
+</ul>
+<p>The schedule is <code>static</code> unless <code>OMP_SCHEDULE</code> is set. Because <code>auto</code> splits rows first, at moderate <code>M</code> several
+threads share one column block of the weights and each reads it separately. Section 4.4 shows that, on a
+machine with several NUMA nodes and cold weights, this costs more than the arithmetic. It also shows that
+<code>tiles</code> reduces it. At M = 8 each column block then has one reader, and at M = 32 it has two.</p>
+<p>The element-wise stages (bias and GELU, quantise, dequantise) use <code>collapse(2)</code> over rows and 256-column chunks.
+This way M = 1 still runs in parallel. These stages only start threads above 8192 elements. That is about the
+break-even point for the measured fork/join cost of 2.7 us (turin) to 4.3 us (rome) at 16 threads (D-17).</p>
+<p>The option <code>--place=block</code> (D-60) makes each thread first-touch the column block of packed weights it will
+later read. Linux then places those pages on that thread's NUMA node [18]. The packed bytes are the same,
+and only the page placement changes. Section 4.4 shows that this helps only partly.</p>
+<h3>3.7 FP32 baselines</h3>
+<p><code>midterm_fp32</code> is the course midterm's <code>gemm_simd.c</code>, adapted to a rectangular <code>M x K x N</code> with <code>M</code> down to 1
+(D-23). It uses <code>tile^3</code> blocking, OpenMP over 2-D tiles of <code>C</code>, and a 4x16 FMA micro-kernel. We made three
+changes. We added separate leading dimensions. We zero each <code>C</code> tile before its <code>k</code> loop, because the FFN needs
+<code>C = A B</code> rather than <code>C += A B</code> (D-32). And we wrote a NEON port for the Apple machine (D-31). On x86 the
+midterm's intrinsics run as written.</p>
+<p>The tile size is a parameter. The midterm's own choice for rome (256) turns out to be the worst one for FFN
+shapes, so the baseline always uses the best tile from a sweep (D-33, D-51). OpenBLAS comes from the system
+module on ARC (D-38). Both baselines get the same tuning effort as <code>opt_int8</code>. The parallel variants also run
+with the <code>tiles</code> decomposition and, on the NUMA machine, with interleaved pages (Section 4.1, step 13). This
+makes sure the reported speedups do not come from a weak FP32 opponent.</p>
+<h3>3.8 Calling the kernels from PyTorch</h3>
+<p>To run our kernels inside GPT-2 (Section 4.8), we wrap one FFN layer in a plain C interface
+(<code>include/ffn_capi.h</code>). It provides <code>ffn_create</code>, <code>ffn_run</code> and <code>ffn_destroy</code>, plus queries for sizes,
+preparation time and the configuration. <code>make lib</code> builds it as a shared library from position-independent
+copies of the library objects. The benchmark executables therefore keep exactly the flags they were measured
+with (D-69). Python calls the library through <code>ctypes</code> (<code>scripts/native_ffn.py</code>). A small module replaces the MLP
+of each GPT-2 block. Attention, layer norms, embeddings and the LM head remain PyTorch's own.</p>
+<ul>
+<li><strong>One handle per layer.</strong> A handle copies the layer's FP32 weights. It takes its settings from one text
+string: variant, decomposition, tile size, quantisation recipe, weight placement and kernel. It can hold two
+paths, one for decode-sized calls and one for prompts, because the fastest kernel is different for each. INT8
+packs the weights once and serves both paths from the packed copy. It then frees its FP32 copy, because the
+packed path never reads it. PyTorch's own copy of the FFN weights is released once the handles exist.</li>
+<li><strong>Process-wide settings.</strong> The benchmark code keeps the decomposition, the midterm tile size and the weight
+placement in global variables. Each handle therefore stores its own values and sets them before every call.
+As a result, a handle is not safe to call from two threads at once. A model never does that.</li>
+<li><strong>One OpenMP runtime.</strong> PyTorch's package ships its own OpenMP runtime (<code>libomp</code> on macOS, GNU <code>libgomp</code> on
+Linux). Our library links to that copy instead of the compiler's. PyTorch's operators and our FFN then share
+one thread pool [17]. With two runtimes, two pools of 16 spinning workers would compete for the same 16
+cores. On macOS a second copy even aborts the process. GCC's <code>-fopenmp</code> adds the compiler's own <code>libgomp</code> at
+link time, whatever else is named. We therefore link the library without that flag (D-73). Step 21 checks the
+result. It traces the dynamic loader's symbol bindings, and every OpenMP symbol of our library must bind to
+one file. Each GPT-2 process also records the OpenMP runtimes it has loaded and its thread count.</li>
+<li><strong>Agreement with PyTorch.</strong> <code>native_ffn.py --check</code> runs layer 6 of GPT-2 small at M = 1, 8 and 256 with the
+configurations the model will use. It compares our FP32 FFN with PyTorch's MLP, with a tolerance of 1e-5
+relative L2. Only the GELU formula differs between the two. It compares our INT8 FFN with the INT8 emulation
+of step 11, with a tolerance of 5e-4. On turin the errors are 4.9e-7 to 1.5e-6 for FP32 and 3.6e-9 to 6.6e-8
+for INT8 [step 21].</li>
+</ul>
+<h3>3.9 Correctness</h3>
+<p>The tests (<code>ffn_test</code>) demand exact results wherever the arithmetic is exact (D-24):</p>
+<ul>
+<li>Every INT8 GEMM matches an int64 reference bit for bit. This covers the basic GEMM, every packed kernel,
+every decomposition, and thread counts of 1, 2, 3, 4, 7 and all cores. The test shapes include odd sizes,
+padding and several 64-column panels.</li>
+<li>The INT8 FFN output is bit-identical across kernels, fused and separate epilogues, and thread counts.</li>
+<li>Parallel FP32 is bit-identical to serial FP32. The midterm kernel is also bit-identical to it for several tile
+sizes. This relies on explicit FMA contraction (D-05).</li>
+<li>The vectorised GELU equals the scalar one bit for bit and agrees with FP64 to the error given above.</li>
+<li>Block-placed packing writes the same bytes as the default packing (D-60).</li>
+<li>The FFNs agree with a PyTorch reference on real GPT-2 layer data. FP32 is within 6e-7 relative L2, and INT8
+is within the quantisation error of the chosen recipe.</li>
+</ul>
+<p>On the ARC machines the final code passes with no compiler warnings. It runs 4366 checks on the VNNI machine and
+3022 on the AVX2 machine [<code>results/00_build_and_tests-flush-placement-*</code>]. To test both x86 dot-product paths on
+one machine, we also build and test the VNNI machine with VNNI disabled (D-37, 3022 checks).</p>
+<p>Script checks cover the measurement options and the tables. <code>scripts/test_bench_cli.py</code> runs both eviction modes
+and, on Linux, both controlled eviction buffers. It checks that they leave the numerical results unchanged, and
+that the benchmark never appends to a CSV with an older set of columns. <code>scripts/test_followup_tables.py</code> checks
+that the follow-up tables refuse missing or duplicate measurements and never mix different protocols. The
+end-to-end table refuses to run without the stock baseline. It also refuses unequal numbers of processes per
+configuration, and runs that differ in prompts, model or thread count.</p>
+<h3>3.10 Known limitations of the implementation</h3>
+<ul>
+<li>The <code>auto</code> kernel picks SDOT on the M2 Pro, where a paired re-check measured it to be faster (D-64, step 16).
+Other ARM CPUs keep the order based on the instruction set, with SMMLA first. We did not measure them.</li>
+<li>Only the packed weights are NUMA-aware. The FP32 and basic INT8 weights stay in <code>[K, N]</code> order, where a thread's
+column block is smaller than a page. They rely on <code>numactl --interleave</code> instead (D-60).</li>
+<li>Attention, layer norms and the LM head stay in FP32, and only the FFN is quantised. Inside GPT-2 these parts
+run as PyTorch's own operators, which we did not tune.</li>
+<li>Inside the model the FFN runs on first-touch pages, because <code>numactl --interleave</code> would apply to the whole
+Python process. OpenBLAS is left out there. Its own thread pool made PyTorch's prefill five times slower on the
+Mac (D-70).</li>
+</ul>
+<h2>4. Results</h2>
+<h3>4.1 How much faster is INT8, and why it depends on the token count</h3>
+<p>Figure 1 compares <code>opt_int8</code> with the best FP32 configuration (step 13). INT8 uses the accurate quantisation
+recipe. The FP32 variants get interleaved pages, so that NUMA placement does not hold them back (Section 2.4).
+Table 4.1 gives the speedups for GPT-2 medium. The small layer follows the same pattern.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>rome warm</th>
+<th>rome cold</th>
+<th>turin warm</th>
+<th>turin cold</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>M = 1 (decode)</td>
+<td>7.3x</td>
+<td>4.1x</td>
+<td>6.7x</td>
+<td>3.6x</td>
+</tr>
+<tr>
+<td>M = 8</td>
+<td>4.4x</td>
+<td>4.2x</td>
+<td>5.1x</td>
+<td>6.0x</td>
+</tr>
+<tr>
+<td>M = 32</td>
+<td>3.7x</td>
+<td>2.7x</td>
+<td>7.3x</td>
+<td>6.8x</td>
+</tr>
+<tr>
+<td>M = 64</td>
+<td>3.2x</td>
+<td>2.6x</td>
+<td>8.7x</td>
+<td>8.8x</td>
+</tr>
+<tr>
+<td>M = 256 (prefill)</td>
+<td>1.9x</td>
+<td>1.7x</td>
+<td>4.3x</td>
+<td>3.4x</td>
+</tr>
+</tbody>
+</table>
+<p class="caption"><em>Table 4.1: INT8 speedup over the best FP32 for GPT-2 medium layer 12. Each side uses its best of 4, 8 and 16
+threads. That is 16 threads in every cell except turin's warm FP32 at M = 64, which is fastest with 8.</em>
+[step 13, first job]</p>
+<p>For GPT-2 small, rome gives 1.9x warm and 4.4x cold at M = 1, and 1.8x at M = 256. Turin gives 3.7x warm and
+3.4x cold at M = 1, and 3.4-3.7x at M = 256 [step 13, small].</p>
+<p class="figure"><img src="../figures/fig6_fair_comparison.png" alt="INT8 speedup over a fair FP32 baseline by token count" /></p>
+<p class="caption"><em>Figure 1: INT8 speedup over the best FP32 configuration by tokens per call, warm (blue) and cold (orange).
+GPT-2 small is on top and GPT-2 medium at the bottom, rome on the left and turin on the right. FP32 runs on
+interleaved pages. Dark lines show INT8 with the accurate recipe and light lines with the default recipe. Each
+point is the best of 4, 8 and 16 threads. At each end the larger value is labelled above and the smaller below,
+or their mean is shown when the two are within 11%. The cold points use the default eviction protocol
+(Section 2.4), and Table 4.2 gives the cold speedups under three others. Turin's cold decode here (3.6x,
+medium) is at the high end of the 1.7-3.8x we measured over protocols and nodes. With copies of the layer run in
+turn, turin's decode speedup is 4.5-5.4x (Section 4.7). Inside GPT-2 small the FFN speedup is 3.2-3.5x
+(Section 4.8).</em> [step 13, first job]</p>
+<p>We repeated this job once, with rome on the same node and turin on a different node. The 24 headline points of
+each machine changed by a median of 3.1% (rome) and 1.7% (turin). Four rome points and two turin points moved
+by more than 10%. The largest changes were rome's medium-layer cold decode (4.1x to 3.4x at M = 1) and turin's
+warm M = 8 (5.1x to 6.7x) [step 13 repeat]. Where the text gives a range, it covers both jobs.</p>
+<p><strong>The cold columns under other eviction protocols.</strong> The cold columns of Table 4.1 use the benchmark's default
+eviction protocol (Section 2.4). Section 4.4 shows that the protocol can change INT8's cold time by up to 2.7x.
+Step 19 therefore re-ran both sides under four protocols, in one job per machine (D-67). The protocols evict
+either by writing or by reading. They use either the original eviction buffer (<code>main</code>, the default) or a buffer
+of base pages that each worker thread touches itself (<code>local</code>). The FP32 configurations are those of step 13,
+INT8 uses the accurate recipe, and both sides use 16 threads and three processes per configuration.</p>
+<table>
+<thead>
+<tr>
+<th>medium layer, cold</th>
+<th>rome write <code>main</code></th>
+<th>read <code>main</code></th>
+<th>write <code>local</code></th>
+<th>read <code>local</code></th>
+<th>turin write <code>main</code></th>
+<th>read <code>main</code></th>
+<th>write <code>local</code></th>
+<th>read <code>local</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>M = 1 (decode)</td>
+<td>4.0x</td>
+<td>4.0x</td>
+<td>4.9x</td>
+<td>4.8x</td>
+<td>2.5x</td>
+<td>3.8x</td>
+<td>1.7x</td>
+<td>2.8x</td>
+</tr>
+<tr>
+<td>M = 8</td>
+<td>4.0x</td>
+<td>3.7x</td>
+<td>4.1x</td>
+<td>4.3x</td>
+<td>6.5x</td>
+<td>6.7x</td>
+<td>2.6x</td>
+<td>3.8x</td>
+</tr>
+<tr>
+<td>M = 32</td>
+<td>2.4x</td>
+<td>2.7x</td>
+<td>2.5x</td>
+<td>2.9x</td>
+<td>6.6x</td>
+<td>7.4x</td>
+<td>4.4x</td>
+<td>5.6x</td>
+</tr>
+<tr>
+<td>M = 64</td>
+<td>2.6x</td>
+<td>2.6x</td>
+<td>2.6x</td>
+<td>2.8x</td>
+<td>8.9x</td>
+<td>8.6x</td>
+<td>7.8x</td>
+<td>7.9x</td>
+</tr>
+<tr>
+<td>M = 256 (prefill)</td>
+<td>1.7x</td>
+<td>1.6x</td>
+<td>1.6x</td>
+<td>1.6x</td>
+<td>4.1x</td>
+<td>3.9x</td>
+<td>3.9x</td>
+<td>3.7x</td>
+</tr>
+</tbody>
+</table>
+<p class="caption"><em>Table 4.2: INT8 speedup over the best FP32 with cold weights, by eviction protocol. GPT-2 medium layer 12,
+16 threads, median of three processes.</em> [step 19, one job per machine, rome node c20, turin node c2]</p>
+<ul>
+<li><strong>Rome:</strong> On a different node, the default protocol reproduces Table 4.1 within 12%. FP32 does not react to
+the protocol (0.94-0.99 ms at M = 1). INT8 does gain from the worker-local eviction buffer, so cold decode
+rises from 4.0x to 4.8-4.9x (4.0-5.6x for the small layer). From M = 64 up, the four protocols agree within
+10%.</li>
+<li><strong>Turin, M &gt;= 64:</strong> The protocol changes the speedup by at most 15% for the medium layer and 20% for the small
+one. At M = 256 it changes it by at most 10%.</li>
+<li><strong>Turin, M = 1-32:</strong> Here the protocol changes the speedup by up to 2.5 times. The INT8 calls at M = 1-8 take
+only 35-110 us. A base-page eviction buffer slows them down far more than FP32. At M = 8, INT8 goes from 0.053
+to 0.112 ms, while FP32 goes from 0.341 to 0.297 ms. This is the page-size effect of Section 4.4. Cold decode
+spans 1.7-3.8x (medium) and 1.9-2.9x (small). Section 4.7 shows that all four give a lower decode speedup on
+turin than layer cycling does.</li>
+<li><strong>Turin cold decode also depends on the node.</strong> Under the default protocol, INT8 at M = 1 took 0.039-0.046 ms
+on the two nodes of step 13 (c27, c58). On the three nodes of every other turin job (c1, c2, c4, in steps 06
+and 17-19) it took 0.052-0.057 ms. FP32 took the same time on both (0.142 ms on c27, 0.144 ms on c2) [steps
+06, 13, 17-19]. The CPU model is the same, and we did not find the cause. Table 4.1's 3.6x is therefore the
+high end. On node c2 the same protocol gives 2.5x.</li>
+<li><strong>Some turin cold timings exceed the measured DRAM read ceiling</strong> of 180 GB/s (Table 2.2). FP32 at M = 1 moves
+33.6 MB in 0.14 ms (234 GB/s), and INT8 under read eviction moves 8.4 MB in 0.035 ms (240 GB/s). Either part
+of the weights survives the 256 MB eviction on this machine, or the 1 GB read test understates short
+transfers. So turin's cold times at small M may include cache hits. Step 20 fits the first explanation, because
+with the layers run in turn FP32 reads its weights at 121-137 GB/s (Section 4.7). We did not count cache
+hits, so this remains an inference from timings.</li>
+</ul>
+<p>Three regimes appear, and the hardware explains each one:</p>
+<ol>
+<li><strong>Decode with cold weights (M = 1) follows the byte ratio.</strong> Each weight is used once per call, and INT8
+moves a quarter of the bytes. On rome both sides read their weights at about the same rate, 34 GB/s each at
+M = 1 under the default protocol (step 19). INT8 is 3.4-4.1x (medium) and 4.4-4.5x (small) faster over the
+two step 13 jobs, and 4.0-4.9x and 4.0-5.6x faster over the four protocols of step 19. On turin the INT8
+decode call takes only 35-90 us for the medium layer. In step 06 both sides ran close to the DRAM read
+ceiling of 180 GB/s. The best FP32 read 167-204 GB/s of weights and <code>opt_int8</code> 160 GB/s. Step 13 gave
+3.4-3.6x. Over the protocols of step 19, however, the gain is 1.7-3.8x (medium) and 1.9-2.9x (small).
+The timings suggest that those protocols leave part of the weights in turin's caches. With copies of the
+layer run in turn, decode is 4.5x (medium) and 5.2-5.4x (small) faster on turin, and 4.7x and 5.8x faster
+on rome (Section 4.7). Inside GPT-2 small on turin, the FFN is 3.2-3.5x faster (Section 4.8).</li>
+<li><strong>Prefill (M = 256) depends on compute, and gains only where the instruction set allows it.</strong> Turin's
+VNNI-512 multiply-add runs at 3.6 times the FMA peak, and the measured speedup at M = 256 is 3.4-4.3x. Rome's
+AVX2 INT8 sequence has exactly the FP32 FMA rate (Table 2.2). Yet INT8 is still 1.6-1.9x faster there under
+every protocol. The arithmetic is not faster, so the gain comes from the four-times smaller weights and from
+register blocking.</li>
+<li><strong>In between (M = 8-64), the bound depends on the machine, and cold calls stay far below it.</strong> By the roofline
+(Section 4.3), rome's INT8 is compute-bound from M = 8 and its FP32 from M = 32. On turin both are memory-bound
+up to M = 32 and compute-bound from M = 64. Yet the cold calls reach only 12-55% of their roof in this range
+[step 07]. Warm, only rome's INT8 comes close (48-86%). On turin an INT8 call at M = 8-64 takes only 42-199 us, so fork/join, quantisation and the
+epilogue may be a visible share of it. We did not measure how the time divides between synchronisation,
+quantisation, data movement and the kernel itself. The fused epilogue alone is worth 1.1-1.2x at M = 1-8
+(Section 4.5). Turin's best ratios (up to 8.9x at M = 64) occur here, where FP32 reaches only about 20% of
+its peak.</li>
+</ol>
+<p>How much these numbers depend on the FP32 baseline is itself a result. With the default first-touch page
+placement, rome's cold decode looked like 6.8x (medium), which is more than the byte ratio. The reason is that
+the FP32 kernels run twice as slowly when all weight pages sit on one NUMA node (Section 4.4). Figure 2 shows
+those earlier numbers, and Figure 1 shows the fair ones. Tuning the FP32 opponent matters as well. The midterm
+kernel's own tile size for rome (256) is the slowest choice for FFN shapes. At M = 256 it is 3.5 times slower
+than a 64-wide tile [step 03].</p>
+<p class="figure"><img src="../figures/fig1_int8_speedup.png" alt="INT8 speedup with default first-touch pages, before the fair baseline" /></p>
+<p class="caption"><em>Figure 2: The comparison of Figure 1 before we made the baseline fair. Both sides use default first-touch
+pages, and INT8 uses the default recipe. Each side uses its best configuration over the thread counts,
+decompositions and tile sizes we measured. First touch puts all of FP32's weight pages on one of rome's four
+NUMA nodes. This halves FP32's cold speed and inflates rome's cold decode speedup to 6.3x (small) and 6.8x
+(medium). Figure 1 has the fair values. Cold points use the default eviction protocol.</em> [steps 04 and 06]</p>
+<h3>4.2 The kernels</h3>
+<p>Figure 3 compares the optimised INT8 kernels on the medium layer. The numbers below come from the step 05
+tables for the small layer, and the medium layer shows the same picture.</p>
+<p class="figure"><img src="../figures/fig4_int8_kernels.png" alt="Throughput of each optimised INT8 kernel on the three machines" /></p>
+<p class="caption"><em>Figure 3: Throughput of the whole INT8 FFN (<code>opt_int8</code>, GPT-2 medium layer 12, warm cache) with each optimised
+kernel, on one core (top) and on all cores (bottom). On the M2 Pro, all cores means the 8 performance cores.
+Throughput counts two operations per multiply-add and includes quantisation, GELU and dequantisation.
+<code>x86 (first)</code> is the first x86 kernel, and <code>scalar</code> is the portable packed kernel. Both scales are logarithmic.
+The M2 Pro is a development machine without thread pinning.</em> [step 05]</p>
+<p><strong>Zen 5 (VNNI).</strong> Each step of the kernel redesign (Section 3.4) pays off where it should [step 05, turin]. One
+kernel instance per row count removes the zero-padding rows and gains 1.7-2.2x at M = 1 on one core. Replacing
+the sign trick with unsigned activations and a compensation term raises the GEMM from 253 to 354 GOP/s at the
+same 256-bit width (1.4x). Moving to 512-bit registers raises it to 625 GOP/s (1.77x). That is 61% of the
+measured single-core <code>vpdpbusd</code> peak of 1016 GOP/s. Overall, <code>x86_vnni512</code> is 2.0-3.2x faster than the first
+x86 kernel on one core and 1.5-3.0x faster on 16 cores. At M = 1 the 256-bit and 512-bit versions are within 20%
+of each other. Decode is limited by moving the weights, so a wider multiply does not help.</p>
+<p><strong>Zen 2 (AVX2).</strong> The redesign gains 2x at M = 1, from removing the padding rows, but only 1.13-1.20x at M &gt;= 8.
+Both kernels issue the same two multiply instructions per 32 multiply-adds, and these run at the FP32 FMA rate.
+The GEMM reaches 99 GOP/s, which is 97% of the single-core <code>vpmaddubsw</code> peak of 102 GOP/s [step 05, rome]. The
+kernel is at the limit of the instruction set. The remaining INT8 advantage on this machine comes from moving
+less data.</p>
+<p><strong>Apple M2 Pro (NEON).</strong> SDOT and SMMLA both reach 216 GMAC/s per core, 4.3 times the FP32 FMA rate. On one core
+the SDOT 4x4 kernel is 1.2-1.3x faster than the SMMLA 4x8 kernel, at 79% of the SDOT peak [step 05, M2,
+development machine]. The first comparison was within noise at 8 threads, so we repeated it more carefully
+(step 16). We used five separate processes per kernel in alternating order, both model sizes, M = 1-256 and 80
+timed repetitions. SDOT is faster in all 12 cells on one core, with a geometric mean of 1.24x over the per-cell
+median ratios. On eight threads it is faster in 11 of 12 cells (1.08x). The exception is the medium layer at
+M = 64 (0.82x). The <code>auto</code> kernel therefore selects SDOT on this machine (D-64). Other ARM CPUs, which we did not
+measure, keep the previous order. The portable scalar kernel is 3-10x slower than any SIMD kernel on the x86
+machines and 2-3x slower on the M2.</p>
+<h3>4.3 Which limit binds: the roofline</h3>
+<p>Figure 4 places the measured throughput of the whole FFN on a roofline [5] built from the measured
+ceilings of Table 2.2. Arithmetic intensity is counted per weight byte: M/2 operations per byte for FP32 and 2M
+for INT8. The figure uses the step 06 data with default page placement [step 07].</p>
+<p class="figure"><img src="../figures/fig5_roofline.png" alt="Roofline of the FFN on rome and turin from measured ceilings" /></p>
+<p class="caption"><em>Figure 4: Roofline of the whole FFN (GPT-2 medium layer 12, all cores) from the measured ceilings of Table 2.2.
+The diagonal is the DRAM read bandwidth. The horizontal lines are the INT8 (solid) and FP32 (dashed)
+multiply-add peaks, in GOP/s with two operations per multiply-add. Each series runs from M = 1 (left) to
+M = 256 (right). Circles show the best FP32 configuration and squares <code>opt_int8</code> with the default recipe, both
+with default page placement. Warm points can lie above the DRAM roof because the weights stay in cache. Cold
+points use the default eviction protocol.</em> [steps 06 and 07]</p>
+<ul>
+<li><strong>Turin, cold decode (M = 1), is memory-bound.</strong> The roof is 90 GOP/s for FP32 and 361 GOP/s for INT8. The
+measured values are 83-102 GOP/s (93-113% of the roof) and 319-321 GOP/s (88-89%). Both run at the DRAM limit,
+and INT8's four-times higher intensity is exactly its gain. This holds for the default protocol, whose
+eviction buffer uses huge pages (step 18). With a base-page eviction buffer the same INT8 call is 1.75x slower
+(Section 4.4). Table 4.2 shows what that does to the speedup.</li>
+<li><strong>Turin, M &gt;= 64, is compute-bound.</strong> The whole FFN includes GELU and requantisation. It reaches
+20-51% of the FMA-512 peak in FP32 and 30-49% of the VNNI-512 peak in INT8. The INT8 GEMM alone reaches 61% of the
+single-core peak (Section 4.2).</li>
+<li><strong>Rome, warm:</strong> INT8 reaches 80-91% of the compute roof at M &gt;= 64, against 42-46% for FP32 at M &gt;= 128. The
+AVX2 kernel is at the limit of the instruction set.</li>
+<li><strong>Rome, cold, default placement:</strong> far below the DRAM roof. At M = 1, FP32 reaches 13-14% of it and INT8
+21-24%. The DRAM is not the cause. Part of the gap is the placement and decomposition effect of Section 4.4.
+Much of the rest is the cold-cache protocol. Suppose the eviction buffer is first touched by the threads that
+later evict through it, and the weights use block placement and tiles. Then the INT8 call at M = 1 takes
+0.150 ms instead of 0.41 ms. That is within 15% of a bare cold read of the same 8.4 MB with the same thread
+layout (0.132 ms, step 15) [step 18].</li>
+</ul>
+<p>So INT8 relieves DRAM bandwidth at decode, because it moves 4x fewer bytes. Where the hardware has a faster INT8
+multiply-add, it also relieves multiply throughput at prefill.</p>
+<h3>4.4 Cold weights, decomposition and NUMA</h3>
+<p>On rome, which has four NUMA nodes, cold INT8 looked far slower than the roofline allows. Step 12 isolates why.
+Figure 5 shows <code>opt_int8</code> on GPT-2 medium with cold weights and 16 threads. The default <code>auto</code>
+decomposition splits rows first. At M = 8 and 32, two and eight threads respectively read the same column block
+of the weights. Fine tiles (<code>tiles</code>) are at most 16 rows tall. At M = 8 each column block is then read by one
+thread, and at M = 32 by two. We did not measure the DRAM traffic itself. Table 4.3 gives the times.</p>
+<table>
+<thead>
+<tr>
+<th>cold median ms</th>
+<th>M = 1</th>
+<th>M = 8</th>
+<th>M = 32</th>
+<th>M = 256</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>default (first touch, <code>auto</code>)</td>
+<td>0.505</td>
+<td>1.434</td>
+<td>3.882</td>
+<td>3.745</td>
+</tr>
+<tr>
+<td>interleave, <code>auto</code></td>
+<td>0.284</td>
+<td>0.909</td>
+<td>1.800</td>
+<td>3.858</td>
+</tr>
+<tr>
+<td>interleave + tiles</td>
+<td>0.325</td>
+<td>0.383</td>
+<td>1.003</td>
+<td>3.829</td>
+</tr>
+<tr>
+<td>first-touch by block, <code>auto</code></td>
+<td>0.423</td>
+<td>0.935</td>
+<td>3.044</td>
+<td>3.764</td>
+</tr>
+<tr>
+<td>first-touch by block + tiles</td>
+<td>0.423</td>
+<td>0.514</td>
+<td>1.056</td>
+<td>3.785</td>
+</tr>
+</tbody>
+</table>
+<p class="caption"><em>Table 4.3: Cold <code>opt_int8</code> on rome by page placement and decomposition. GPT-2 medium layer 12, 16 threads,
+median of three processes.</em> [step 12, run-to-run drift between jobs up to 30%]</p>
+<ul>
+<li><strong>The 2.8-3.9x needs both tiles and placement.</strong> Tiles with interleaved or block-placed pages are 2.8-3.7x
+(M = 8) and 3.7-3.9x (M = 32) faster than the default. With the placement held fixed, tiles alone are
+1.8-2.4x faster at M = 8 and 1.8-2.9x faster at M = 32. For example, with interleaved pages at M = 32 they
+cut the time from 1.800 to 1.003 ms. With the <code>auto</code> decomposition held fixed, interleaving alone is 1.6x
+(M = 8) and 2.2x (M = 32) faster. The run has no row with default placement and tiles, so the two effects
+cannot be fully separated. At M = 256 nothing changes, and with warm caches the placements are within 1-3% of
+each other.</li>
+<li><strong>Placement at M = 1.</strong> Here both decompositions give each column block one reader, so only the placement
+matters. Interleaving the pages with <code>numactl</code> helps 1.8x. Our block
+placement, where each thread first-touches the weights it later reads (Section 3.6), gives 1.2-1.5x on its
+own. Under this protocol it does not match interleaving at M = 1. The page-level check below shows that the
+weights are not badly placed. The eviction-buffer control at the end of this section shows that the order
+reverses once the eviction buffer is placed locally [D-60, D-62, D-66].</li>
+</ul>
+<p class="figure"><img src="../figures/fig2_numa_placement.png" alt="Cold INT8 speedup from page placement and decomposition on rome and turin" /></p>
+<p class="caption"><em>Figure 5: Cold <code>opt_int8</code> speedup over the default configuration (first-touch pages, <code>auto</code> decomposition).
+Blue bars use interleaved pages (<code>numactl</code>) and orange bars use block placement (<code>--place=block</code>). Solid bars use
+the <code>auto</code> decomposition and hatched bars use <code>tiles</code>. GPT-2 medium layer 12, 16 threads. Bars are the median of
+three processes, and dots show the single processes. Rome has four NUMA nodes. Turin, with one, is the control.
+These runs use the default eviction protocol. With a worker-local eviction buffer, block placement overtakes
+interleaving (Table 4.5).</em> [step 12]</p>
+<p><strong>Where the pages really are.</strong> Step 14 asked the kernel where every packed-weight page lives, using
+<code>move_pages(2)</code> (medium layer 12, 16 threads, three processes per cell). Table 4.4 gives the share of pages that
+sit on the NUMA node of the thread that reads their column block at M = 1.</p>
+<table>
+<thead>
+<tr>
+<th>placement (rome)</th>
+<th>pages local to the reader</th>
+<th>notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>default first touch</td>
+<td>25% (all on node 0), 68-72% after a run of several seconds</td>
+<td>automatic NUMA balancing migrates pages</td>
+</tr>
+<tr>
+<td><code>numactl --interleave</code></td>
+<td>12-38%</td>
+<td>spread over the nodes, in coarse chunks (huge pages)</td>
+</tr>
+<tr>
+<td>block</td>
+<td>100%, every process, before and after timing</td>
+<td><code>MADV_NOHUGEPAGE</code> returns 0, and balancing does not move them</td>
+</tr>
+<tr>
+<td>block, huge pages allowed</td>
+<td>57-75%</td>
+<td>a 2 MB page cannot be split between threads' blocks</td>
+</tr>
+</tbody>
+</table>
+<p class="caption"><em>Table 4.4: Placement of the packed INT8 weights on rome</em> [step 14, D-62]. On turin, which has one node, every
+placement is 100% local.</p>
+<ul>
+<li>Block placement does what it is meant to do. So the gap to interleaving at M = 1 (1.2x against 1.8x) is not
+caused by misplaced weights. Table 4.5 below shows where it comes from.</li>
+<li>Automatic NUMA balancing is on for rome and off for turin. On rome it partly repairs the default first touch
+in runs of several seconds, but not in the short timed runs. This is one source of the run-to-run drift of the
+default numbers above.</li>
+<li>On turin, block placement looked faster when warm (13.7-13.9 us against 14.3-16.3 us for the default at
+M = 1). This cannot come from page placement, since every placement is 100% local there, and it disappears in
+longer runs. It did not reproduce in step 17 either, with three processes per placement. Block and default
+placement both took 13.84 us after 3 warm-up calls, and all placements were within 10% (13.6-15.0 us) after
+1000. It is not a robust effect, and we did not isolate its source [D-65]. These timings are warm, because the
+4 MB weights fit in cache, so they say nothing about DRAM.</li>
+<li>Turin, with one NUMA node, is the control. Interleaving and block placement change nothing beyond noise. Tiles
+still help at M = 8 (0.116 to 0.064 ms), which is the same duplicate-read effect.</li>
+<li>The FP32 variants suffer from first-touch placement as well. Interleaving makes 16-thread <code>parallel_fp32</code>
+twice as fast at M = 1 [step 08]. That is why
+Section 4.1 gives FP32 interleaved pages.</li>
+</ul>
+<p><strong>The cold-cache protocol.</strong> Before every cold call, the benchmark writes one byte per cache line of a 256 MB
+buffer. The main thread allocates and zeroes that buffer once, so its pages follow the process's placement
+policy. With first touch they all land on node 0 and are later partly spread by automatic balancing. Under
+<code>numactl --interleave</code> they are interleaved by the same command that interleaves the weights. Comparing block and
+interleaved weights therefore also compared two placements of the eviction buffer. Steps 17 and 18 separate the
+two (D-65, D-66). The option <code>--flush-mode=read</code> evicts by reading, which leaves no dirty lines. The option
+<code>--flush-place</code> chooses the eviction buffer. There are three choices. <code>main</code> is the original buffer. <code>mapped</code> is a
+fresh mapping with base pages, touched by one thread under the inherited policy. It is the control for the
+allocation. <code>local</code> is the same mapping, but each evicting thread touches its own slice first. Nothing else changes. The GEMMs, packed weights,
+small arrays and thread binding are all the same.</p>
+<table>
+<thead>
+<tr>
+<th>rome, cold, M = 1 (ms)</th>
+<th>eviction buffer <code>main</code></th>
+<th><code>mapped</code></th>
+<th><code>local</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>block weights, write eviction</td>
+<td>0.406</td>
+<td>0.399</td>
+<td>0.150</td>
+</tr>
+<tr>
+<td>interleaved weights, write eviction</td>
+<td>0.259</td>
+<td>0.213</td>
+<td>0.212</td>
+</tr>
+<tr>
+<td>block weights, read eviction</td>
+<td>0.181</td>
+<td>0.179</td>
+<td>0.102</td>
+</tr>
+<tr>
+<td>interleaved weights, read eviction</td>
+<td>0.145</td>
+<td>0.140</td>
+<td>0.142</td>
+</tr>
+</tbody>
+</table>
+<p class="caption"><em>Table 4.5: Cold <code>opt_int8</code> on rome by eviction protocol and eviction-buffer placement. GPT-2 medium layer 12,
+16 threads, tiles, 1000 warm-up calls, 100 repetitions, median of three processes. The warm time is
+0.032-0.033 ms.</em> [step 18, one job]</p>
+<ul>
+<li><strong>The eviction buffer's placement is a large part of the cold time.</strong> With block-placed weights, a
+worker-local buffer makes the call 2.7x faster than the matching base-page control under write eviction (0.150
+against 0.399 ms). Under read eviction it makes the call 1.7x faster.</li>
+<li><strong>It reverses the placement ranking.</strong> With the original buffer, interleaved weights beat block weights (0.259
+against 0.406 ms). With a worker-local buffer, block weights win (0.150 against 0.212 ms with write eviction,
+0.102 against 0.142 ms with read eviction). The gap between block and interleaved placement in step 12 was a
+property of the eviction protocol, not of where the weights are.</li>
+<li><strong>Page size does not explain it on rome.</strong> The original buffer uses huge pages and the controls use base
+pages. Yet with block weights, <code>main</code> and <code>mapped</code> give the same times (0.406 and 0.399 ms, or 0.181 and
+0.179 ms with read eviction).</li>
+<li><strong>Dirty lines matter as well.</strong> Write eviction is 1.4-2.2x slower than read eviction with the same buffer
+(2.0-2.5x in step 17). That is far more than the 0.04 ms of write-back we estimated from the bare read of
+step 15.</li>
+<li><strong>With a local eviction buffer, the cold kernel is close to a bare read of its weights.</strong> It takes 0.150 ms
+against 0.132 ms with write eviction, and 0.102 against 0.094 ms with read eviction. The second number of each
+pair is step 15's bare-read probe. Its eviction buffer is also first-touched by all cores, but it is a
+different program and job. The large cold gap to the DRAM roof on rome came mostly from the protocol, not
+from the kernel.</li>
+<li><strong>Turin, with one node, is again the control, with a twist.</strong> With block weights and write eviction, <code>mapped</code> and
+<code>local</code> agree at 0.094 and 0.095 ms. That is expected on one node. But the original buffer gives 0.054 ms. Its
+mapping used huge pages and the controls did not. So on turin it is the buffer's page size, not NUMA, that
+changes the cold time by 1.75x. We did not measure the mechanism, for instance the TLB state after the flush.</li>
+<li>These controls ran in one job per machine without hardware counters. Step 19 re-measured FP32 and INT8
+together under four of these protocols (Table 4.2). The other cold numbers in Section 4 and in Figures 1, 2, 4
+and 5 are kept as measured, under the default protocol for both sides.</li>
+</ul>
+<h3>4.5 Ablations</h3>
+<ul>
+<li><strong>Fused epilogue</strong> [step 09]. Fusing makes no difference on one thread. With 16 threads it is 1.1-1.2x faster
+at M = 1-8, because a separate pass costs an extra fork/join and an int32 round trip on a call of only 30-160
+us. At M &gt;= 64 it makes no difference.</li>
+<li><strong>OpenMP schedule</strong> [step 09]. Dynamic scheduling (chunk 1) is slower than static in every case on turin, and
+in all but one case (a tie) on rome. INT8 is 1.01-1.41x slower and FP32 up to 3.2x slower. The tiles are
+equal and the cores identical, so there is no imbalance for dynamic scheduling to fix.</li>
+<li><strong>Data type alone</strong> [step 02]. With the <em>same</em> naive i-k-j loop, INT8 is slower than FP32 for M &gt;= 8 on Zen 2
+(0.58x at M = 256 on one core). The compiler widens int8 to int16 and then to int32. The packed layout and the
+SIMD micro-kernels are what make INT8 pay off. On one rome core with the small layer, <code>opt_int8</code> is 7.7x, 3.8x
+and 2.8x faster than serial FP32 at M = 1, 8 and 256.</li>
+</ul>
+<h3>4.6 Accuracy</h3>
+<p><strong>FFN error.</strong> Step 10 measures the relative L2 error against FP32 on six layers of both models with 256 tokens.
+Per-tensor weights alone cost 0.05-0.20, because one scale must cover 2.4-4.2 million weights whose columns have
+very different ranges. Per-channel weights alone cost 0.006-0.024. The rest of the error comes from activation
+outliers [19, 20]. The FFN input of the middle layers has a <code>max|x| / p99.9|x|</code> of 5.8 (small,
+layer 6) and 6.9 (medium, layer 12). The hidden activations of the first and last layers reach 5.1 and 9.4. A
+single per-tensor scale therefore wastes most of the int8 range. Per-token scales fix most of this. Asymmetric
+(zero-point) activations then halve what is left, because the hidden activations are GELU outputs and almost all
+of them are above -0.17. The default recipe has a prefill error of 0.046-0.233 per layer and a decode error of
+0.023-0.079. Per-channel weights with asymmetric per-token activations give 0.013-0.048.</p>
+<p><strong>Perplexity</strong> is the cost that matters in practice (Table 4.6). Step 11 measures it on WikiText-2 with every FFN
+replaced by its INT8 emulation. Attention and the LM head stay in FP32.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>GPT-2 small (FP32 29.95)</th>
+<th>GPT-2 medium (FP32 21.71)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>per-tensor weights, symmetric per-tensor activations</td>
+<td>+67.1%</td>
+<td>+14.3%</td>
+</tr>
+<tr>
+<td>per-channel, symmetric per-tensor (default recipe)</td>
+<td>+31.6%</td>
+<td>+6.5%</td>
+</tr>
+<tr>
+<td>per-channel, symmetric per-token</td>
+<td>+0.36%</td>
+<td>+0.07%</td>
+</tr>
+<tr>
+<td>per-channel, asymmetric per-token (accurate recipe)</td>
+<td>+0.12%</td>
+<td>+0.08%</td>
+</tr>
+</tbody>
+</table>
+<p class="caption"><em>Table 4.6: Perplexity increase over FP32</em> [step 11]. Figure 6 shows all eight combinations of weight and
+activation scales.</p>
+<p class="figure"><img src="../figures/fig3_perplexity.png" alt="Perplexity increase for each quantisation configuration" /></p>
+<p class="caption"><em>Figure 6: WikiText-2 perplexity increase over FP32 for the eight combinations of weight scale (per-tensor or
+per-channel) and activation scale (symmetric or asymmetric, per-tensor or per-token). Every block's FFN is
+replaced by its INT8 emulation, and attention and the LM head stay in FP32. Blue marks the default recipe (D-09),
+and the top row is the accurate recipe. The two panels have different scales.</em> [step 11]</p>
+<p>With per-channel weights and per-token scales, an INT8 FFN costs almost nothing in quality. The larger model is
+1.5-5 times less sensitive in every configuration. At decode there is only one token per call, so a per-tensor
+scale is already a per-token scale, and decode always gets the good case. The accurate recipe also costs no speed
+on average. Over 144 configurations per machine and size, its time relative to the default recipe has a median
+of 0.985-1.002. Eighty percent of the configurations lie within 0.89-1.04, and the recipe is up to 17% faster at
+M = 8. Single configurations vary more. The largest ratios (1.19-1.81) come from very short runs, and some single
+configurations also move by more than 30% between two jobs (up to 1.68x on rome) [step 13, step 13 repeat]. The speedups in Section 4.1 and the perplexity above
+therefore describe the same configuration.</p>
+<h3>4.7 Layer after layer: the cache state of a decode step</h3>
+<p>The cold protocols of Sections 4.1 and 4.4 flush the caches before every call. A model does not do that. In a
+model, each layer's weights are evicted by the other layers and by the attention weights between two FFNs.
+Step 20 therefore builds L copies of one layer (L = 12 for GPT-2 small, 24 for medium) and calls them in turn.
+We call this mode <em>cycle</em>. The <em>cycle+gap</em> mode also reads 9 or 16 MB before each call, which is the size of
+one block's FP32 attention weights. This mode is the closest of our benchmarks to a decode step. It is still a benchmark, because all copies are of
+one middle layer and the read stands in for attention without computing it. Section 4.8 measures the FFN inside
+the real model. Step 20 times the
+configurations of step 19 in these modes, under step 19's four protocols, and warm as a reference. It uses 16
+threads and three processes per configuration, in one job per machine (D-71). Table 4.7 compares cycle+gap with
+the protocols.</p>
+<table>
+<thead>
+<tr>
+<th>INT8 / FP32</th>
+<th>M = 1 (decode)</th>
+<th>M = 8</th>
+<th>M = 32</th>
+<th>M = 64</th>
+<th>M = 256 (prefill)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>rome, medium</td>
+<td>4.7x (4.2-6.0)</td>
+<td>3.9x (4.0-5.2)</td>
+<td>2.9x (2.5-2.9)</td>
+<td>2.7x (2.6-2.8)</td>
+<td>1.6x (1.6-1.7)</td>
+</tr>
+<tr>
+<td>rome, small</td>
+<td>5.8x (4.1-4.5)</td>
+<td>4.7x (3.7-4.0)</td>
+<td>2.9x (2.2-2.9)</td>
+<td>2.5x (2.4-2.5)</td>
+<td>1.6x (1.6-1.7)</td>
+</tr>
+<tr>
+<td>turin, medium</td>
+<td>4.5x (1.8-3.8)</td>
+<td>6.7x (2.7-7.1)</td>
+<td>5.0x (4.4-7.7)</td>
+<td>5.8x (7.7-9.0)</td>
+<td>2.6x (3.7-4.1)</td>
+</tr>
+<tr>
+<td>turin, small</td>
+<td>5.2x (2.0-2.8)</td>
+<td>5.6x (2.6-4.6)</td>
+<td>5.1x (3.2-5.6)</td>
+<td>4.6x (5.3-6.5)</td>
+<td>2.5x (3.4-3.5)</td>
+</tr>
+</tbody>
+</table>
+<p class="caption"><em>Table 4.7: INT8 speedup over the best FP32 with the layers run in turn and an attention-sized read between
+calls (cycle+gap). The brackets give the range under the four eviction protocols of step 19, measured in the
+same job. GPT-2 medium layer 12 and small layer 6, 16 threads, median of three processes.</em> [step 20, rome node
+c57, turin node c0]</p>
+<ul>
+<li><strong>With the layers cycled, decode reaches or beats the byte ratio on both machines.</strong> It is 4.7x (medium) and
+5.8x (small) on rome, and 4.5x and 5.2x on turin. On turin at M = 1 the implied read rates are 121-137 GB/s
+for FP32 and 156 GB/s for INT8, below the 180 GB/s ceiling.</li>
+<li><strong>On rome the protocols are a good stand-in.</strong> FP32 cycled is within 0.88-1.11 of every protocol at every M.
+INT8 is within 0.86-1.03 from M = 64 up. Only the small layer's INT8 decode is 16-29% faster when cycled, at
+M = 1-8. Part of its working set, 12 x (4.7 + 9.4) MB of INT8 weights and attention reads, stays in rome's
+eight 16 MB L3 slices. The medium working set (24 x 25 MB) does not fit.</li>
+<li><strong>On turin no protocol matches layer cycling.</strong> At M = 1, FP32's implied read rate under the protocols is
+156-252 GB/s, partly above the 180 GB/s read ceiling. When the layers are cycled it is 121-137 GB/s. This
+suggests that the 256 MB eviction leaves part of the weights in turin's caches. We collected no hardware
+counters, so the cache hits are inferred from timings, not measured. With the layers cycled the decode
+speedup is 4.5-5.2x, against 1.7-3.8x under the protocols. Inside GPT-2 small the FFN speedup is lower
+again, 3.2-3.5x (Section 4.8).</li>
+<li><strong>From M = 64 up, turin's protocols overstate the speedup.</strong> INT8 is 1.5-1.8x slower cycled than under any
+protocol, while FP32 is only 1.0-1.3x slower. The prefill speedup at M = 256 is therefore 2.5-2.6x instead of
+3.4-4.1x. Under the protocols INT8 runs at its warm time (medium, M = 256: 0.70-0.79 ms, against 0.71 ms warm
+and 1.20 ms cycled). The extra time is in both matrix multiplies (0.38 to 0.60 ms and 0.31 to 0.60 ms).
+Fetching INT8's 8.4 MB from memory would add only about 0.06 ms at 150 GB/s, so most of the slowdown is not
+the bytes. We did not find the cause.</li>
+<li><strong>The attention-sized read matters.</strong> Without it, GPT-2 small's twelve INT8 FFNs (57 MB) fit or nearly fit in
+the combined L3. The decode speedup is then 23.8x on rome and 10.0x on turin, against 5.8x and 5.2x with the
+read. A benchmark that cycles FFN layers alone overstates INT8.</li>
+<li><strong>A second turin node</strong> (c2, the node of Section 4.8) reproduces every cycle+gap ratio within 4.3%. INT8 is
+again 1.5-1.8x slower cycled from M = 64 up [step 20, c2].</li>
+</ul>
+<h3>4.8 GPT-2 end to end</h3>
+<p>Step 21 runs GPT-2 small from Hugging Face transformers in three configurations, one per process. The first is
+stock PyTorch. The second uses our FP32 FFN and the third our INT8 FFN with the accurate recipe. We call our
+kernels <em>native</em> to tell them apart from PyTorch's, and Section 3.8 describes how the model calls them.
+Attention, the KV cache, layer norms, embeddings and the LM head are PyTorch's in all three configurations.</p>
+<p>Each run reads a prompt of P = 32 or 256 WikiText-2 tokens in one call (prefill). It then generates 64 tokens
+greedily with the KV cache, one token per call (decode). Each process does 2 warm-up and 5 timed runs, and each
+configuration runs in three processes (D-70). Every block's MLP is timed inside the same runs. This gives the
+FFN's share of each step, and from it the whole-model speedup that Amdahl's law [21] predicts. The
+native kernels are the fastest cycle+gap configurations of step 20 on the same node (D-72). For FP32 these are
+<code>parallel_fp32</code> at decode and the midterm kernel (tile 64) for prompts. For INT8 they are <code>opt_int8</code> with column
+tiles at decode and with the <code>auto</code> decomposition for prompts, on first-touch pages. All runs use turin node c2,
+16 threads and a batch size of 1.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>stock</th>
+<th>native FP32</th>
+<th>native INT8</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>decode, median ms per token (P = 32 / 256)</td>
+<td>18.68 / 18.73</td>
+<td>12.64 / 13.21</td>
+<td>10.71 / 11.60</td>
+</tr>
+<tr>
+<td>decode, 95th percentile of single tokens, ms</td>
+<td>19.53 / 19.50</td>
+<td>12.77 / 13.35</td>
+<td>11.03 / 11.83</td>
+</tr>
+<tr>
+<td>decode speedup over stock</td>
+<td>1.00 / 1.00</td>
+<td>1.48 / 1.42</td>
+<td>1.74 / 1.61</td>
+</tr>
+<tr>
+<td>prompt, ms per call</td>
+<td>28.94 / 83.13</td>
+<td>21.85 / 88.14</td>
+<td>17.74 / 56.83</td>
+</tr>
+<tr>
+<td>prompt speedup over stock</td>
+<td>1.00 / 1.00</td>
+<td>1.32 / 0.94</td>
+<td>1.63 / 1.46</td>
+</tr>
+<tr>
+<td>FFN share of a decode step</td>
+<td>40% / 39%</td>
+<td>17% / 16%</td>
+<td>6% / 6%</td>
+</tr>
+<tr>
+<td>FFN, ms per decode step (12 layers)</td>
+<td>7.52 / 7.46</td>
+<td>2.12 / 2.16</td>
+<td>0.61 / 0.68</td>
+</tr>
+<tr>
+<td>outside the FFN, ms per decode step</td>
+<td>11.28 / 11.48</td>
+<td>10.54 / 11.09</td>
+<td>10.15 / 10.86</td>
+</tr>
+<tr>
+<td>FFN weights / native workspace, MiB</td>
+<td>216.2 / 0</td>
+<td>216.2 / 36.1</td>
+<td>54.7 / 47.3</td>
+</tr>
+<tr>
+<td>process private memory after setup / after the runs, MiB</td>
+<td>833 / 1058</td>
+<td>867 / 1069</td>
+<td>717 / 916</td>
+</tr>
+<tr>
+<td>WikiText-2 perplexity (280 windows)</td>
+<td>29.9508</td>
+<td>29.9508</td>
+<td>29.9821</td>
+</tr>
+<tr>
+<td>generated tokens equal to stock (of 65)</td>
+<td>65 / 65</td>
+<td>65 / 65</td>
+<td>16 / 0</td>
+</tr>
+</tbody>
+</table>
+<p class="caption"><em>Table 4.8: GPT-2 small end to end with stock PyTorch, the native FP32 FFN and the native INT8 FFN. Pairs of
+values are for P = 32 and P = 256 prompt tokens, unless the row says otherwise. Medians over 3 processes x 5
+runs on turin node c2, with 16 threads and a batch size of 1.</em> [step 21]</p>
+<p class="figure"><img src="../figures/fig7_amdahl_e2e.png" alt="Amdahl prediction against the measured whole-model speedup" /></p>
+<p class="caption"><em>Figure 7: Whole-model speedup of native INT8 against stock PyTorch (left) and against the native FP32 FFN
+(right). Black marks the measured speedup. The other marks are predictions from Amdahl's law,
+1 / ((1 - f) + f / s). Here f is the baseline's FFN share (38-42% for stock, 16-40% for native FP32) and s is
+the FFN speedup. Blue uses f and s both measured inside the model. Orange takes s from step 20's isolated cycle+gap
+times of the same kernels. It exists only against native FP32, because step 20 has no stock FFN.</em> [steps 20 and
+21]</p>
+<ul>
+<li><strong>Generating text.</strong> INT8 makes each new token 1.61-1.74x faster than stock and 1.14-1.18x faster than the
+native FP32 FFN. Within one process, the 95th percentile of the per-token time is at most 4.5% above the median. The
+medians of the three processes differ by up to 7.7% (stock, P = 32: 17.72, 19.07 and 18.68 ms). Every
+ordering in Table 4.8 holds even between the slowest process of one configuration and the fastest of the
+other, except native FP32 against stock for the 256-token prompt. Most of the gain
+over stock does not come from INT8. PyTorch's own FFN takes 0.62 ms per layer for one token, against 0.18 ms
+for the native FP32 FFN. Native FP32 alone is therefore 1.42-1.48x faster than stock.</li>
+<li><strong>Reading the prompt.</strong> INT8 is 1.46-1.63x faster than stock. Native FP32 is faster than stock at 32 tokens
+(1.32x). At 256 tokens it is about as fast as stock. The median gives 0.94x, and single processes range from
+0.94x to 1.04x. At 256 tokens, PyTorch's FFN and the midterm kernel take the same
+time (2.94 and 2.93 ms per layer), and the rest of the call is slower with the native kernel.</li>
+<li><strong>Why INT8 gains little over native FP32 at decode.</strong> INT8 makes the FFN 3.2-3.5x faster inside the model
+(2.12 to 0.61 and 2.16 to 0.68 ms per step). But the FFN is only 16-17% of a native-FP32 decode step, so even
+an infinitely fast FFN would give at most 1.20x. The other 10-11 ms per token now set the floor. They are
+spent in PyTorch's attention, layer norms, embeddings, LM head and Python.</li>
+<li><strong>Amdahl against measured (Figure 7).</strong> Against native FP32 the prediction is within 8%. At decode it predicts
+1.14 and 1.13 from the in-model FFN speedup, and 1.16 and 1.15 from step 20's isolated one. The measured values
+are 1.18 and 1.14 (P = 32 and 256). Against stock the prediction is up to 13% low (decode 1.58 against 1.74,
+prompt 1.42 against 1.63, at P = 32). Amdahl's law assumes that the time outside the FFN stays fixed, and here
+it does not. It is 11.3-11.5 ms per decode step with stock's FFN, 10.5-11.1 ms with native FP32 and
+10.2-10.9 ms with INT8. We did not measure the cause. Possible causes are the cache contents the FFN leaves
+behind for attention, and the state of the shared thread pool.</li>
+<li><strong>The cost of calling from Python, and three speedups for one FFN.</strong> Each native FFN call takes about 0.02 ms
+longer inside the model than in step 20's isolated cycle+gap runs on the same node. For INT8 it is 0.051-0.057 ms per layer at decode against 0.030 ms, and for
+FP32 0.177-0.180 ms against 0.161 ms. The difference includes the Python wrapper, the <code>ctypes</code> call and the
+model's own cache state. It cuts the FFN-only INT8 / FP32 speedup from 5.3x (isolated) to 3.2-3.5x. The whole model
+is then 1.14-1.18x faster with INT8 than with the FP32 FFN. All three numbers are measured, and each answers a
+different question. At a 16-17% FFN share the extra 0.02 ms moves the whole-model prediction by only
+0.01-0.02.</li>
+<li><strong>Memory.</strong> The FFN weights shrink from 216.2 to 54.7 MiB (3.95x). INT8 keeps 47.3 MiB of workspace, and FP32
+36.1 MiB. With INT8 the process holds 116 MiB (14%) less than stock after setup and 142 MiB (13%) less after
+the runs. The rest of the process is the other 258.5 MiB of parameters plus about 440 MiB of PyTorch and
+Python at start. Packing the twelve layers takes 139 ms. We did not measure the short peak during setup, when
+the mapped checkpoint and the copies exist at the same time.</li>
+<li><strong>Quality.</strong> Perplexity over all 280 windows (286,440 scored tokens) is 29.9508 for stock and native FP32 and
+29.9821 for INT8 (+0.10%). This is in line with step 11's emulation (29.9501 and 29.9859, +0.12%). Native FP32
+generates exactly the same 65 tokens as stock for both prompts. INT8 first differs at token 16 (P = 32) and at
+the first token (P = 256). At those points stock's two best logits are only 0.01 and 0.03 apart.</li>
+<li><strong>One OpenMP runtime.</strong> All 13 OpenMP symbols of the native library bind to the same <code>libgomp</code> as PyTorch's.
+Every process of every configuration loads only that file, and each has 36 threads (D-73).</li>
+</ul>
+<p>A smoke run on the M2 Pro with 12 threads gives the same ordering. There INT8 is 1.78-1.85x faster than stock at
+decode and 1.84-1.89x faster at prefill [step 21, M2 smoke].</p>
+<h2>5. Discussion</h2>
+<h3>5.1 Which limit INT8 relieves</h3>
+<p>Table 5.1 sums up Sections 4.1, 4.7 and 4.8. It lists four regimes for one layer, plus the whole model. For each
+it gives the limit that binds, what INT8 changes about it, and the gain we measured.</p>
+<table>
+<thead>
+<tr>
+<th>Regime</th>
+<th>Binding limit</th>
+<th>What INT8 changes</th>
+<th>Measured gain</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Decode, cold weights (M = 1)</td>
+<td>DRAM bandwidth</td>
+<td>a quarter of the bytes</td>
+<td>4.5-5.8x on both machines with copies of the layer run in turn. Under flush protocols 3.4-6.0x on rome and 1.7-3.8x on turin, depending on the protocol and the node. Inside GPT-2 small on turin 3.2-3.5x for the FFN</td>
+</tr>
+<tr>
+<td>Decode, warm weights</td>
+<td>cache bandwidth and latency</td>
+<td>a quarter of the bytes stay in cache</td>
+<td>1.9-7.3x. Small only where both weight sets fit on chip (rome, small layer: 1.9x)</td>
+</tr>
+<tr>
+<td>Small batch (M = 8-64)</td>
+<td>mixed by the roofline. Compute-bound from M = 8 for rome's INT8, from M = 32 for rome's FP32 and from M = 64 on turin. Cold calls stay far below their roof</td>
+<td>fewer bytes, a faster multiply-add on turin, fused epilogue</td>
+<td>up to 8.9x on turin, 1.9-4.6x on rome</td>
+</tr>
+<tr>
+<td>Prefill (M = 256)</td>
+<td>arithmetic throughput</td>
+<td>faster multiply-add <em>if the ISA has one</em></td>
+<td>3.4-4.3x with VNNI-512 (2.5-2.6x with the layers run in turn), 1.6-1.9x with AVX2</td>
+</tr>
+<tr>
+<td>Whole GPT-2 small, decode (turin)</td>
+<td>the time outside the FFN: attention, LM head, Python</td>
+<td>the FFN's 16-17% of a step</td>
+<td>1.14-1.18x over the native FP32 FFN, 1.61-1.74x over stock PyTorch</td>
+</tr>
+</tbody>
+</table>
+<p class="caption"><em>Table 5.1: Summary of Sections 4.1, 4.7 and 4.8, with the accurate recipe and a fair FP32 baseline. The cold
+rows cover both step 13 jobs, the four eviction protocols of step 19 and the layer cycling of step 20 (Tables
+4.1, 4.2 and 4.7). The in-model FFN speedup and the whole-model row come from Section 4.8.</em></p>
+<p>The instruction set explains both ends. With VNNI-512 the integer multiply-add runs at 3.6 times the FP32 FMA
+rate, so prefill is faster by about that factor. With AVX2 the two rates are equal (1.0x). Prefill is then
+faster only because INT8 moves fewer bytes and its kernel blocks registers better, which gives less than 2x.
+Someone who only knows that &quot;INT8 is 4x smaller&quot; would predict 4x everywhere. Someone who only knows that &quot;INT8
+has faster dot products&quot; would predict gains only at prefill. Both are partly wrong, and the roofline in
+Figure 4 shows where each view holds.</p>
+<h3>5.2 What had to change in the code</h3>
+<p>Section 3 describes the changes, and the measurements rank them.</p>
+<ul>
+<li><strong>Layout and kernel (up to 3.2x on one core).</strong> We packed the weights so that one vector load matches the
+instruction. We removed the padding rows at M = 1, replaced the sign trick with unsigned activations and a
+compensation term, and widened the kernel to 512 bits. On AVX2 the kernel reaches 97% of the instruction-set
+limit, so only data movement is left to improve.</li>
+<li><strong>Decomposition (1.8-2.9x alone with cold weights on the NUMA machine).</strong> The default split by rows makes up
+to eight threads read the same column block of the weights. Tiles at most 16 rows tall cut that to one
+thread at M = 8 and two at M = 32. This makes no difference with warm caches. With cold weights at 8-32
+tokens it is one of the two largest levers.</li>
+<li><strong>Placement (about 2x for FP32, 1.2-2.2x for cold INT8 on rome).</strong> When one thread touches all pages first,
+they all end up on one NUMA node. Together with tiles, a better placement makes cold INT8 2.8-3.9x faster
+than the default at M = 8-32. Under the default cold protocol, interleaving looked like the better fix, and
+having each thread first-touch its own packed weights helped only partly. Part of that difference came from
+the eviction buffer, which <code>numactl</code> interleaved as well. Once the eviction buffer is placed locally, per-thread first touch becomes
+the faster placement (0.150 against 0.212 ms at M = 1 on rome, Section 4.4).</li>
+<li><strong>Epilogue and schedule (about 1.1-1.2x at small M, and static beats dynamic).</strong> Fusing the
+dequantise-bias-GELU epilogue helps when a call takes only tens of microseconds. Dynamic scheduling hurts,
+because the tiles are equal.</li>
+</ul>
+<h3>5.3 What a deployment should do</h3>
+<ol>
+<li>Use INT8 weights for decode on CPUs like these. On both cluster machines the four-times reduction in bytes
+was the main gain at M = 1, and a smoke run on the M2 Pro showed the same ordering. The whole-model check
+covers only GPT-2 small, a batch size of 1, two prompt lengths and one turin node. We did not test other
+CPUs, larger models or batches.</li>
+<li>Quantise weights per output channel and activations per token, with a zero point. On these machines this
+costs +0.1% perplexity. Its median time is within 1.5% of the default recipe, though single configurations
+vary by more (Section 4.6). Per-tensor activation scales are easy to implement but expensive in
+quality (+6.5% to +31.6%), because a few outlier tokens and channels set the scale.</li>
+<li>Expect a large prefill gain only on hardware with a fast INT8 multiply-add, such as VNNI or SDOT/SMMLA. On
+AVX2, expect less than 2x, and keep in mind that the quantisation work eats into it.</li>
+<li>On a machine with several NUMA nodes, split the work into tiles so that few threads share a column block of
+the weights, and let each thread first-touch the weights it reads. On rome this was the fastest combination
+once the cold protocol was controlled, in one job (Section 4.4). Where the layout does not allow it, interleave the pages. Compare against an FP32
+baseline that gets the same care.</li>
+<li>Measure the FFN's share of the whole step before promising its speedup. With stock PyTorch the FFN is 39-40%
+of a GPT-2 small decode step on turin. With a tuned FP32 FFN it is only 16-17%, so a faster FFN can add at
+most 1.2x there. Most of INT8's gain over stock PyTorch at decode (1.61-1.74x) is already available from a
+good FP32 FFN (1.42-1.48x). The next limit is attention, the LM head and the framework.</li>
+<li>Expect the memory saving in the weights, not in the whole process. The FFN weights of GPT-2 small shrink
+from 216 to 55 MiB, but the process shrinks by only 13-14%, because the other parameters and the framework
+stay.</li>
+</ol>
+<h3>5.4 Lessons about measuring</h3>
+<p>The most instructive result is how much the answer depended on the baseline and on the measurement protocol.
+A first-touch FP32 baseline made rome's cold-decode gain look like 6.8x instead of a fair 3.4-4.1x. The
+midterm's own tile size was the slowest one for FFN shapes. The benchmark's default quantisation recipe looked
+fine in speed tests but cost 31.6% perplexity. Cold-cache NUMA numbers moved by up to 30% between two jobs on
+the same node.</p>
+<p>The cold-cache protocol itself was the largest hidden variable. Where the pages of the eviction buffer lived
+made rome's cold decode up to 2.7 times slower and reversed the ranking of two weight placements. The buffer's
+page size changed turin's cold decode by 1.75 times. Even the node mattered. Under the same protocol, turin's
+cold decode speedup was 3.6x on two nodes and 2.5x on another node of the same model. And flushing the caches
+before every call is not what a model does. On turin the timings suggest that it left part of the weights in
+cache. It gave a decode speedup of 1.7-3.8x, where running the layers in turn gave 4.5-5.2x. Inside GPT-2 small
+the FFN speedup was lower again, 3.2-3.5x, because each call from Python costs about 0.02 ms more. From 64
+tokens up the flush let INT8 run 1.5-1.8 times faster than with the layers in turn.</p>
+<p>Inside the model, finally, the time outside the FFN changed with the FFN's implementation. Amdahl's law, which
+assumes that this time is fixed, was therefore up to 13% low against stock PyTorch. None of these effects is
+visible in a single warm-cache table. We found each one by adding a control: a machine with one NUMA node, a
+tuned opponent, a second recipe, a repeated job, a second eviction buffer, a third node, layer cycling and the
+whole model.</p>
+<h3>5.5 Conclusion</h3>
+<p>INT8 relieves two different limits. At decode it relieves memory bandwidth. With copies of one layer run in
+turn, INT8 is 4.5-5.8x faster than the best FP32 on both machines, at or above the 4x byte ratio. Inside GPT-2
+small on turin the FFN gain is 3.2-3.5x, because each call from Python costs about 0.02 ms more. At prefill it relieves arithmetic throughput, but only where the instruction set has a fast INT8
+multiply-add. There it gives 3.4-4.3x per layer, or 2.5-2.6x with the layers run in turn. Without such an
+instruction it gives 1.6-1.9x.</p>
+<p>Getting there needs a kernel built around the data layout, a decomposition that keeps threads from reading the same
+weights, and a quantisation recipe chosen for quality. With these, the speed comes at almost no cost in accuracy (+0.1%
+perplexity, in emulation and inside the model).</p>
+<p>Inside GPT-2 small, the INT8 FFN makes each generated token 1.61-1.74x faster than stock PyTorch. Compared with a
+tuned FP32 FFN, the gain is only 1.14-1.18x. Amdahl's law predicts this, because the FFN is then only about a
+sixth of the step. Once the FFN is fast, the rest of the model becomes the limit.</p>
+<p>Finally, cold-cache measurements must state their eviction protocol, and a flush is not the same as a model's
+cache state. Changing only where the eviction buffer lives moved rome's cold decode by 2.7 times. On turin the flush
+gave a decode gain of 1.7-3.8x and layer cycling 4.5-5.2x, and the FFN inside the model gained 3.2-3.5x. Each of
+these is a valid measurement, but they answer different questions. A benchmark number should say which one it
+answers.</p>
+<h2>6. Limitations and future work</h2>
+<h3>6.1 Scope</h3>
+<ul>
+<li><strong>FFN only.</strong> Only the FFN is quantised, and only the FFN has native kernels. In the end-to-end runs,
+attention, layer norms, embeddings and the LM head are PyTorch's FP32 operators. They set the floor of 10-11 ms
+per generated token. The perplexity we report is that of a model where only the FFN is INT8. Native attention,
+including the KV cache that dominates long-context decode, was a stretch goal and was not started.</li>
+<li><strong>Two model sizes with one layer each, and one model end to end.</strong> The kernel timings use the middle layer of
+GPT-2 small and medium, and layer cycling uses copies of that layer. Performance depends on the weight shape,
+not on which layer it is. The accuracy results do vary by layer (Section 4.6), which is why step 10 covers six
+layers. The end-to-end runs use only GPT-2 small, on one turin node, with a batch size of 1 and two prompt lengths.</li>
+<li><strong>Token counts from 1 to 256, and 1 to 16 threads.</strong> We did not measure longer prompts, batches of several
+sequences or more threads. We did not measure energy or power either.</li>
+</ul>
+<h3>6.2 Measurement limits</h3>
+<ul>
+<li><strong>One node per partition, and one job per number.</strong> On the multi-node machine, cold-cache numbers moved by up
+to 30-43% between two jobs on the same node, and 7 of 80 rows moved by more than 10%. The three processes inside
+one job agreed closely. The orderings and the 2-4x effects are stable, but differences of a few percent are not
+conclusions. A repeat of step 13 (rome on the same node, turin on a different one) reproduced the 24 headline
+speedups of each machine to a median of 3.1% (rome) and 1.7% (turin). A few points moved by 13-32%, namely
+rome's medium cold decode and turin's warm M = 8. On a third node for each machine (step 19, default
+protocol), rome's cold speedups agreed within 12%. Turin's cold decode, however, fell from 3.6x to 2.5x. The
+INT8 call at M = 1 takes 0.039-0.046 ms on the two step 13 nodes and 0.052-0.057 ms on the three other turin
+nodes we used. The CPU model and the FP32 time are the same on all of them.</li>
+<li><strong>The cold-cache protocol</strong> touches 256 MB before each call. It also evicts the activations. It approximates a
+model whose layers stream through once per token, but it is not a full-model measurement. How it evicts
+matters (Section 4.4). Dirty lines, the eviction buffer's NUMA placement and its page size change cold times by
+up to 2.7x on rome and 1.75x on turin. Step 19 re-measured both sides under four protocols, in one job per
+machine (Table 4.2). From M = 64 up the speedups changed by at most 20%. Rome's cold decode stayed at 4.0-4.9x,
+and turin's spanned 1.7-3.8x. Some turin cold timings imply more than the measured read ceiling of 180 GB/s
+(234-240 GB/s). Step 20 replaced the flush by running the layers in turn (Section 4.7). On rome the protocols
+agree with it. On turin the timings suggest that they leave part of the weights in cache. Layer cycling uses
+copies of one layer, and it reads the attention-sized buffer without computing on it. Inside GPT-2 small the
+FFN speedup was 3.2-3.5x, lower than in either benchmark (Section 4.8). We did not collect hardware counters,
+so cache hits are inferred from timings.</li>
+<li><strong>The microbenchmark peaks are upper bounds</strong>, because they do no loads and no epilogue. The 1 GB read test is a
+lower bound on what the memory system delivers. The DRAM roof is therefore accurate to about 15%.</li>
+<li><strong>The Apple machine is a development machine.</strong> It has no thread pinning and runs background load. We
+therefore repeated its kernel comparison with five alternating processes per cell (step 16). SDOT wins every
+cell on one core and 11 of 12 on eight threads, where the ratios are less stable. Its steps 02-04 predate the
+final code, and the ARC numbers are the reference.</li>
+<li><strong>Accuracy by emulation, later confirmed in the model.</strong> Step 11 computes perplexity with a PyTorch emulation of
+the INT8 pipeline. We checked the emulation against the C++ outputs, and it agrees to 1e-7 in 42 of 48 cases and
+to 2.4e-4 in the rest. Step 21 repeats the measurement for GPT-2 small with the native kernels and gets 29.9821,
+against the emulation's 29.9859. The windows do not overlap, so the absolute perplexities are higher than with
+a sliding window [22]. The FP32 versus INT8 comparison is still like for like.</li>
+<li><strong>The end-to-end run happened once.</strong> Step 21 ran in one job on one node, with the native kernels picked on the
+same node 20 minutes earlier. The medians of its three processes per configuration differ by up to 7.7% (stock,
+32-token prompt: 17.72, 19.07 and 18.68 ms per token). Every speed ordering holds between single processes,
+except native FP32 against stock for the 256-token prompt. The 95th percentile, at most 4.5% above the median,
+describes the spread between tokens inside one process, not between processes. We did not measure how it varies between nodes. Memory is the private memory after setup and
+after the runs. We did not measure the short peak during setup, when the mapped checkpoint and the copies exist
+at the same time. Each native FFN time includes about 0.02 ms of call overhead from the Python wrapper and
+<code>ctypes</code>.</li>
+</ul>
+<h3>6.3 Results explained late, and what is still open</h3>
+<p>Four results looked unexplained until the follow-up steps 16-20:</p>
+<ul>
+<li><em>Block placement trailed interleaving at cold M = 1, and rome's cold decode ran at about a fifth of the DRAM
+read ceiling</em> (21-24% of 125 GB/s, Section 4.3). Both came mostly from the cold-cache protocol. The main
+thread zeroed the eviction buffer, so the buffer inherited the process's page policy. Changing the weights'
+placement with <code>numactl</code> therefore also changed the eviction buffer's placement. With a worker-local eviction
+buffer, block placement is the fastest. The cold call is then within 15% of a bare cold read of its weights
+(Section 4.4, step 18, D-66). The page-level check of step 14 had already shown that the weights themselves
+were placed correctly. The bare-read probe of step 15 had shown that DRAM and fork/join were not the limit.</li>
+<li><em>Block placement looked faster when warm on turin</em> (6-17% in step 14). This did not reproduce in step 17,
+where all placements are within 10% (D-65).</li>
+<li><em>SDOT against SMMLA on the M2.</em> A paired re-check confirmed that SDOT is faster, and <code>auto</code> now selects SDOT
+there (step 16, D-64).</li>
+<li><em>Turin cold timings above the DRAM read ceiling, and turin's protocol-dependent cold decode.</em> The most likely
+explanation is that part of the weights survives the 256 MB eviction on that machine. With the layers run in
+turn, FP32 reads its weights at 121-137 GB/s instead of 156-252 GB/s, and the decode speedup is 4.5-5.4x on
+two nodes (Section 4.7, step 20). This is an inference from timings, because we collected no hardware
+counters.</li>
+</ul>
+<p>Still open:</p>
+<ul>
+<li>Why the eviction buffer's placement (rome) and page size (turin) have such large effects. Remote write-backs
+of dirty lines and the TLB state after the flush are plausible mechanisms. We collected no hardware counters,
+so we do not claim either one.</li>
+<li>Why turin's cold INT8 decode takes 0.039-0.046 ms on two nodes and 0.052-0.057 ms on three others of the same
+model, while FP32 takes the same time on all of them.</li>
+<li>Why INT8 on turin is 1.5-1.8x slower with the layers run in turn than under any flush protocol from M = 64 up.
+This is more than its extra weight traffic explains (Section 4.7).</li>
+<li>Why the time outside the FFN in GPT-2 depends on which FFN runs. It is 11.3-11.5 ms per decode step with
+PyTorch's FFN and 10.2-11.1 ms with the native ones. This makes Amdahl's law up to 13% low against stock
+PyTorch (Section 4.8).</li>
+<li>What causes the short-lived warm differences between placements on turin.</li>
+</ul>
+<h3>6.4 Future work</h3>
+<ol>
+<li><strong>Native attention and LM head.</strong> In the end-to-end runs they take 10-11 ms of the 11-13 ms per generated
+token, so they are now the limit. Quantised attention and a quantised KV cache would matter most for long
+contexts.</li>
+<li><strong>Static (calibrated) activation scales.</strong> These would remove the range scan in every call, and we could
+compare them with the dynamic scales used here. Outlier-aware methods, such as smoothing or per-group scales,
+would help where per-token scales are not enough [11, 19, 20].</li>
+<li><strong>A NUMA-aware loader for all variants.</strong> Each column block of the FP32 and INT8 weights would be placed by
+the thread that reads it, replacing <code>numactl --interleave</code>. This needs the weights to be repacked, because a
+thread's block of a row-major matrix is smaller than a page.</li>
+<li><strong>Other instruction sets and sizes.</strong> Examples are ARM server cores with SMMLA, AMX on recent Intel parts
+[13], and larger models whose weights never fit in cache.</li>
+<li><strong>Hardware counters.</strong> TLB, remote-memory and L3 counters could explain the eviction effects of Section 4.4,
+the difference between turin nodes, and INT8's slowdown on turin with the layers run in turn.</li>
+<li><strong>Larger end-to-end runs.</strong> These would cover GPT-2 medium and larger models, batches of several sequences,
+rome as a second machine, and the peak memory while loading.</li>
+</ol>
+<h2>7. Reproducibility</h2>
+<h3>7.1 Repository layout</h3>
+<p>The code is submitted as a zip archive on Moodle. It comes from one Git repository, which also holds the
+recorded results and this report. The repository stays private while the course runs (D-44).</p>
+<table>
+<thead>
+<tr>
+<th>Path</th>
+<th>Content</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>src/</code>, <code>include/</code></td>
+<td>the implementation (about 3,750 lines of C++17, without blank and comment lines), including the C interface <code>ffn_capi.h</code></td>
+</tr>
+<tr>
+<td><code>midterm_ref/</code></td>
+<td>an unchanged copy of the midterm GEMM project (only <code>tools/stream.c</code> is built)</td>
+</tr>
+<tr>
+<td><code>scripts/steps/</code></td>
+<td>one script per experiment, and <code>scripts/arc/</code> submits them to the cluster</td>
+</tr>
+<tr>
+<td><code>scripts/*.py</code></td>
+<td>table, roofline, comparison and figure generators, and the GPT-2 end-to-end driver (<code>e2e_gpt2.py</code>, <code>native_ffn.py</code>)</td>
+</tr>
+<tr>
+<td><code>requirements.txt</code></td>
+<td>the pinned Python packages (PyTorch, transformers, datasets)</td>
+</tr>
+<tr>
+<td><code>results/&lt;step&gt;[-&lt;partition&gt;]/</code></td>
+<td>everything one experiment produced</td>
+</tr>
+<tr>
+<td><code>figures/</code></td>
+<td>the figures of Section 4 (PNG and PDF)</td>
+</tr>
+<tr>
+<td><code>decisions.md</code>, <code>flow.md</code></td>
+<td>every design choice with its alternatives and source, and the call flow of the code</td>
+</tr>
+<tr>
+<td><code>report/</code></td>
+<td>this report's sections and the outline</td>
+</tr>
+</tbody>
+</table>
+<h3>7.2 What every result folder contains</h3>
+<p>Each result folder holds a copy of the step script and <code>commands.txt</code>, which lists every command, shell-quoted,
+with its exit code. The <code>logs/</code> folder has the stdout and stderr of every run. <code>env.txt</code> records the date, host,
+CPU, compiler and flags, the loaded modules, the OpenMP and OpenBLAS environment, the cache topology and a
+SHA-256 hash of every source file. The folder also holds the CSVs, the derived tables, and <code>summary.txt</code> with the
+findings and caveats (D-30, D-36). Re-running a step moves the previous folder aside instead of deleting it.</p>
+<h3>7.3 Build, test, run</h3>
+<pre><code class="language-sh"># build/: ffn_bench, ffn_test, ffn_accuracy, ffn_peak, ffn_membw, ffn_coldread, stream
+make
+# 4366 checks on the VNNI machine, 3022 on the AVX2 machine
+make test
+# eviction options and CSV schema protection
+python3 scripts/test_bench_cli.py build/ffn_bench
+# the follow-up tables refuse missing or duplicate data
+python3 scripts/test_followup_tables.py
+# one run: GPT-2 medium layer 12, three token counts, 16 threads, per-stage times
+./build/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1,8,256 --threads=16 --stages
+</code></pre>
+<p>The model data (about 161 MB) is not in git. <code>scripts/export_gpt2.py</code> regenerates it in a Python 3.12
+environment built from <code>requirements.txt</code> (<code>torch 2.15</code>, <code>transformers 5.23</code>). The SHA-256 of every exported
+file is recorded in <code>results/data_export_gpt2/</code>, and the exported GPT-2 medium layer 12 matches it.</p>
+<p>GPT-2 with the native FFN (Sections 3.8, 4.8):</p>
+<pre><code class="language-sh"># the FFN as a shared library for Python (links PyTorch's OpenMP runtime, D-73)
+make lib
+# takes seconds: native FP32 against PyTorch's MLP, native INT8 against the emulation. Prints PASS or exits 1
+.venv/bin/python scripts/native_ffn.py --check
+# layer cycling first, on the same machine, because step 21 takes its kernels from it (D-72)
+bash scripts/steps/20_layer_cycle.sh
+LAYER_CSV=results/20_layer_cycle/layer_cycle.csv bash scripts/steps/21_e2e_gpt2.sh
+</code></pre>
+<h3>7.4 The experiments</h3>
+<table>
+<thead>
+<tr>
+<th>Step</th>
+<th>What it measures</th>
+<th>Section</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>00</td>
+<td>clean build and the correctness tests</td>
+<td>3.9</td>
+</tr>
+<tr>
+<td>01</td>
+<td>OpenBLAS timing stability on the laptop</td>
+<td>2</td>
+</tr>
+<tr>
+<td>02</td>
+<td>rows, tiles and auto decomposition, and naive INT8 vs FP32</td>
+<td>3.6, 4.5</td>
+</tr>
+<tr>
+<td>03</td>
+<td>midterm kernel tile sweep, and best FP32 vs best INT8</td>
+<td>3.7, 4.1</td>
+</tr>
+<tr>
+<td>04</td>
+<td>model size (small vs medium), tuned FP32</td>
+<td>4.1</td>
+</tr>
+<tr>
+<td>05</td>
+<td>every INT8 kernel side by side</td>
+<td>4.2</td>
+</tr>
+<tr>
+<td>06</td>
+<td>warm vs cold cache</td>
+<td>4.1, 4.3</td>
+</tr>
+<tr>
+<td>07</td>
+<td>STREAM, bandwidth vs working set, compute peaks, OpenMP overhead, roofline</td>
+<td>2.2, 4.3</td>
+</tr>
+<tr>
+<td>08</td>
+<td>variance between processes, and NUMA placement</td>
+<td>2.5, 4.4</td>
+</tr>
+<tr>
+<td>09</td>
+<td>fused vs separate epilogue, and static vs dynamic schedule</td>
+<td>4.5</td>
+</tr>
+<tr>
+<td>10</td>
+<td>INT8 error per layer and recipe, with W/X/H attribution</td>
+<td>4.6</td>
+</tr>
+<tr>
+<td>11</td>
+<td>WikiText-2 perplexity</td>
+<td>4.6</td>
+</tr>
+<tr>
+<td>12</td>
+<td>cold cache x page placement x decomposition</td>
+<td>4.4</td>
+</tr>
+<tr>
+<td>13</td>
+<td>fair FP32 baseline and the accurate recipe</td>
+<td>4.1, 4.6</td>
+</tr>
+<tr>
+<td>14</td>
+<td>page-level NUMA placement of the packed weights (<code>--page-report</code>)</td>
+<td>4.4</td>
+</tr>
+<tr>
+<td>15</td>
+<td>bare cold read of the weights' size against the kernel (<code>ffn_coldread</code>)</td>
+<td>4.3, 4.4</td>
+</tr>
+<tr>
+<td>16</td>
+<td>paired re-check of SDOT against SMMLA on the M2</td>
+<td>4.2</td>
+</tr>
+<tr>
+<td>17</td>
+<td>write against read eviction, short against settled warm-up</td>
+<td>4.4</td>
+</tr>
+<tr>
+<td>18</td>
+<td>eviction-buffer placement separated from weight placement</td>
+<td>4.3, 4.4, 6.3</td>
+</tr>
+<tr>
+<td>19</td>
+<td>cold FP32 vs INT8 under four eviction protocols</td>
+<td>4.1, 6.2</td>
+</tr>
+<tr>
+<td>20</td>
+<td>layers run in turn, with and without an attention-sized read, against the eviction protocols</td>
+<td>4.7</td>
+</tr>
+<tr>
+<td>21</td>
+<td>GPT-2 small end to end: stock vs native FP32 vs native INT8 FFN</td>
+<td>3.8, 4.8</td>
+</tr>
+</tbody>
+</table>
+<p>On the cluster, one command submits a step to both machines, and a table script regenerates its tables:</p>
+<pre><code class="language-sh">scripts/arc/submit.sh &quot;rome turin&quot; 00_build_and_tests 13_fair_baseline
+scripts/make_tables.sh results/&lt;step&gt;-&lt;partition&gt;
+# GPT-2 end to end: set up the Python environment once on the login node (compute nodes never download),
+# then run step 21 on the node where step 20 ran
+scripts/arc/setup_python.sh
+LAYER_CSV=results/20_layer_cycle-turin/layer_cycle.csv NODELIST=&lt;step 20's node&gt; \
+  scripts/arc/submit.sh turin 00_build_and_tests 21_e2e_gpt2
+python3 scripts/make_figures.py            # every figure, from the recorded CSVs
+python3 scripts/build_report_acm.py        # this report in ACM format: report/report_acm.pdf
+</code></pre>
+<p>Scripts compute all figures and tables from the CSVs, and no number in the figures is typed in by hand. Each
+result folder's <code>env.txt</code> records a SHA-256 hash of every source file it was produced with. A result can
+therefore be matched to the code that measured it.</p>
+<h2>References</h2>
+<div class="references">
+<p>[1] B. Jacob, S. Kligys, B. Chen, M. Zhu, M. Tang, A. Howard, H. Adam and D. Kalenichenko. Quantization and training of neural networks for efficient integer-arithmetic-only inference. In <em>Proc. IEEE/CVF Conference on Computer Vision and Pattern Recognition</em> (CVPR), pp. 2704-2713, 2018.</p>
+<p>[2] H. Wu, P. Judd, X. Zhang, M. Isaev and P. Micikevicius. Integer quantization for deep learning inference: principles and empirical evaluation. arXiv:2004.09602, 2020.</p>
+<p>[3] A. Vaswani, N. Shazeer, N. Parmar, J. Uszkoreit, L. Jones, A. N. Gomez, Ł. Kaiser and I. Polosukhin. Attention is all you need. In <em>Advances in Neural Information Processing Systems 30</em> (NeurIPS), 2017.</p>
+<p>[4] A. Radford, J. Wu, R. Child, D. Luan, D. Amodei and I. Sutskever. Language models are unsupervised multitask learners. OpenAI technical report, 2019.</p>
+<p>[5] S. Williams, A. Waterman and D. Patterson. Roofline: an insightful visual performance model for multicore architectures. <em>Communications of the ACM</em> 52(4), pp. 65-76, 2009.</p>
+<p>[6] S. Merity, C. Xiong, J. Bradbury and R. Socher. Pointer sentinel mixture models. In <em>Proc. International Conference on Learning Representations</em> (ICLR), 2017.</p>
+<p>[7] Z. Xianyi, W. Qian and Z. Yunquan. Model-driven level 3 BLAS performance optimization on Loongson 3A processor. In <em>Proc. IEEE 18th International Conference on Parallel and Distributed Systems</em> (ICPADS), pp. 684-691, 2012. OpenBLAS: <a href="https://www.openblas.net">https://www.openblas.net</a></p>
+<p>[8] J. D. McCalpin. Memory bandwidth and machine balance in current high performance computers. <em>IEEE Computer Society Technical Committee on Computer Architecture (TCCA) Newsletter</em>, pp. 19-25, December 1995.</p>
+<p>[9] T. Wolf, L. Debut, V. Sanh et al. Transformers: state-of-the-art natural language processing. In <em>Proc. 2020 Conference on Empirical Methods in Natural Language Processing: System Demonstrations</em> (EMNLP), pp. 38-45, 2020.</p>
+<p>[10] A. Paszke, S. Gross, F. Massa et al. PyTorch: an imperative style, high-performance deep learning library. In <em>Advances in Neural Information Processing Systems 32</em> (NeurIPS), 2019.</p>
+<p>[11] E. Frantar, S. Ashkboos, T. Hoefler and D. Alistarh. GPTQ: accurate post-training quantization for generative pre-trained transformers. In <em>Proc. International Conference on Learning Representations</em> (ICLR), 2023.</p>
+<p>[12] K. Goto and R. A. van de Geijn. Anatomy of high-performance matrix multiplication. <em>ACM Transactions on Mathematical Software</em> 34(3), article 12, 2008.</p>
+<p>[13] Intel Corporation. <em>Intel 64 and IA-32 Architectures Software Developer's Manual</em>, volume 2 (instruction set reference: VPMADDUBSW, VPMADDWD, VPDPBUSD).</p>
+<p>[14] Arm Ltd. <em>Arm Architecture Reference Manual for A-profile architecture</em> (SDOT, SMMLA).</p>
+<p>[15] D. Hendrycks and K. Gimpel. Gaussian error linear units (GELUs). arXiv:1606.08415, 2016.</p>
+<p>[16] S. L. Moshier. <em>Methods and Programs for Mathematical Functions</em>. Ellis Horwood, 1989 (the Cephes library).</p>
+<p>[17] OpenMP Architecture Review Board. <em>OpenMP Application Programming Interface</em>, version 5.2, 2021.</p>
+<p>[18] A. Kleen. A NUMA API for Linux. Novell technical white paper, 2005 (libnuma and numactl).</p>
+<p>[19] T. Dettmers, M. Lewis, Y. Belkada and L. Zettlemoyer. LLM.int8(): 8-bit matrix multiplication for transformers at scale. In <em>Advances in Neural Information Processing Systems 35</em> (NeurIPS), 2022.</p>
+<p>[20] G. Xiao, J. Lin, M. Seznec, H. Wu, J. Demouth and S. Han. SmoothQuant: accurate and efficient post-training quantization for large language models. In <em>Proc. 40th International Conference on Machine Learning</em> (ICML), PMLR 202, 2023.</p>
+<p>[21] G. M. Amdahl. Validity of the single processor approach to achieving large scale computing capabilities. In <em>Proc. AFIPS Spring Joint Computer Conference</em>, pp. 483-485, 1967.</p>
+<p>[22] Hugging Face. Perplexity of fixed-length models. Transformers documentation, <a href="https://huggingface.co/docs/transformers/perplexity">https://huggingface.co/docs/transformers/perplexity</a></p>
+</div>
+</body>
+</html>

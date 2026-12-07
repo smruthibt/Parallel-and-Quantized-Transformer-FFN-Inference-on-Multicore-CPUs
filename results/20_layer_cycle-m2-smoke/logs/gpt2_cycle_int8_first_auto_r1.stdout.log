@@ -1,0 +1,25 @@
+# ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1,32,256 --threads=12 --reps=5 --warmup=3 --stages --cycle=12 --csv=results/20_layer_cycle-m2-smoke/layer_cycle.csv --variants=opt_int8 --wq=per_channel --aq=asym --agran=per_token --decomp=auto --place=main --label=int8_first_r1
+# cpu            : Apple M2 Pro
+# cores          : 12 physical, 12 logical
+# core types     : 8 performance + 4 efficiency
+# caches (P-core): L1d 128 KiB, L2 16384 KiB (shared per cluster), line 128 B
+# compiler       : c++ (Apple LLVM 21.0.0 (clang-2100.1.1.101))
+# flags          : -O3 -march=native -std=c++17 -ffp-contract=fast -g -Wall -Wextra -Xpreprocessor -fopenmp -I/opt/homebrew/opt/libomp/include -DHAVE_OPENBLAS -I/opt/homebrew/opt/openblas/include -Iinclude -Ibuild
+# simd (compiled): neon dotprod i8mm 
+# int8 kernel    : auto -> neon_dot; x86 flavor: unavailable
+# midterm fp32   : neon 4x16 (port of the midterm AVX2 kernel)
+# openmp         : 202011, procs 12, max threads 12, schedule(runtime)=static
+# env            : OMP_NUM_THREADS=(unset) OMP_PROC_BIND=(unset) OMP_PLACES=(unset) OMP_SCHEDULE=(unset)
+# blas           : OpenBLAS 0.3.29 DYNAMIC_ARCH NO_AFFINITY USE_OPENMP neoversen1 MAX_THREADS=56
+# data           : data/gpt2/layer6.ffnw (d_model=768 d_ff=3072), activations: data/gpt2/layer6.ffna (256 tokens)
+# config         : w:per_channel a:asym/per_token kernel=neon_dot fuse=1 decomp=auto place=main midterm_tile=64 reps=5 warmup=3 flush=0MB flush_mode=write flush_place=main par_threshold=8192 cycle=12 cycle_gap_mb=0
+
+variant        kernel        M  thr  median_ms       p10       p90    cv%      tok/s    GOP/s  x_sfp32  relL2_fp32 relL2_torch
+opt_int8       neon_dot      1   12     0.1268    0.1146    0.1359    8.0       7887     74.4      nan   5.181e-02   5.181e-02
+                       stages(ms): quant_x=0.0007 gemm1=0.0611 quant_h=0.0015 gemm2=0.0608
+opt_int8       neon_dot     32   12     0.4821    0.4624    0.5041    3.1      66373    626.4      nan   4.867e-02   4.867e-02
+                       stages(ms): quant_x=0.0831 gemm1=0.1738 quant_h=0.0855 gemm2=0.1394
+opt_int8       neon_dot    256   12     1.6233    1.5951    1.6848    2.7     157708   1488.3      nan   4.810e-02   4.810e-02
+                       stages(ms): quant_x=0.0874 gemm1=0.8292 quant_h=0.1228 gemm2=0.5773
+
+# peak RSS (whole process): 327.7 MiB

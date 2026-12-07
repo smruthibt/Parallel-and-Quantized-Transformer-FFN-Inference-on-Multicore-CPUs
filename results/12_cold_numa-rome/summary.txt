@@ -51,3 +51,8 @@ Run-to-run variation (important for reading small differences)
   of the placements and the 2-4x effect of tiles do not change.
 
 Caveats: medium layer only; one node (c57) and one job.
+
+Correction (2026-12-07): "every weight read once" above holds only for M <= 16. Tiles are at most 16 rows
+  tall, so at M = 32 each column block is read by two threads (auto: eight). DRAM traffic was not measured.
+  Finding 1's 2.8x / 3.7x also changes the placement. With the placement fixed, tiles alone are 1.8-2.4x
+  (M = 8) and 1.8-2.9x (M = 32), and interleaving alone (auto) is 1.6x and 2.2x (decisions.md D-60, Correction 2).

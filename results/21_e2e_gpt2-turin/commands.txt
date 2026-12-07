@@ -1,0 +1,40 @@
+$ make lib BUILD=build-turin LIB_OMP_LIBS=/home/sbangal6/Parallel_Project_e2e_20261207/.venv/lib/python3.12/site-packages/torch/lib/libgomp.so.1\ -Wl\,-rpath\,/home/sbangal6/Parallel_Project_e2e_20261207/.venv/lib/python3.12/site-packages/torch/lib
+  -> exit 0  [logs/build_lib.*.log]
+$ readelf -d build-turin/libffn.so
+  -> exit 0  [logs/lib_deps.*.log]
+$ env LD_BIND_NOW=1 LD_DEBUG=bindings LD_DEBUG_OUTPUT=/tmp/tmp.PArf3rx55g/ld FFN_BUILD=build-turin .venv/bin/python -c import\ sys\;\ sys.path.insert\(0\,\ \'scripts\'\)\;\ from\ native_ffn\ import\ NativeLib\;\ NativeLib\(\)
+  -> exit 0  [logs/omp_probe.*.log]
+$ sh -c $'cat "$1"/ld.* | grep -E "binding file [^ ]*libffn\\.so .* normal symbol .(GOMP|omp)_" \\\n    | sed -E "s/.* to ([^ ]+) \\[.*/\\1/" | sort | uniq -c' omp_binding /tmp/tmp.PArf3rx55g
+  -> exit 0  [logs/omp_binding.*.log]
+$ .venv/bin/python -c import\ importlib.metadata\ as\ m\,\ sys\;\ print\(sys.version\)\;\ \[print\(d.metadata\[\'Name\'\]\,\ d.version\)\ for\ d\ in\ sorted\(m.distributions\(\)\,\ key=lambda\ d:\ d.metadata\[\'Name\'\].lower\(\)\)\]
+  -> exit 0  [logs/versions.*.log]
+$ .venv/bin/python scripts/pick_native_config.py results/20_layer_cycle-turin/layer_cycle.csv --model=gpt2 --prompts=32\,256 --threads=16
+  -> exit 0  [logs/pick.*.log]
+$ env FFN_BUILD=build-turin .venv/bin/python scripts/native_ffn.py --check --threads=16 --fp32-config=variant=parallel_fp32\ decomp=auto\ split=1\ large_variant=midterm_fp32\ large_tile=64 --int8-config=variant=opt_int8\ decomp=tiles\ wq=per_channel\ aq=asym\ agran=per_token\ place=main\ split=1\ large_decomp=auto
+  -> exit 0  [logs/check.*.log]
+$ env FFN_BUILD=build-turin .venv/bin/python scripts/e2e_gpt2.py --config=stock --model=gpt2 --threads=16 --prompts=32\,256 --gen=64 --runs=5 --warmup=2 --label=r1 --out=results/21_e2e_gpt2-turin/e2e_stock_r1.json
+  -> exit 0  [logs/e2e_stock_r1.*.log]
+$ env FFN_BUILD=build-turin .venv/bin/python scripts/e2e_gpt2.py --config=fp32 --model=gpt2 --threads=16 --native-config=variant=parallel_fp32\ decomp=auto\ split=1\ large_variant=midterm_fp32\ large_tile=64 --prompts=32\,256 --gen=64 --runs=5 --warmup=2 --label=r1 --out=results/21_e2e_gpt2-turin/e2e_fp32_r1.json
+  -> exit 0  [logs/e2e_fp32_r1.*.log]
+$ env FFN_BUILD=build-turin .venv/bin/python scripts/e2e_gpt2.py --config=int8 --model=gpt2 --threads=16 --native-config=variant=opt_int8\ decomp=tiles\ wq=per_channel\ aq=asym\ agran=per_token\ place=main\ split=1\ large_decomp=auto --prompts=32\,256 --gen=64 --runs=5 --warmup=2 --label=r1 --out=results/21_e2e_gpt2-turin/e2e_int8_r1.json
+  -> exit 0  [logs/e2e_int8_r1.*.log]
+$ env FFN_BUILD=build-turin .venv/bin/python scripts/e2e_gpt2.py --config=int8 --model=gpt2 --threads=16 --native-config=variant=opt_int8\ decomp=tiles\ wq=per_channel\ aq=asym\ agran=per_token\ place=main\ split=1\ large_decomp=auto --prompts=32\,256 --gen=64 --runs=5 --warmup=2 --label=r2 --out=results/21_e2e_gpt2-turin/e2e_int8_r2.json
+  -> exit 0  [logs/e2e_int8_r2.*.log]
+$ env FFN_BUILD=build-turin .venv/bin/python scripts/e2e_gpt2.py --config=fp32 --model=gpt2 --threads=16 --native-config=variant=parallel_fp32\ decomp=auto\ split=1\ large_variant=midterm_fp32\ large_tile=64 --prompts=32\,256 --gen=64 --runs=5 --warmup=2 --label=r2 --out=results/21_e2e_gpt2-turin/e2e_fp32_r2.json
+  -> exit 0  [logs/e2e_fp32_r2.*.log]
+$ env FFN_BUILD=build-turin .venv/bin/python scripts/e2e_gpt2.py --config=stock --model=gpt2 --threads=16 --prompts=32\,256 --gen=64 --runs=5 --warmup=2 --label=r2 --out=results/21_e2e_gpt2-turin/e2e_stock_r2.json
+  -> exit 0  [logs/e2e_stock_r2.*.log]
+$ env FFN_BUILD=build-turin .venv/bin/python scripts/e2e_gpt2.py --config=stock --model=gpt2 --threads=16 --prompts=32\,256 --gen=64 --runs=5 --warmup=2 --label=r3 --out=results/21_e2e_gpt2-turin/e2e_stock_r3.json
+  -> exit 0  [logs/e2e_stock_r3.*.log]
+$ env FFN_BUILD=build-turin .venv/bin/python scripts/e2e_gpt2.py --config=fp32 --model=gpt2 --threads=16 --native-config=variant=parallel_fp32\ decomp=auto\ split=1\ large_variant=midterm_fp32\ large_tile=64 --prompts=32\,256 --gen=64 --runs=5 --warmup=2 --label=r3 --out=results/21_e2e_gpt2-turin/e2e_fp32_r3.json
+  -> exit 0  [logs/e2e_fp32_r3.*.log]
+$ env FFN_BUILD=build-turin .venv/bin/python scripts/e2e_gpt2.py --config=int8 --model=gpt2 --threads=16 --native-config=variant=opt_int8\ decomp=tiles\ wq=per_channel\ aq=asym\ agran=per_token\ place=main\ split=1\ large_decomp=auto --prompts=32\,256 --gen=64 --runs=5 --warmup=2 --label=r3 --out=results/21_e2e_gpt2-turin/e2e_int8_r3.json
+  -> exit 0  [logs/e2e_int8_r3.*.log]
+$ env FFN_BUILD=build-turin .venv/bin/python scripts/e2e_gpt2.py --config=stock --model=gpt2 --threads=16 --ppl-windows=100000 --out=results/21_e2e_gpt2-turin/ppl_stock.json
+  -> exit 0  [logs/ppl_stock.*.log]
+$ env FFN_BUILD=build-turin .venv/bin/python scripts/e2e_gpt2.py --config=fp32 --model=gpt2 --threads=16 --native-config=variant=parallel_fp32\ decomp=auto\ split=1\ large_variant=midterm_fp32\ large_tile=64 --ppl-windows=100000 --out=results/21_e2e_gpt2-turin/ppl_fp32.json
+  -> exit 0  [logs/ppl_fp32.*.log]
+$ env FFN_BUILD=build-turin .venv/bin/python scripts/e2e_gpt2.py --config=int8 --model=gpt2 --threads=16 --native-config=variant=opt_int8\ decomp=tiles\ wq=per_channel\ aq=asym\ agran=per_token\ place=main\ split=1\ large_decomp=auto --ppl-windows=100000 --out=results/21_e2e_gpt2-turin/ppl_int8.json
+  -> exit 0  [logs/ppl_int8.*.log]
+$ .venv/bin/python scripts/e2e_table.py results/21_e2e_gpt2-turin --layer-csv=results/20_layer_cycle-turin/layer_cycle.csv
+  -> exit 0  [logs/table.*.log]

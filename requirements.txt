@@ -1,0 +1,12 @@
+# Python packages for the GPT-2 export, perplexity, GPT-2 end to end (step 21), figures and the report.
+# Versions as installed on the Mac (Python 3.12.12). Step 21 records every installed version of its own run
+# in results/21_e2e_gpt2-*/logs/versions.stdout.log.
+torch==2.15.0
+transformers==5.23.0
+tokenizers==0.23.3
+safetensors==0.8.0
+huggingface-hub==2.4.0
+numpy==2.5.4
+pyarrow==26.0.1
+matplotlib==3.11.2
+markdown-it-py==4.3.0

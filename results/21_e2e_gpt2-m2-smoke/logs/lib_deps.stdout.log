@@ -1,0 +1,6 @@
+build/libffn.dylib:
+	build/libffn.dylib (compatibility version 0.0.0, current version 0.0.0)
+	/opt/llvm-openmp/lib/libomp.dylib (compatibility version 5.0.0, current version 5.0.0)
+	/opt/homebrew/opt/openblas/lib/libopenblas.0.dylib (compatibility version 0.0.0, current version 0.0.0)
+	/usr/lib/libSystem.B.dylib (compatibility version 1.0.0, current version 1356.0.0)
+	/usr/lib/libc++.1.dylib (compatibility version 1.0.0, current version 2100.43.0)

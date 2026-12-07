@@ -1,0 +1,30 @@
+# ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1,8,32,64,128,256 --threads=16 --reps=20 --warmup=3 --stages --cycle=12 --cycle-gap-mb=9 --csv=results/20_layer_cycle-rome/layer_cycle.csv --variants=opt_int8 --wq=per_channel --aq=asym --agran=per_token --decomp=tiles --place=block --label=int8_block_r1
+# cpu            : AMD EPYC 7302P 16-Core Processor
+# cores          : 16 physical, 32 logical
+# caches (cpu0)  : L1d 32K  L2 512K  L3 16384K  
+# compiler       : g++ (12.4.0)
+# flags          : -O3 -march=native -mno-avxvnni -std=c++17 -ffp-contract=fast -g -Wall -Wextra -fopenmp -DHAVE_OPENBLAS -I/opt/ohpc/pub/libs/gnu12/openblas/0.3.21/include -Iinclude -Ibuild-rome
+# simd (compiled): avx2 fma 
+# int8 kernel    : auto -> x86_avx2; x86 flavor: x86 (2x4) = avx2 maddubs; x86_avx2 4x16 maddubs
+# midterm fp32   : avx2-fma 4x16 (midterm, unchanged)
+# openmp         : 201511, procs 16, max threads 16, schedule(runtime)=static
+# env            : OMP_NUM_THREADS=(unset) OMP_PROC_BIND=spread OMP_PLACES=cores OMP_SCHEDULE=(unset)
+# blas           : OpenBLAS 0.3.21 DYNAMIC_ARCH NO_AFFINITY USE_OPENMP Zen MAX_THREADS=256
+# data           : data/gpt2/layer6.ffnw (d_model=768 d_ff=3072), activations: data/gpt2/layer6.ffna (256 tokens)
+# config         : w:per_channel a:asym/per_token kernel=x86_avx2 fuse=1 decomp=tiles place=block midterm_tile=64 reps=20 warmup=3 flush=0MB flush_mode=write flush_place=main par_threshold=8192 cycle=12 cycle_gap_mb=9
+
+variant        kernel        M  thr  median_ms       p10       p90    cv%      tok/s    GOP/s  x_sfp32  relL2_fp32 relL2_torch
+opt_int8       x86_avx2      1   16     0.1157    0.1099    0.1220    4.1       8641     81.5      nan   5.181e-02   5.181e-02
+                       stages(ms): quant_x=0.0020 gemm1=0.0558 quant_h=0.0037 gemm2=0.0537
+opt_int8       x86_avx2      8   16     0.1557    0.1523    0.1608    2.2      51389    485.0      nan   4.764e-02   4.764e-02
+                       stages(ms): quant_x=0.0040 gemm1=0.0642 quant_h=0.0171 gemm2=0.0697
+opt_int8       x86_avx2     32   16     0.3814    0.3717    0.3936    3.1      83908    791.9      nan   4.867e-02   4.867e-02
+                       stages(ms): quant_x=0.0124 gemm1=0.1826 quant_h=0.0274 gemm2=0.1576
+opt_int8       x86_avx2     64   16     0.6619    0.6495    0.6748    2.8      96688    912.5      nan   4.947e-02   4.947e-02
+                       stages(ms): quant_x=0.0131 gemm1=0.3397 quant_h=0.0340 gemm2=0.2740
+opt_int8       x86_avx2    128   16     1.2166    1.1979    1.2518   71.8     105208    992.9      nan   4.804e-02   4.804e-02
+                       stages(ms): quant_x=0.0154 gemm1=0.6526 quant_h=0.0317 gemm2=0.5215
+opt_int8       x86_avx2    256   16     2.3399    2.3082    2.3582    2.5     109407   1032.5      nan   4.810e-02   4.810e-02
+                       stages(ms): quant_x=0.0207 gemm1=1.2847 quant_h=0.0419 gemm2=0.9897
+
+# peak RSS (whole process): 440.2 MiB

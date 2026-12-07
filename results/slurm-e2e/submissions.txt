@@ -1,0 +1,2 @@
+2026-12-07 14:04:49  job 358371  $ sbatch --parsable --partition=turin --nodes=1 --ntasks=1 --exclusive --mem=0 --time=03:00:00 --job-name=ffn-turin --output=results/slurm/%x-%j.out --nodelist=c2 scripts/arc/job.sbatch 00_build_and_tests 20_layer_cycle 21_e2e_gpt2
+2026-12-07 14:47:07  job 358450  $ sbatch --parsable --partition=turin --nodes=1 --ntasks=1 --exclusive --mem=0 --time=02:00:00 --job-name=ffn-turin --output=results/slurm/%x-%j.out --nodelist=c2 scripts/arc/job.sbatch 00_build_and_tests 21_e2e_gpt2

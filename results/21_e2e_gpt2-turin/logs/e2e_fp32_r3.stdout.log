@@ -1,0 +1,4 @@
+fp32   P=32   prefill    21.79 ms (FFN 27%)  decode median  12.637 ms  p95  12.768 ms  (FFN 17%, 2.124 ms/token)
+fp32   P=256  prefill    82.04 ms (FFN 39%)  decode median  13.903 ms  p95  14.155 ms  (FFN 17%, 2.383 ms/token)
+fp32   OpenMP runtimes /opt/ohpc/pub/compiler/gcc/12.4.0/lib64/libgomp.so.1.0.0; 36 threads
+fp32   FFN weights 216.2 MiB, workspace 36.1 MiB, other parameters 258.5 MiB, process memory at start 439 / after setup 867 / after runs 1069 MiB, prep 0 ms

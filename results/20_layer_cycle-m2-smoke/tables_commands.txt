@@ -1,0 +1,1 @@
+$ python3 scripts/cycle_compare.py results/20_layer_cycle-m2-smoke/layer_cycle.csv > results/20_layer_cycle-m2-smoke/layer_cycle_table.txt

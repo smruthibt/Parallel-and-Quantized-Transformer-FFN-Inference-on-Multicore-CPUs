@@ -10,6 +10,7 @@ fig3  Perplexity cost of INT8 FFNs, per quantisation config (step 11)
 fig4  Optimised INT8 kernels side by side                       (step 05: rome, turin, M2 Pro)
 fig5  Roofline of the FFN from measured ceilings            (steps 06, 07: rome, turin)
 fig6  INT8 (accurate recipe) vs FP32 on interleaved pages    (step 13: rome, turin; skipped until step 13 has run)
+fig7  Amdahl's prediction vs the measured GPT-2 speedup    (step 21 on turin, isolated speedups from step 20)
 
 Every number is recomputed from the CSVs each time; nothing is typed in. Colours: two categorical
 hues (blue, orange) validated with the dataviz skill's validate_palette.js (light mode, ALL CHECKS
@@ -136,7 +137,7 @@ def fig1():
             ax.set_axisbelow(True)
             ax.set_title(f"{mtitle}\n{stitle}" if ri == 0 else stitle, loc="left", fontsize=9.5)
             if ri == 1:
-                ax.set_xlabel("tokens per call (M); 1 = decode, 256 = prefill")
+                ax.set_xlabel("tokens per call M (1 = decode, 256 = prefill)")
             if ci == 0:
                 ax.set_ylabel("speedup of INT8 over best FP32")
     handles = [Line2D([0], [0], color=BLUE, linewidth=2, marker="o", markersize=8, markeredgecolor=SURFACE,
@@ -145,8 +146,8 @@ def fig1():
                       label="cold cache (256 MB flushed before every call)")]
     fig.legend(handles=handles, loc="upper left", ncol=2, bbox_to_anchor=(0.0, 0.945), borderaxespad=0)
     title_block(fig, "INT8 speedup over the best FP32, by token count",
-                "Best configuration of each side per point (any thread count; FP32: parallel, midterm tiles, OpenBLAS). "
-                "Default first-touch page placement (FP32 handicapped on rome; fig6 has the fair baseline). Warm pools steps 04, 06.")
+                "Best configuration of each side per point. Default first-touch pages, which handicap FP32 on rome. "
+                "Source: steps 04, 06.")
     fig.tight_layout(rect=(0, 0, 1, 0.9))
     save(fig, "fig1_int8_speedup")
 
@@ -200,7 +201,7 @@ def fig2():
                      label="one process (3 per bar)")]
     fig.legend(handles=legend, loc="upper left", ncol=4, bbox_to_anchor=(0.0, 0.945), borderaxespad=0, columnspacing=1.6)
     title_block(fig, "What speeds up cold INT8 on a NUMA machine: placement and decomposition",
-                "opt_int8, GPT-2 medium layer 12, 16 threads; bars: median of 3 processes; the line is default = 1x. Source: step 12.")
+                "opt_int8, GPT-2 medium layer 12, 16 threads. Bars are the median of 3 processes. The line marks the default (1x). Source: step 12.")
     fig.tight_layout(rect=(0, 0, 1, 0.87))
     save(fig, "fig2_numa_placement")
 
@@ -241,7 +242,7 @@ def fig3():
     legend = [Patch(facecolor=BLUE, label="pipeline default (D-09)"), Patch(facecolor=GRAY, label="other configurations")]
     fig.legend(handles=legend, loc="upper left", ncol=2, bbox_to_anchor=(0.0, 0.945), borderaxespad=0)
     title_block(fig, "Quality cost of INT8 FFNs, by quantisation configuration",
-                "Perplexity with every block's FFN replaced by its INT8 emulation; attention and LM head stay FP32. "
+                "Perplexity with every block's FFN replaced by its INT8 emulation. Attention and the LM head stay FP32. "
                 "Ordered by the small model. Source: step 11.")
     fig.tight_layout(rect=(0, 0, 1, 0.87))
     save(fig, "fig3_perplexity")
@@ -297,8 +298,8 @@ def fig4():
             if ci == 0:
                 ax.set_ylabel("FFN throughput (GOP/s, whole layer)")
     title_block(fig, "Optimised INT8 kernels side by side (opt_int8, GPT-2 medium layer 12)",
-                "Whole-FFN throughput including quantisation, GELU and dequantisation; warm cache; scalar = portable packed kernel "
-                "(grey). Source: step 05.")
+                "Whole-FFN throughput with warm caches, including quantisation, GELU and dequantisation. "
+                "Scalar (grey) is the portable packed kernel. Source: step 05.")
     fig.tight_layout(rect=(0, 0, 1, 0.92))
     save(fig, "fig4_int8_kernels")
 
@@ -367,7 +368,7 @@ def fig5():
         ax.tick_params(axis="y", length=0)
         ax.set_title(mtitle, loc="left")
         ax.set_xlabel("arithmetic intensity (ops per weight byte)")
-        ax.set_ylabel("GOP/s (whole FFN); peak labels in GOP/s")
+        ax.set_ylabel("GOP/s for the whole FFN (peaks labelled in GOP/s)")
     legend = [Line2D([0], [0], marker="o", color="none", markerfacecolor=INK2, markeredgecolor=SURFACE, markersize=8,
                      label="FP32 (best variant)"),
               Line2D([0], [0], marker="s", color="none", markerfacecolor=INK2, markeredgecolor=SURFACE, markersize=8,
@@ -448,7 +449,7 @@ def fig6():
             ax.set_axisbelow(True)
             ax.set_title(f"{mtitle}\n{stitle}" if ri == 0 else stitle, loc="left", fontsize=9.5)
             if ri == len(shapes) - 1:
-                ax.set_xlabel("tokens per call (M); 1 = decode, 256 = prefill")
+                ax.set_xlabel("tokens per call M (1 = decode, 256 = prefill)")
             if ci == 0:
                 ax.set_ylabel("speedup of INT8 over best FP32")
     handles = [Line2D([0], [0], color=BLUE, linewidth=2, marker="o", markersize=8, markeredgecolor=SURFACE, label="warm"),
@@ -457,15 +458,74 @@ def fig6():
                Line2D([0], [0], color=INK2, linewidth=1.4, alpha=0.45, label="INT8 default recipe")]
     fig.legend(handles=handles, loc="upper left", ncol=4, bbox_to_anchor=(0.0, 0.945), borderaxespad=0, columnspacing=1.4)
     title_block(fig, "INT8 speedup against a fair FP32 baseline, with the accurate quantisation recipe",
-                "FP32 variants run on interleaved pages; best configuration of each side per point. Source: step 13.")
+                "FP32 variants run on interleaved pages. Each point is the best configuration of each side. Source: step 13.")
     fig.tight_layout(rect=(0, 0, 1, 0.84 if len(shapes) == 1 else 0.87))
     save(fig, "fig6_fair_comparison")
+
+
+# ------------------------------------------------------------------------------------------ fig 7
+E2E_DIR = "results/21_e2e_gpt2-turin"
+E2E_LAYER_CSV = "results/20_layer_cycle-turin-c2/layer_cycle.csv"   # step 20 on the same node (D-72)
+
+
+def fig7():
+    """Amdahl's prediction against the measured whole-model speedup of INT8, GPT-2 small on turin (step 21)."""
+    from e2e_table import isolated_speedups, load as load_e2e, predictions
+    if not os.path.isdir(os.path.join(ROOT, E2E_DIR)):
+        print(f"skip fig7: no {E2E_DIR}")
+        return
+    runs, _, configs, prompts = load_e2e(os.path.join(ROOT, E2E_DIR))
+    first = runs["stock"][0]
+    iso, _ = isolated_speedups(os.path.join(ROOT, E2E_LAYER_CSV), first["model"], max(int(P) for P in prompts),
+                               first["threads"])
+    rows = predictions(runs, configs, prompts, iso)
+    order = [("decode", 32, "Decode, 32-token prompt"), ("decode", 256, "Decode, 256-token prompt"),
+             ("prefill", 32, "Prompt of 32 tokens"), ("prefill", 256, "Prompt of 256 tokens")]
+    panels = [("stock", "Against stock PyTorch"), ("fp32", "Against the native FP32 FFN")]
+    kinds = {"in-model": (BLUE, "o", "predicted: FFN share and speedup measured in the model"),
+             "isolated": (ORANGE, "D", "predicted: FFN-only speedup from step 20")}
+    fig, axs = plt.subplots(1, 2, figsize=(8.2, 3.4), sharex=True, sharey=True)
+    for ax, (base, title) in zip(axs, panels):
+        ax.set_title(title, fontsize=9.5)
+        ax.axvline(1.0, color=GRAY, linewidth=1.0, zorder=1)
+        ax.grid(axis="x", zorder=0)
+        for i, (phase, P, _) in enumerate(order):
+            y = len(order) - 1 - i
+            sel = [r for r in rows if r["baseline"] == base and r["phase"] == phase and r["P"] == P]
+            measured = sel[0]["measured"]
+            for k, r in enumerate(sorted(sel, key=lambda r: r["kind"] != "in-model")):
+                color, marker, _ = kinds[r["kind"]]
+                dy = -0.17 * (k - (len(sel) - 1) / 2)         # in-model above, isolated below the measured row
+                ax.plot([r["predicted"], measured], [y + dy, y], color=GRID, linewidth=2, zorder=2,
+                        solid_capstyle="round")
+                ax.plot(r["predicted"], y + dy, marker, color=color, markersize=8 if marker == "o" else 7,
+                        markeredgecolor=SURFACE, markeredgewidth=1.3, zorder=4)
+            ax.plot(measured, y, "o", color=INK, markersize=8, markeredgecolor=SURFACE, markeredgewidth=1.3, zorder=5)
+            right = max([measured] + [r["predicted"] for r in sel])  # label clear of every marker in the row
+            ax.annotate(f"{measured:.2f}x", (right, y), xytext=(9, 0), textcoords="offset points", va="center",
+                        ha="left", fontsize=8.5, color=INK)
+        ax.set_yticks(range(len(order)))
+        ax.set_yticklabels([lab for _, _, lab in reversed(order)])
+        ax.set_xlim(0.95, 2.0)
+        ax.tick_params(axis="y", length=0)
+    fig.supxlabel("whole-model speedup of INT8 (baseline time / INT8 time), labelled with the measured value", fontsize=9,
+                  color=INK2, y=0.03)
+    handles = [Line2D([0], [0], marker="o", color="none", markerfacecolor=INK, markeredgecolor=SURFACE, markersize=8,
+                      label="measured")]
+    handles += [Line2D([0], [0], marker=m, color="none", markerfacecolor=c, markeredgecolor=SURFACE,
+                       markersize=8 if m == "o" else 7, label=lab) for c, m, lab in kinds.values()]
+    fig.legend(handles=handles, loc="upper left", bbox_to_anchor=(0.0, 0.925), ncol=3, fontsize=8.5,
+               handletextpad=0.3, columnspacing=1.2)
+    title_block(fig, "Amdahl's law against the measured speedup of the whole model",
+                "GPT-2 small on turin, 16 threads. Prediction: 1 / ((1 - f) + f / s), with FFN share f and FFN speedup s.")
+    fig.tight_layout(rect=(0, 0.03, 1, 0.84))
+    save(fig, "fig7_amdahl_e2e")
 
 
 def main():
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     style()
-    figs = {"fig1": fig1, "fig2": fig2, "fig3": fig3, "fig4": fig4, "fig5": fig5, "fig6": fig6}
+    figs = {"fig1": fig1, "fig2": fig2, "fig3": fig3, "fig4": fig4, "fig5": fig5, "fig6": fig6, "fig7": fig7}
     want = sys.argv[1:] or list(figs)
     for k in want:
         if k not in figs:

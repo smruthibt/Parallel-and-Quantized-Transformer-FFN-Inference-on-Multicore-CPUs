@@ -1,0 +1,4 @@
+stock  P=32   prefill    38.68 ms (FFN 58%)  decode median  17.088 ms  p95  18.626 ms  (FFN 52%, 8.960 ms/token)
+stock  P=256  prefill   151.91 ms (FFN 52%)  decode median  20.376 ms  p95  32.702 ms  (FFN 47%, 10.642 ms/token)
+stock  OpenMP runtimes /Users/smruthibt/Desktop/Parallel-and-Quantized-Transformer-FFN-Inference-on-Multicore-CPUs/.venv/lib/python3.12/site-packages/torch/lib/libomp.dylib; 48 threads
+stock  FFN weights 216.2 MiB, workspace 0.0 MiB, other parameters 258.5 MiB, process memory at start 465 / after setup 930 / after runs 1024 MiB, prep 0 ms

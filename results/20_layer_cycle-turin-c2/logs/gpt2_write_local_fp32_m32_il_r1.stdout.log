@@ -1,0 +1,30 @@
+# ffn_bench --weights=data/gpt2/layer6.ffnw --tokens=1,8,32,64,128,256 --threads=16 --reps=20 --warmup=3 --stages --flush=256 --flush-mode=write --flush-place=local --csv=results/20_layer_cycle-turin/layer_cycle.csv --variants=midterm_fp32 --tile=32 --label=fp32_il_r1
+# cpu            : AMD EPYC 9115 16-Core Processor
+# cores          : 16 physical, 16 logical
+# caches (cpu0)  : L1d 48K  L2 1024K  L3 32768K  
+# compiler       : g++ (12.4.0)
+# flags          : -O3 -march=native -mno-avxvnni -std=c++17 -ffp-contract=fast -g -Wall -Wextra -fopenmp -DHAVE_OPENBLAS -I/opt/ohpc/pub/libs/gnu12/openblas/0.3.21/include -Iinclude -Ibuild-turin
+# simd (compiled): avx512f avx512bw avx512vl avx512vnni avx2 fma 
+# int8 kernel    : auto -> x86_vnni512; x86 flavor: x86 (2x4) = 256-bit vpdpbusd; x86_avx2 4x16 maddubs; x86_vnni256 4x32; x86_vnni512 4x64
+# midterm fp32   : avx2-fma 4x16 (midterm, unchanged)
+# openmp         : 201511, procs 16, max threads 16, schedule(runtime)=static
+# env            : OMP_NUM_THREADS=(unset) OMP_PROC_BIND=spread OMP_PLACES=cores OMP_SCHEDULE=(unset)
+# blas           : OpenBLAS 0.3.21 DYNAMIC_ARCH NO_AFFINITY USE_OPENMP Cooperlake MAX_THREADS=256
+# data           : data/gpt2/layer6.ffnw (d_model=768 d_ff=3072), activations: data/gpt2/layer6.ffna (256 tokens)
+# config         : w:per_channel a:sym/per_tensor kernel=x86_vnni512 fuse=1 decomp=auto place=main midterm_tile=32 reps=20 warmup=3 flush=256MB flush_mode=write flush_place=local par_threshold=8192 cycle=1 cycle_gap_mb=0
+
+variant        kernel        M  thr  median_ms       p10       p90    cv%      tok/s    GOP/s  x_sfp32  relL2_fp32 relL2_torch
+midterm_fp32   4x16          1   16     0.1572    0.1479    0.2042   28.8       6363     60.0      nan   0.000e+00   4.562e-07
+                       stages(ms): gemm1=0.0737 bias_gelu=0.0038 gemm2=0.0803 bias2=0.0009
+midterm_fp32   4x16          8   16     0.1954    0.1828    0.2006    5.2      40938    386.3      nan   0.000e+00   8.955e-07
+                       stages(ms): gemm1=0.0925 bias_gelu=0.0043 gemm2=0.0952 bias2=0.0020
+midterm_fp32   4x16         32   16     0.4565    0.4423    0.4615    1.7      70098    661.5      nan   0.000e+00   1.106e-06
+                       stages(ms): gemm1=0.2065 bias_gelu=0.0090 gemm2=0.2347 bias2=0.0054
+midterm_fp32   4x16         64   16     0.8621    0.8517    0.8735    1.4      74235    700.6      nan   0.000e+00   1.181e-06
+                       stages(ms): gemm1=0.4730 bias_gelu=0.0115 gemm2=0.3704 bias2=0.0067
+midterm_fp32   4x16        128   16     1.4944    1.4806    1.5119    0.9      85655    808.3      nan   0.000e+00   1.196e-06
+                       stages(ms): gemm1=0.8350 bias_gelu=0.0154 gemm2=0.6379 bias2=0.0068
+midterm_fp32   4x16        256   16     3.0589    2.9715    3.0898    1.8      83690    789.8      nan   0.000e+00   1.224e-06
+                       stages(ms): gemm1=1.7317 bias_gelu=0.0265 gemm2=1.2919 bias2=0.0066
+
+# peak RSS (whole process): 286.8 MiB

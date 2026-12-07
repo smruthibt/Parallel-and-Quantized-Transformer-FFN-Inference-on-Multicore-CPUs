@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <fstream>
 #include <map>
+#include <memory>
 #include <sstream>
 #include <vector>
 
@@ -39,6 +40,8 @@ struct Options {
   bool omp_overhead = false;
   bool stages = false;
   bool page_report = false;  // --page-report: where the weight pages are (D-62)
+  int cycle = 1;             // --cycle=L: L layers (independent weight copies) called in turn (D-71)
+  int cycle_gap_mb = 0;      // --cycle-gap-mb=N: read a separate N MB buffer per layer between calls
   uint64_t seed = 42;
 };
 
@@ -67,6 +70,10 @@ void usage() {
       "  --flush-place=main|mapped|local  eviction allocation: original malloc (default), or 4 KB mapping\n"
       "                        with inherited policy/serial touch (mapped), or local touch per worker (local)\n"
       "                        (mapped/local: Linux; local overrides numactl policy for this buffer alone)\n"
+      "  --cycle=L             time L layers called in turn, as in a model's decode step: L independent copies\n"
+      "                        of the weights, every call timed, so each layer is evicted by the others (D-71)\n"
+      "  --cycle-gap-mb=N      with --cycle: between two layers, read a separate N MB buffer per layer (all\n"
+      "                        threads, untimed), standing in for the layer's attention weights\n"
       "  --par-threshold=N     element-wise stages fork threads only above N elements (default 8192)\n"
       "  --seed=N              seed for synthetic data (default 42)\n"
       "  --csv=PATH            append one row per configuration to PATH\n"
@@ -154,6 +161,8 @@ bool parse_args(int argc, char** argv, Options* o) {
 #endif
       if (ok) o->flush_place = val;
     }
+    else if (key == "--cycle") ok = (o->cycle = std::atoi(val.c_str())) >= 1;
+    else if (key == "--cycle-gap-mb") ok = (o->cycle_gap_mb = std::atoi(val.c_str())) >= 0;
     else if (key == "--par-threshold") g_par_threshold = std::atol(val.c_str());
     else if (key == "--seed") o->seed = std::strtoull(val.c_str(), nullptr, 10);
     else if (key == "--csv") o->csv = val;
@@ -183,6 +192,14 @@ bool parse_args(int argc, char** argv, Options* o) {
     const int pc = physical_cores();
     for (int t = 1; t < pc; t *= 2) o->threads.push_back(t);
     o->threads.push_back(pc);
+  }
+  if (o->cycle > 1 && o->flush_mb > 0) {
+    std::fprintf(stderr, "--cycle and --flush are alternative ways to evict the weights; use one\n");
+    return false;
+  }
+  if (o->cycle_gap_mb > 0 && o->cycle < 2) {
+    std::fprintf(stderr, "--cycle-gap-mb needs --cycle=L with L >= 2\n");
+    return false;
   }
   if (!kernel_available(o->kernel)) {
     std::fprintf(stderr, "kernel '%s' is not available in this build\n", kernel_name(o->kernel));
@@ -324,7 +341,29 @@ const char* kCsvHeader =
     "median_ms,p10_ms,p90_ms,mean_ms,std_ms,min_ms,tokens_per_s,gops,speedup_vs_serial_fp32,"
     "rel_l2_vs_fp32,max_abs_vs_fp32,rel_l2_vs_torch,max_abs_vs_torch,"
     "t_quant_x,t_gemm1,t_bias_gelu,t_quant_h,t_gemm2,t_bias2,prep_ms,weight_bytes,meta_bytes,workspace_bytes,"
-    "peak_rss_bytes,tile,flush_mode,flush_place";
+    "peak_rss_bytes,tile,flush_mode,flush_place,cycle_layers,cycle_gap_mb";
+
+void copy_weights(const FFNWeights& src, FFNWeights* dst) {
+  dst->d_model = src.d_model;
+  dst->d_ff = src.d_ff;
+  const std::pair<const Buffer<float>*, Buffer<float>*> parts[] = {
+      {&src.W1, &dst->W1}, {&src.b1, &dst->b1}, {&src.W2, &dst->W2}, {&src.b2, &dst->b2}};
+  for (const auto& pr : parts) {
+    pr.second->resize_uninit(pr.first->size());
+    std::memcpy(pr.second->data(), pr.first->data(), pr.first->bytes());
+  }
+}
+
+// Reads every cache line of buf with all threads (untimed traffic between two layers in --cycle mode).
+volatile uint64_t g_gap_sink = 0;
+void read_gap(const Buffer<uint64_t>& buf) {
+  const long lines = static_cast<long>(buf.size() / 8);
+  const uint64_t* p = buf.data();
+  uint64_t s = 0;
+#pragma omp parallel for reduction(+ : s) schedule(static)
+  for (long i = 0; i < lines; ++i) s += p[i * 8];
+  g_gap_sink = g_gap_sink + s;
+}
 
 bool file_is_empty(const std::string& path) {
   std::ifstream f(path, std::ios::ate | std::ios::binary);
@@ -392,9 +431,20 @@ int main(int argc, char** argv) {
               n_avail);
   std::printf(
       "# config         : %s kernel=%s fuse=%d decomp=%s place=%s midterm_tile=%d reps=%d warmup=%d flush=%dMB "
-      "flush_mode=%s flush_place=%s par_threshold=%ld\n",
+      "flush_mode=%s flush_place=%s par_threshold=%ld cycle=%d cycle_gap_mb=%d\n",
       o.qc.describe().c_str(), kernel_name(resolve_kernel(o.kernel)), o.fuse, decomp_name(g_decomp), place_name(g_weight_place), g_midterm_tile,
-      o.reps, o.warmup, o.flush_mb, o.flush_mode.c_str(), o.flush_place.c_str(), g_par_threshold);
+      o.reps, o.warmup, o.flush_mb, o.flush_mode.c_str(), o.flush_place.c_str(), g_par_threshold, o.cycle,
+      o.cycle_gap_mb);
+
+  // ---- --cycle: independent copies of the weights (FP32 runners read them; INT8 runners pack their own
+  // copy from the original) and one gap buffer per layer.
+  std::vector<FFNWeights> copies(static_cast<size_t>(o.cycle - 1));
+  for (FFNWeights& c : copies) copy_weights(w, &c);
+  std::vector<Buffer<uint64_t>> gaps(o.cycle_gap_mb > 0 ? static_cast<size_t>(o.cycle) : 0);
+  for (size_t l = 0; l < gaps.size(); ++l) {
+    gaps[l].resize_uninit((static_cast<size_t>(o.cycle_gap_mb) << 20) / sizeof(uint64_t));
+    for (size_t i = 0; i < gaps[l].size(); ++i) gaps[l][i] = i + l;
+  }
 
   // ---- FP32 reference output (the FFN is row-independent, so the first M
   // rows of a max_m-row run are the reference for every M).
@@ -439,7 +489,12 @@ int main(int argc, char** argv) {
     // --place=block cuts the weights by the thread count in force when they are packed.
     if (g_weight_place != WeightPlace::Main && v == Variant::OptINT8)
       set_threads(*std::max_element(o.threads.begin(), o.threads.end()));
-    FFNRunner runner(w, v, o.qc, o.kernel, max_m, o.fuse);
+    std::vector<std::unique_ptr<FFNRunner>> layers;
+    for (int l = 0; l < o.cycle; ++l) {
+      const FFNWeights& lw = (l == 0 || variant_is_int8(v)) ? w : copies[static_cast<size_t>(l - 1)];
+      layers.push_back(std::make_unique<FFNRunner>(lw, v, o.qc, o.kernel, max_m, o.fuse));
+    }
+    FFNRunner& runner = *layers[0];
     const char* kname = v == Variant::OptINT8 ? kernel_name(runner.kernel()) : v == Variant::MidtermFP32 ? "4x16" : "-";
     // midterm_fp32 has its own tiling (tile^3 blocks over 2-D C tiles), not --decomp.
     const char* dname = v == Variant::MidtermFP32 ? "midterm" : decomp_name(g_decomp);
@@ -456,18 +511,27 @@ int main(int argc, char** argv) {
         if (o.flush_mb > 0 && o.flush_mode == "read")
           for (int i = 0; i < 3; ++i)
             flush_caches(static_cast<size_t>(o.flush_mb) << 20, o.flush_mode == "read", o.flush_place);
-        for (int i = 0; i < o.warmup; ++i) runner.run(X.data(), M, Y.data());
+        // One repetition = one call per layer, in order (one call when --cycle is not given); every call is
+        // a sample, and a --cycle-gap-mb read precedes each call outside the timed region.
+        for (int i = 0; i < o.warmup; ++i)
+          for (int l = 0; l < o.cycle; ++l) {
+            if (!gaps.empty()) read_gap(gaps[static_cast<size_t>(l)]);
+            layers[static_cast<size_t>(l)]->run(X.data(), M, Y.data());
+          }
 
         std::vector<double> total;
         std::vector<std::vector<double>> st(kNumStages);
         double stage[kNumStages];
         for (int r = 0; r < o.reps; ++r) {
-          if (o.flush_mb > 0)
-            flush_caches(static_cast<size_t>(o.flush_mb) << 20, o.flush_mode == "read", o.flush_place);
-          const double t0 = now_ms();
-          runner.run(X.data(), M, Y.data(), stage);
-          total.push_back(now_ms() - t0);
-          for (int s = 0; s < kNumStages; ++s) st[s].push_back(stage[s]);
+          for (int l = 0; l < o.cycle; ++l) {
+            if (o.flush_mb > 0)
+              flush_caches(static_cast<size_t>(o.flush_mb) << 20, o.flush_mode == "read", o.flush_place);
+            if (!gaps.empty()) read_gap(gaps[static_cast<size_t>(l)]);
+            const double t0 = now_ms();
+            layers[static_cast<size_t>(l)]->run(X.data(), M, Y.data(), stage);
+            total.push_back(now_ms() - t0);
+            for (int s = 0; s < kNumStages; ++s) st[s].push_back(stage[s]);
+          }
         }
         const Stats S = stats_of(total);
         double stage_med[kNumStages];
@@ -508,10 +572,10 @@ int main(int argc, char** argv) {
                        S.stdev, S.min, tok_s, gops, speedup);
           std::fprintf(csv, "%.6e,%.6e,%.6e,%.6e,", e_fp32, m_fp32, e_torch, m_torch);
           for (int s = 0; s < kNumStages; ++s) std::fprintf(csv, "%.6f,", stage_med[s]);
-          std::fprintf(csv, "%.3f,%zu,%zu,%zu,%zu,%d,%s,%s\n", runner.prep_ms(), mem.weight_bytes, mem.meta_bytes,
+          std::fprintf(csv, "%.3f,%zu,%zu,%zu,%zu,%d,%s,%s,%d,%d\n", runner.prep_ms(), mem.weight_bytes, mem.meta_bytes,
                        mem.workspace_bytes, peak_rss_bytes(), v == Variant::MidtermFP32 ? g_midterm_tile : 0,
                        o.flush_mb > 0 ? o.flush_mode.c_str() : "none",
-                       o.flush_mb > 0 ? o.flush_place.c_str() : "none");
+                       o.flush_mb > 0 ? o.flush_place.c_str() : "none", o.cycle, o.cycle_gap_mb);
           std::fflush(csv);
         }
       }

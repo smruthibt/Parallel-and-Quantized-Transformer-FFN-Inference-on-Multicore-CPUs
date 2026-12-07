@@ -1,0 +1,1 @@
+$ .venv/bin/python scripts/e2e_table.py results/21_e2e_gpt2-turin --layer-csv=results/20_layer_cycle-turin-c2/layer_cycle.csv   (on the Mac, 2026-12-07, after adding the rest-of-step and memory columns; output = top of summary.txt)

@@ -1,0 +1,38 @@
+ARCH=-march=native -mno-avxvnni
+job 358450 on c2, partition turin, 16 CPUs usable (pid 1797654's current affinity list: 0-15)
+modules: autotools:prun/2.2:cuda:ohpc:gnu12/12.4.0:hwloc/2.7.2:ucx/1.15.0:libfabric/1.19.0:openmpi4/4.1.6:openblas/0.3.21
+steps: 00_build_and_tests 21_e2e_gpt2
+=== 00_build_and_tests  start 2026-12-07 14:47:08
+note: previous results/00_build_and_tests-turin moved to results/00_build_and_tests-turin.old-20261207-144708
+recording into results/00_build_and_tests-turin
+  clean: exit 0
+  build: exit 0
+  test: exit 0
+  clean_novnni: exit 0
+  build_novnni: exit 0
+  test_novnni: exit 0
+=== 00_build_and_tests  end   2026-12-07 14:47:17
+=== 21_e2e_gpt2  start 2026-12-07 14:47:17
+note: previous results/21_e2e_gpt2-turin moved to results/21_e2e_gpt2-turin.old-20261207-144717
+recording into results/21_e2e_gpt2-turin
+  build_lib: exit 0
+  lib_deps: exit 0
+  omp_probe: exit 0
+  omp_binding: exit 0
+  versions: exit 0
+  pick: exit 0
+  check: exit 0
+  e2e_stock_r1: exit 0
+  e2e_fp32_r1: exit 0
+  e2e_int8_r1: exit 0
+  e2e_int8_r2: exit 0
+  e2e_fp32_r2: exit 0
+  e2e_stock_r2: exit 0
+  e2e_stock_r3: exit 0
+  e2e_fp32_r3: exit 0
+  e2e_int8_r3: exit 0
+  ppl_stock: exit 0
+  ppl_fp32: exit 0
+  ppl_int8: exit 0
+  table: exit 0
+=== 21_e2e_gpt2  end   2026-12-07 14:54:18

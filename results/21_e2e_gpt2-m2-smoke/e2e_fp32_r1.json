@@ -1,0 +1,264 @@
+{
+ "config": "fp32",
+ "model": "gpt2",
+ "threads": 12,
+ "label": "r1",
+ "gen": 8,
+ "runs": 2,
+ "warmup": 2,
+ "offset": 2000,
+ "dataset_sha256": "5f1bea067869d04849c0f975a2b29c4ff47d867f484f5010ea5e861eab246d91",
+ "host": "Smruthis-MacBook-Pro.local",
+ "platform": "macOS-26.6.2-arm64-arm-64bit",
+ "python": "3.12.12",
+ "torch": "2.15.0",
+ "torch_threads": 12,
+ "torch_parallel": "ATen/Parallel:\n\tat::get_num_threads() : 12\n\tat::get_num_interop_threads() : 12\nOpenMP 202011\n\tomp_get_max_threads() : 12\nMKLDNN not found\nstd::thread::hardware_concurrency() : 12\nEnvironment variables:\n\tOMP_NUM_THREADS : [not set]\nATen parallel backend: OpenMP\n",
+ "env": {
+  "OMP_NUM_THREADS": null,
+  "OMP_PLACES": null,
+  "OMP_PROC_BIND": null,
+  "OMP_WAIT_POLICY": null,
+  "GOMP_SPINCOUNT": null,
+  "KMP_BLOCKTIME": null,
+  "OPENBLAS_NUM_THREADS": null
+ },
+ "native_config": "variant=midterm_fp32 tile=32 split=1 large_variant=midterm_fp32 large_tile=64",
+ "native_describe": "midterm_fp32 decomp=auto tile=32 | M>1: midterm_fp32 decomp=auto tile=64 d_model=768 d_ff=3072 max_tokens=256",
+ "native_build": "c++ -O3 -march=native -std=c++17 -ffp-contract=fast -g -Wall -Wextra -Xpreprocessor -fopenmp -I/opt/homebrew/opt/libomp/include -DHAVE_OPENBLAS -I/opt/homebrew/opt/openblas/include -Iinclude -Ibuild",
+ "native_threads": 12,
+ "native_library": "/Users/smruthibt/Desktop/Parallel-and-Quantized-Transformer-FFN-Inference-on-Multicore-CPUs/build/libffn.dylib",
+ "rss_start_mib": 464.4701232910156,
+ "rss_setup_mib": 960.4550247192383,
+ "ffn_weight_bytes": 226676736,
+ "other_param_bytes": 271082496,
+ "native_workspace_bytes": 37748736,
+ "max_tokens": 256,
+ "prep_ms": 0.0,
+ "prompts": {
+  "32": {
+   "summary": {
+    "prefill_ms": 32.22160450241063,
+    "prefill_ffn_share": 0.4996308650546215,
+    "decode_ms_median": 13.878582998586353,
+    "decode_ms_p95": 16.183697738597402,
+    "decode_ffn_share": 0.37511579184056665,
+    "decode_ffn_ms_per_token": 5.364562619433855,
+    "tokens": [
+     21247,
+     11,
+     262,
+     21810,
+     318,
+     531,
+     284,
+     423,
+     587
+    ],
+    "margins": [
+     1.7080459594726562,
+     0.8020896911621094,
+     0.6239395141601562,
+     1.2198486328125,
+     0.1575927734375,
+     0.0548095703125,
+     6.612874984741211,
+     3.8187332153320312,
+     0.6966629028320312
+    ],
+    "tokens_identical_across_runs": true
+   },
+   "runs": [
+    {
+     "prefill_s": 0.03065858400077559,
+     "ffn_prefill_s": 0.015521708031883463,
+     "step_s": [
+      0.013627790991449729,
+      0.013277249992825091,
+      0.013168624995159917,
+      0.013243624998722225,
+      0.014062208007089794,
+      0.013694957990082912,
+      0.013388084000325762,
+      0.013389084007940255
+     ],
+     "ffn_decode_s": 0.04094017093302682,
+     "tokens": [
+      21247,
+      11,
+      262,
+      21810,
+      318,
+      531,
+      284,
+      423,
+      587
+     ],
+     "margins": [
+      1.7080459594726562,
+      0.8020896911621094,
+      0.6239395141601562,
+      1.2198486328125,
+      0.1575927734375,
+      0.0548095703125,
+      6.612874984741211,
+      3.8187332153320312,
+      0.6966629028320312
+     ]
+    },
+    {
+     "prefill_s": 0.033784625004045665,
+     "ffn_prefill_s": 0.01665533498453442,
+     "step_s": [
+      0.015082500001881272,
+      0.015881374987657182,
+      0.017090665991418064,
+      0.014646499999798834,
+      0.013198375003412366,
+      0.014728041001944803,
+      0.015499624991207384,
+      0.014997208010754548
+     ],
+     "ffn_decode_s": 0.044892830977914855,
+     "tokens": [
+      21247,
+      11,
+      262,
+      21810,
+      318,
+      531,
+      284,
+      423,
+      587
+     ],
+     "margins": [
+      1.7080459594726562,
+      0.8020896911621094,
+      0.6239395141601562,
+      1.2198486328125,
+      0.1575927734375,
+      0.0548095703125,
+      6.612874984741211,
+      3.8187332153320312,
+      0.6966629028320312
+     ]
+    }
+   ]
+  },
+  "256": {
+   "summary": {
+    "prefill_ms": 131.0555000018212,
+    "prefill_ffn_share": 0.6508642723227573,
+    "decode_ms_median": 15.471375001652632,
+    "decode_ms_p95": 27.864312498422805,
+    "decode_ffn_share": 0.34995167537945837,
+    "decode_ffn_ms_per_token": 6.251096820051316,
+    "tokens": [
+     543,
+     339,
+     550,
+     587,
+     23840,
+     13,
+     220,
+     628,
+     198
+    ],
+    "margins": [
+     0.02880859375,
+     1.999114990234375,
+     0.09120941162109375,
+     0.44205474853515625,
+     1.0023345947265625,
+     0.474334716796875,
+     0.266326904296875,
+     2.1527099609375,
+     9.306625366210938
+    ],
+    "tokens_identical_across_runs": true
+   },
+   "runs": [
+    {
+     "prefill_s": 0.1297726250049891,
+     "ffn_prefill_s": 0.08454970699676778,
+     "step_s": [
+      0.015857208010856993,
+      0.015167082994594239,
+      0.017270374999498017,
+      0.01597662499989383,
+      0.015525875001912937,
+      0.015416875001392327,
+      0.015651583002181724,
+      0.015176000000792556
+     ],
+     "ffn_decode_s": 0.04392841612570919,
+     "tokens": [
+      543,
+      339,
+      550,
+      587,
+      23840,
+      13,
+      220,
+      628,
+      198
+     ],
+     "margins": [
+      0.02880859375,
+      1.999114990234375,
+      0.09120941162109375,
+      0.44205474853515625,
+      1.0023345947265625,
+      0.474334716796875,
+      0.266326904296875,
+      2.1527099609375,
+      9.306625366210938
+     ]
+    },
+    {
+     "prefill_s": 0.1323383749986533,
+     "ffn_prefill_s": 0.08604729098442476,
+     "step_s": [
+      0.015081541001563892,
+      0.01476070900389459,
+      0.015554875004454516,
+      0.015095084003405645,
+      0.015017750003607944,
+      0.015366208011982962,
+      0.021354124997742474,
+      0.0473948750004638
+     ],
+     "ffn_decode_s": 0.05608913299511187,
+     "tokens": [
+      543,
+      339,
+      550,
+      587,
+      23840,
+      13,
+      220,
+      628,
+      198
+     ],
+     "margins": [
+      0.02880859375,
+      1.999114990234375,
+      0.09120941162109375,
+      0.44205474853515625,
+      1.0023345947265625,
+      0.474334716796875,
+      0.266326904296875,
+      2.1527099609375,
+      9.306625366210938
+     ]
+    }
+   ]
+  }
+ },
+ "rss_after_runs_mib": 983.1269683837891,
+ "omp_runtimes": [
+  "/Users/smruthibt/Desktop/Parallel-and-Quantized-Transformer-FFN-Inference-on-Multicore-CPUs/.venv/lib/python3.12/site-packages/torch/lib/libomp.dylib",
+  "/opt/homebrew/Cellar/gcc/14.2.0_1/lib/gcc/current/libgomp.1.dylib"
+ ],
+ "os_threads": 46
+}

@@ -1,0 +1,30 @@
+$ make lib BUILD=build LIB_OMP_LIBS=-L/Users/smruthibt/Desktop/Parallel-and-Quantized-Transformer-FFN-Inference-on-Multicore-CPUs/.venv/lib/python3.12/site-packages/torch/lib\ -lomp\ -Wl\,-rpath\,/Users/smruthibt/Desktop/Parallel-and-Quantized-Transformer-FFN-Inference-on-Multicore-CPUs/.venv/lib/python3.12/site-packages/torch/lib
+  -> exit 0  [logs/build_lib.*.log]
+$ otool -L build/libffn.dylib
+  -> exit 0  [logs/lib_deps.*.log]
+$ .venv/bin/python -c import\ importlib.metadata\ as\ m\,\ sys\;\ print\(sys.version\)\;\ \[print\(d.metadata\[\'Name\'\]\,\ d.version\)\ for\ d\ in\ sorted\(m.distributions\(\)\,\ key=lambda\ d:\ d.metadata\[\'Name\'\].lower\(\)\)\]
+  -> exit 0  [logs/versions.*.log]
+$ .venv/bin/python scripts/pick_native_config.py results/20_layer_cycle-m2-smoke/layer_cycle.csv --model=gpt2 --prompts=32\,256 --threads=12
+  -> exit 0  [logs/pick.*.log]
+$ env FFN_BUILD=build .venv/bin/python scripts/native_ffn.py --check --threads=12 --fp32-config=variant=midterm_fp32\ tile=32\ split=1\ large_variant=midterm_fp32\ large_tile=64 --int8-config=variant=opt_int8\ decomp=auto\ wq=per_channel\ aq=asym\ agran=per_token\ place=main
+  -> exit 0  [logs/check.*.log]
+$ env FFN_BUILD=build .venv/bin/python scripts/e2e_gpt2.py --config=stock --model=gpt2 --threads=12 --prompts=32\,256 --gen=8 --runs=2 --warmup=2 --label=r1 --out=results/21_e2e_gpt2-m2-smoke/e2e_stock_r1.json
+  -> exit 0  [logs/e2e_stock_r1.*.log]
+$ env FFN_BUILD=build .venv/bin/python scripts/e2e_gpt2.py --config=fp32 --model=gpt2 --threads=12 --native-config=variant=midterm_fp32\ tile=32\ split=1\ large_variant=midterm_fp32\ large_tile=64 --prompts=32\,256 --gen=8 --runs=2 --warmup=2 --label=r1 --out=results/21_e2e_gpt2-m2-smoke/e2e_fp32_r1.json
+  -> exit 0  [logs/e2e_fp32_r1.*.log]
+$ env FFN_BUILD=build .venv/bin/python scripts/e2e_gpt2.py --config=int8 --model=gpt2 --threads=12 --native-config=variant=opt_int8\ decomp=auto\ wq=per_channel\ aq=asym\ agran=per_token\ place=main --prompts=32\,256 --gen=8 --runs=2 --warmup=2 --label=r1 --out=results/21_e2e_gpt2-m2-smoke/e2e_int8_r1.json
+  -> exit 0  [logs/e2e_int8_r1.*.log]
+$ env FFN_BUILD=build .venv/bin/python scripts/e2e_gpt2.py --config=int8 --model=gpt2 --threads=12 --native-config=variant=opt_int8\ decomp=auto\ wq=per_channel\ aq=asym\ agran=per_token\ place=main --prompts=32\,256 --gen=8 --runs=2 --warmup=2 --label=r2 --out=results/21_e2e_gpt2-m2-smoke/e2e_int8_r2.json
+  -> exit 0  [logs/e2e_int8_r2.*.log]
+$ env FFN_BUILD=build .venv/bin/python scripts/e2e_gpt2.py --config=fp32 --model=gpt2 --threads=12 --native-config=variant=midterm_fp32\ tile=32\ split=1\ large_variant=midterm_fp32\ large_tile=64 --prompts=32\,256 --gen=8 --runs=2 --warmup=2 --label=r2 --out=results/21_e2e_gpt2-m2-smoke/e2e_fp32_r2.json
+  -> exit 0  [logs/e2e_fp32_r2.*.log]
+$ env FFN_BUILD=build .venv/bin/python scripts/e2e_gpt2.py --config=stock --model=gpt2 --threads=12 --prompts=32\,256 --gen=8 --runs=2 --warmup=2 --label=r2 --out=results/21_e2e_gpt2-m2-smoke/e2e_stock_r2.json
+  -> exit 0  [logs/e2e_stock_r2.*.log]
+$ env FFN_BUILD=build .venv/bin/python scripts/e2e_gpt2.py --config=stock --model=gpt2 --threads=12 --ppl-windows=2 --out=results/21_e2e_gpt2-m2-smoke/ppl_stock.json
+  -> exit 0  [logs/ppl_stock.*.log]
+$ env FFN_BUILD=build .venv/bin/python scripts/e2e_gpt2.py --config=fp32 --model=gpt2 --threads=12 --native-config=variant=midterm_fp32\ tile=32\ split=1\ large_variant=midterm_fp32\ large_tile=64 --ppl-windows=2 --out=results/21_e2e_gpt2-m2-smoke/ppl_fp32.json
+  -> exit 0  [logs/ppl_fp32.*.log]
+$ env FFN_BUILD=build .venv/bin/python scripts/e2e_gpt2.py --config=int8 --model=gpt2 --threads=12 --native-config=variant=opt_int8\ decomp=auto\ wq=per_channel\ aq=asym\ agran=per_token\ place=main --ppl-windows=2 --out=results/21_e2e_gpt2-m2-smoke/ppl_int8.json
+  -> exit 0  [logs/ppl_int8.*.log]
+$ .venv/bin/python scripts/e2e_table.py results/21_e2e_gpt2-m2-smoke --layer-csv=results/20_layer_cycle-m2-smoke/layer_cycle.csv
+  -> exit 0  [logs/table.*.log]

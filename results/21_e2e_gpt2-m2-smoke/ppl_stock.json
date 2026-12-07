@@ -1,0 +1,41 @@
+{
+ "config": "stock",
+ "model": "gpt2",
+ "threads": 12,
+ "label": "",
+ "gen": 64,
+ "runs": 5,
+ "warmup": 2,
+ "offset": 2000,
+ "dataset_sha256": "5f1bea067869d04849c0f975a2b29c4ff47d867f484f5010ea5e861eab246d91",
+ "host": "Smruthis-MacBook-Pro.local",
+ "platform": "macOS-26.6.2-arm64-arm-64bit",
+ "python": "3.12.12",
+ "torch": "2.15.0",
+ "torch_threads": 12,
+ "torch_parallel": "ATen/Parallel:\n\tat::get_num_threads() : 12\n\tat::get_num_interop_threads() : 12\nOpenMP 202011\n\tomp_get_max_threads() : 12\nMKLDNN not found\nstd::thread::hardware_concurrency() : 12\nEnvironment variables:\n\tOMP_NUM_THREADS : [not set]\nATen parallel backend: OpenMP\n",
+ "env": {
+  "OMP_NUM_THREADS": null,
+  "OMP_PLACES": null,
+  "OMP_PROC_BIND": null,
+  "OMP_WAIT_POLICY": null,
+  "GOMP_SPINCOUNT": null,
+  "KMP_BLOCKTIME": null,
+  "OPENBLAS_NUM_THREADS": null
+ },
+ "rss_start_mib": 465.6419982910156,
+ "rss_setup_mib": 923.5799789428711,
+ "ffn_weight_bytes": 226676736,
+ "other_param_bytes": 271082496,
+ "native_workspace_bytes": 0,
+ "max_tokens": 1024,
+ "prep_ms": 0.0,
+ "perplexity": 24.53362808103804,
+ "ppl_windows": 2,
+ "ppl_tokens": 2046,
+ "ppl_seconds": 0.8515467643737793,
+ "omp_runtimes": [
+  "/Users/smruthibt/Desktop/Parallel-and-Quantized-Transformer-FFN-Inference-on-Multicore-CPUs/.venv/lib/python3.12/site-packages/torch/lib/libomp.dylib"
+ ],
+ "os_threads": 47
+}

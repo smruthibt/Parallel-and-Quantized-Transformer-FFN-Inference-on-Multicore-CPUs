@@ -1,0 +1,15 @@
+# library /Users/smruthibt/Desktop/Parallel-and-Quantized-Transformer-FFN-Inference-on-Multicore-CPUs/build/libffn.dylib
+# build c++ -O3 -march=native -std=c++17 -ffp-contract=fast -g -Wall -Wextra -Xpreprocessor -fopenmp -I/opt/homebrew/opt/libomp/include -DHAVE_OPENBLAS -I/opt/homebrew/opt/openblas/include -Iinclude -Ibuild
+# threads torch 12 native 12
+# fp32: midterm_fp32 decomp=auto tile=32 | M>1: midterm_fp32 decomp=auto tile=64 d_model=768 d_ff=3072 max_tokens=256 prep 0.0 ms resident 18.01 MiB
+# int8: opt_int8 decomp=auto kernel=neon_dot w:per_channel a:asym/per_token place=main release_fp32=1 d_model=768 d_ff=3072 max_tokens=256 prep 12.4 ms resident 4.54 MiB
+M=1    native fp32 vs PyTorch MLP       rel L2 4.56e-07  (tolerance 1e-05) ok
+M=1    native int8 vs INT8 emulation    rel L2 3.62e-09  (tolerance 5e-04) ok
+M=1    native int8 vs PyTorch MLP       rel L2 5.18e-02  (quantisation error, for information)
+M=8    native fp32 vs PyTorch MLP       rel L2 8.95e-07  (tolerance 1e-05) ok
+M=8    native int8 vs INT8 emulation    rel L2 4.13e-08  (tolerance 5e-04) ok
+M=8    native int8 vs PyTorch MLP       rel L2 4.76e-02  (quantisation error, for information)
+M=256  native fp32 vs PyTorch MLP       rel L2 1.22e-06  (tolerance 1e-05) ok
+M=256  native int8 vs INT8 emulation    rel L2 6.47e-08  (tolerance 5e-04) ok
+M=256  native int8 vs PyTorch MLP       rel L2 4.81e-02  (quantisation error, for information)
+PASS

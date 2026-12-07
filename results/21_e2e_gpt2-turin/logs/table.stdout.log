@@ -1,0 +1,49 @@
+GPT-2 end to end: model gpt2, 16 threads, host c2, torch 2.15.0+cpu; 3 processes per configuration, each 2 warm-up + 5 timed runs of prefill + 64 decode steps; medians over processes.
+  fp32: parallel_fp32 decomp=auto | M>1: midterm_fp32 decomp=auto tile=64 d_model=768 d_ff=3072 max_tokens=256
+  int8: opt_int8 decomp=tiles | M>1: opt_int8 decomp=auto kernel=x86_vnni512 w:per_channel a:asym/per_token place=main release_fp32=1 d_model=768 d_ff=3072 max_tokens=256
+
+Latency (ms): prefill = one call on the P prompt tokens; decode = one generated token with the KV cache
+config     P=32 prefill  decode med      p95  x prefill  x decode   P=256 prefill  decode med      p95  x prefill  x decode
+stock             28.94      18.679   19.527       1.00      1.00           83.13      18.729   19.502       1.00      1.00
+fp32              21.85      12.637   12.768       1.32      1.48           88.14      13.211   13.354       0.94      1.42
+int8              17.74      10.707   11.028       1.63      1.74           56.83      11.602   11.827       1.46      1.61
+x = stock time / this configuration's time
+
+FFN share of the step (FFN calls timed inside the model) and FFN time per decode step (ms, all layers)
+config     P=32 prefill FFN  decode FFN  FFN ms/token   P=256 prefill FFN  decode FFN  FFN ms/token
+stock                   38%         40%         7.516                 42%         39%         7.455
+fp32                    27%         17%         2.124                 40%         16%         2.161
+int8                    13%          6%         0.612                 14%          6%         0.682
+
+Predicted against measured whole-model speedup of INT8 (Amdahl, see the header of this script)
+phase          baseline  FFN share  FFN speedup  predicted  measured
+prefill P=32      stock        38%         4.59       1.42      1.63   (in-model)
+                   fp32        27%         2.50       1.20      1.23   (in-model)
+                   fp32        27%         3.00       1.22      1.23   (isolated: step 20 cycle+gap, M=32)
+decode P=32       stock        40%        12.28       1.58      1.74   (in-model)
+                   fp32        17%         3.47       1.14      1.18   (in-model)
+                   fp32        17%         5.31       1.16      1.18   (isolated: step 20 cycle+gap, M=1)
+prefill P=256     stock        42%         4.45       1.49      1.46   (in-model)
+                   fp32        40%         4.46       1.45      1.55   (in-model)
+                   fp32        40%         4.07       1.43      1.55   (isolated: step 20 cycle+gap, M=256)
+decode P=256      stock        39%        10.93       1.56      1.61   (in-model)
+                   fp32        16%         3.17       1.13      1.14   (in-model)
+                   fp32        16%         5.31       1.15      1.14   (isolated: step 20 cycle+gap, M=1)
+
+Memory (MiB): FFN weights held, native workspace, other parameters, process private memory after setup
+config   FFN weights  workspace    other   process  prep ms
+stock          216.2        0.0    258.5       833        0
+fp32           216.2       36.1    258.5       867        0
+int8            54.7       47.3    258.5       717      139
+
+Process after the runs: OS threads (median over processes) and the OpenMP runtimes loaded (D-73)
+stock     36 threads   libgomp.so.1.0.0
+fp32      36 threads   libgomp.so.1.0.0
+int8      36 threads   libgomp.so.1.0.0
+
+Quality: WikiText-2 perplexity; generated tokens (greedy, first timed run) that match stock before the first
+difference, and stock's gap between its best and second-best logit at that token (a small gap is a near-tie)
+config  perplexity  windows          P=32 tokens as stock         P=256 tokens as stock
+stock      29.9508      280                         65/65                         65/65
+fp32       29.9508      280                         65/65                         65/65
+int8       29.9821      280              16/65 (gap 0.01)               0/65 (gap 0.03)

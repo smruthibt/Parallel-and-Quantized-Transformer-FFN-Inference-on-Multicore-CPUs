@@ -1,0 +1,6 @@
+fp32 variant=midterm_fp32 tile=32 split=1 large_variant=midterm_fp32 large_tile=64
+int8 variant=opt_int8 decomp=auto wq=per_channel aq=asym agran=per_token place=main
+# fp32 large M=256  6.3556 ms  midterm_fp32 midterm first tile64
+# fp32 small M=1    0.3854 ms  midterm_fp32 midterm first tile32
+# int8 large M=256  1.6749 ms  opt_int8 auto first
+# int8 small M=1    0.1293 ms  opt_int8 auto first

@@ -3,6 +3,9 @@
 #   make                 build build/ffn_bench, ffn_test, ffn_accuracy, ffn_peak, ffn_membw
 #                        (+ build/stream, the course STREAM from midterm_ref/tools, OpenMP builds)
 #   make test            build and run the unit tests
+#   make lib             build/libffn.so (.dylib on macOS): the FFN behind a C interface (include/ffn_capi.h),
+#                        for Python (scripts/native_ffn.py). LIB_OMP_LIBS=... links it against another OpenMP
+#                        runtime, e.g. the one PyTorch bundles, so a process uses only one (D-69, D-73)
 #   make OPENBLAS=0      build without the OpenBLAS reference variant
 #   make OPENMP=0        serial-only build (OpenMP pragmas ignored)
 #   make BUILD=build-x86 ARCH="-arch x86_64 -mavx2 -mfma" OPENMP=0 OPENBLAS=0
@@ -56,7 +59,7 @@ LIB_SRCS  = src/gemm_basic.cpp src/gemm_midterm.cpp src/gemm_int8_opt.cpp src/qu
 LIB_OBJS  = $(LIB_SRCS:src/%.cpp=$(BUILD)/%.o)
 HEADERS   = $(wildcard include/*.h) $(BUILD)/build_info.h
 
-.PHONY: all test clean FORCE
+.PHONY: all test lib clean FORCE
 TOOLS = $(BUILD)/ffn_bench $(BUILD)/ffn_test $(BUILD)/ffn_accuracy $(BUILD)/ffn_peak $(BUILD)/ffn_membw $(BUILD)/ffn_coldread
 ifeq ($(OPENMP),1)
   TOOLS += $(BUILD)/stream
@@ -88,6 +91,22 @@ $(BUILD)/stream: midterm_ref/tools/stream.c | $(BUILD)
 
 $(BUILD)/%.o: src/%.cpp $(HEADERS) | $(BUILD)
 	$(CXX) $(ALL_CXXFLAGS) -c -o $@ $<
+
+# Shared library (D-69): the library sources plus the C interface, compiled position-independent into
+# $(BUILD)/pic/ so the executables above keep the flags they were measured with.
+SOEXT        = $(if $(filter Darwin,$(UNAME_S)),dylib,so)
+LIB_OMP_LIBS ?= $(OMP_LIBS)
+PIC_OBJS     = $(LIB_SRCS:src/%.cpp=$(BUILD)/pic/%.o) $(BUILD)/pic/ffn_capi.o
+lib: $(BUILD)/libffn.$(SOEXT)
+
+# Linked with $(BASEFLAGS), not $(ALL_CXXFLAGS): GCC's -fopenmp at link time adds the compiler's own libgomp,
+# which would defeat LIB_OMP_LIBS. The default (LIB_OMP_LIBS = OMP_LIBS) is unchanged (D-73).
+$(BUILD)/libffn.$(SOEXT): $(PIC_OBJS)
+	$(CXX) $(BASEFLAGS) -fPIC -shared -o $@ $^ $(LIB_OMP_LIBS) $(BLAS_LIBS) -lm
+
+$(BUILD)/pic/%.o: src/%.cpp $(HEADERS) | $(BUILD)
+	@mkdir -p $(BUILD)/pic
+	$(CXX) $(ALL_CXXFLAGS) -fPIC -c -o $@ $<
 
 # Compiler and flags are baked into the binaries and printed with every run.
 # The header is rewritten only when they change, so it does not force rebuilds.

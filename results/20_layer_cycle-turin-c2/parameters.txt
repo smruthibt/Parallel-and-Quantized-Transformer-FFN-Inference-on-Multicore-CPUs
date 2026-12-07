@@ -1,0 +1,4 @@
+MODELS=gpt2:6:12:9 gpt2-medium:12:24:16
+PROTOCOLS=write:main read:main write:local read:local
+REPEATS=3 REPS=20 WARMUP=3
+TOKENS=1,8,32,64,128,256 THREADS=16 FLUSH_MB=256

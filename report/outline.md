@@ -46,6 +46,16 @@ Take-aways, in the order the report should make them:
    block-vs-interleave ranking; with a local eviction buffer the cold kernel is within 15% of a bare read of
    its weights [15, 17, 18; D-63, D-65, D-66]. Re-measured with FP32 (step 19, D-67): M >= 64 within 20%
    across protocols, rome cold decode 4.0-4.9x under all of them, turin cold decode 1.7-3.8x.
+7. **A flush is not a model's cache state** (step 20, D-71). With the layers run in turn and an
+   attention-sized read between calls, decode is 4.7x / 5.8x on rome and 4.5x / 5.2-5.4x on turin (medium /
+   small), at or above the byte ratio on both. Rome's protocols agree with it; turin's leave part of the
+   weights cached (FP32 156-252 GB/s under the protocols, 121-137 GB/s cycled) and understate decode, and from
+   M = 64 up let INT8 run 1.5-1.8x faster than cycled (cause not found) [20-rome, 20-turin, 20-turin-c2].
+8. **Inside GPT-2 the FFN's share bounds the gain** (step 21, D-70, D-72, D-73; turin c2). Per generated token:
+   stock 18.7 ms, native FP32 12.6-13.2, native INT8 10.7-11.6 (1.61-1.74x over stock, 1.14-1.18x over native
+   FP32). The FFN is 39-40% of a stock decode step but 16-17% with native FP32, so at most 1.20x is left;
+   Amdahl within 8% against native FP32, up to 13% low against stock (the rest of the step changes). FFN
+   weights 216.2 -> 54.7 MiB, process -13-14%; perplexity +0.10% [21-turin; Figure 7].
 
 ## 2. Proposed structure
 
@@ -102,13 +112,17 @@ Open items (not done):
 | Item | Why it matters | Needs |
 |---|---|---|
 | Turin cold INT8 decode is 0.039-0.046 ms on nodes c27/c58 and 0.052-0.057 ms on c1/c2/c4 (same CPU, same FP32 time) | moves the turin cold decode speedup between 3.6x and 2.5x | node configuration check (memory population, BIOS), hardware counters |
-| Some turin cold timings exceed the 180 GB/s read ceiling (234-240 GB/s) | turin cold times at small M may include cache hits | L3 counters, or a cold protocol that evicts by running other layers |
+| INT8 on turin 1.5-1.8x slower with the layers cycled than under any protocol from M = 64 up (step 20) | sets the in-model prefill speedup (2.5-2.6x instead of 3.4-4.1x) | hardware counters |
+| Time outside the FFN in GPT-2 depends on the FFN (11.3-11.5 ms per decode step with stock's FFN, 10.2-11.1 with the native ones) | Amdahl up to 13% low against stock | attention timed per configuration, cache counters |
+| Transient peak memory during GPT-2 setup (mapped checkpoint plus copies) | only the memory after setup and after the runs is reported | a `ru_maxrss` / smaps sample during setup |
 | Mechanism of the eviction effects (rome: buffer placement; turin: buffer page size) | stated as measured, not explained | hardware counters (TLB, remote memory) |
 | Source of transient warm differences between placements on turin | short runs only; not reproduced in step 17 | low priority |
 
 Resolved since the first draft: SDOT vs SMMLA on the M2 (step 16, D-64: `auto` now picks SDOT); the block vs
-interleave gap and the ~28%-of-roof cold decode on rome (step 18, D-66: eviction-buffer placement); the turin
-warm block advantage (step 17, D-65: not robust); cold FP32 under the controlled protocols (step 19, D-67).
+interleave gap and the low (21-24% of the 125 GB/s DRAM read ceiling) cold decode on rome (step 18, D-66: eviction-buffer placement); the turin
+warm block advantage (step 17, D-65: not robust); cold FP32 under the controlled protocols (step 19, D-67);
+turin cold timings above the 180 GB/s ceiling (step 20, D-71: the 256 MB eviction leaves part of the weights
+cached there; cycled, FP32 reads at 121-137 GB/s).
 
 | Attention | stretch goal in D-01, not started | only if time allows |
 

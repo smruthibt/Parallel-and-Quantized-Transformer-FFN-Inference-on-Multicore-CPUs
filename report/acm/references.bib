@@ -1,0 +1,177 @@
+% References of the report in BibTeX, for the ACM version (scripts/build_report_acm.py, D-74).
+% Same keys and content as report/references.md, which the Markdown/HTML build uses; the build script
+% stops if the two key sets differ. Undated sources carry year = {n.d}, and the style adds the final period.
+% ACM-Reference-Format's own [n.d.] label breaks natbib's \bibitem and leaves the citation undefined.
+
+@techreport{radford2019,
+  author      = {Alec Radford and Jeffrey Wu and Rewon Child and David Luan and Dario Amodei and Ilya Sutskever},
+  title       = {Language Models are Unsupervised Multitask Learners},
+  institution = {OpenAI},
+  type        = {Technical report},
+  year        = {2019}
+}
+
+@inproceedings{vaswani2017,
+  author    = {Ashish Vaswani and Noam Shazeer and Niki Parmar and Jakob Uszkoreit and Llion Jones and Aidan N. Gomez and {\L}ukasz Kaiser and Illia Polosukhin},
+  title     = {Attention Is All You Need},
+  booktitle = {Advances in Neural Information Processing Systems 30 (NeurIPS)},
+  year      = {2017}
+}
+
+@inproceedings{jacob2018,
+  author    = {Benoit Jacob and Skirmantas Kligys and Bo Chen and Menglong Zhu and Matthew Tang and Andrew Howard and Hartwig Adam and Dmitry Kalenichenko},
+  title     = {Quantization and Training of Neural Networks for Efficient Integer-Arithmetic-Only Inference},
+  booktitle = {Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)},
+  pages     = {2704--2713},
+  year      = {2018}
+}
+
+@misc{wu2020,
+  author       = {Hao Wu and Patrick Judd and Xiaojie Zhang and Mikhail Isaev and Paulius Micikevicius},
+  title        = {Integer Quantization for Deep Learning Inference: Principles and Empirical Evaluation},
+  howpublished = {arXiv:2004.09602},
+  year         = {2020}
+}
+
+@inproceedings{dettmers2022,
+  author    = {Tim Dettmers and Mike Lewis and Younes Belkada and Luke Zettlemoyer},
+  title     = {{LLM.int8()}: 8-bit Matrix Multiplication for Transformers at Scale},
+  booktitle = {Advances in Neural Information Processing Systems 35 (NeurIPS)},
+  year      = {2022}
+}
+
+@inproceedings{xiao2023,
+  author    = {Guangxuan Xiao and Ji Lin and Mickael Seznec and Hao Wu and Julien Demouth and Song Han},
+  title     = {{SmoothQuant}: Accurate and Efficient Post-Training Quantization for Large Language Models},
+  booktitle = {Proceedings of the 40th International Conference on Machine Learning (ICML)},
+  series    = {PMLR},
+  volume    = {202},
+  year      = {2023}
+}
+
+@inproceedings{frantar2023,
+  author    = {Elias Frantar and Saleh Ashkboos and Torsten Hoefler and Dan Alistarh},
+  title     = {{GPTQ}: Accurate Post-Training Quantization for Generative Pre-trained Transformers},
+  booktitle = {Proceedings of the International Conference on Learning Representations (ICLR)},
+  year      = {2023}
+}
+
+@article{williams2009,
+  author  = {Samuel Williams and Andrew Waterman and David Patterson},
+  title   = {Roofline: An Insightful Visual Performance Model for Multicore Architectures},
+  journal = {Communications of the ACM},
+  volume  = {52},
+  number  = {4},
+  pages   = {65--76},
+  year    = {2009}
+}
+
+@article{mccalpin1995,
+  author  = {John D. McCalpin},
+  title   = {Memory Bandwidth and Machine Balance in Current High Performance Computers},
+  journal = {IEEE Computer Society Technical Committee on Computer Architecture (TCCA) Newsletter},
+  pages   = {19--25},
+  month   = dec,
+  year    = {1995}
+}
+
+@inproceedings{openblas2012,
+  author    = {Xianyi Zhang and Qian Wang and Yunquan Zhang},
+  title     = {Model-driven Level 3 {BLAS} Performance Optimization on {Loongson} {3A} Processor},
+  booktitle = {Proceedings of the IEEE 18th International Conference on Parallel and Distributed Systems (ICPADS)},
+  pages     = {684--691},
+  year      = {2012},
+  note      = {OpenBLAS: \url{https://www.openblas.net}}
+}
+
+@article{goto2008,
+  author    = {Kazushige Goto and Robert A. van de Geijn},
+  title     = {Anatomy of High-Performance Matrix Multiplication},
+  journal   = {ACM Transactions on Mathematical Software},
+  volume    = {34},
+  number    = {3},
+  articleno = {12},
+  year      = {2008}
+}
+
+@inproceedings{merity2017,
+  author    = {Stephen Merity and Caiming Xiong and James Bradbury and Richard Socher},
+  title     = {Pointer Sentinel Mixture Models},
+  booktitle = {Proceedings of the International Conference on Learning Representations (ICLR)},
+  year      = {2017}
+}
+
+@misc{hfperplexity,
+  author       = {{Hugging Face}},
+  title        = {Perplexity of Fixed-Length Models},
+  howpublished = {Transformers documentation},
+  url          = {https://huggingface.co/docs/transformers/perplexity},
+  year         = {n.d}
+}
+
+@misc{hendrycks2016,
+  author       = {Dan Hendrycks and Kevin Gimpel},
+  title        = {Gaussian Error Linear Units ({GELUs})},
+  howpublished = {arXiv:1606.08415},
+  year         = {2016}
+}
+
+@book{moshier1989,
+  author    = {Stephen L. Moshier},
+  title     = {Methods and Programs for Mathematical Functions},
+  publisher = {Ellis Horwood},
+  year      = {1989},
+  note      = {The Cephes library}
+}
+
+@manual{intelsdm,
+  author = {{Intel Corporation}},
+  title  = {Intel 64 and {IA}-32 Architectures Software Developer's Manual, Volume 2: Instruction Set Reference},
+  note   = {VPMADDUBSW, VPMADDWD, VPDPBUSD},
+  year         = {n.d}
+}
+
+@manual{armarm,
+  author = {{Arm Ltd.}},
+  title  = {Arm Architecture Reference Manual for {A}-profile Architecture},
+  note   = {SDOT, SMMLA},
+  year         = {n.d}
+}
+
+@manual{openmp,
+  author = {{OpenMP Architecture Review Board}},
+  title  = {{OpenMP} Application Programming Interface, Version 5.2},
+  year   = {2021}
+}
+
+@techreport{kleen2005,
+  author      = {Andi Kleen},
+  title       = {A {NUMA} {API} for {Linux}},
+  institution = {Novell},
+  type        = {Technical white paper},
+  year        = {2005},
+  note        = {libnuma and numactl}
+}
+
+@inproceedings{wolf2020,
+  author    = {Thomas Wolf and Lysandre Debut and Victor Sanh and others},
+  title     = {Transformers: State-of-the-Art Natural Language Processing},
+  booktitle = {Proceedings of the 2020 Conference on Empirical Methods in Natural Language Processing: System Demonstrations (EMNLP)},
+  pages     = {38--45},
+  year      = {2020}
+}
+
+@inproceedings{paszke2019,
+  author    = {Adam Paszke and Sam Gross and Francisco Massa and others},
+  title     = {{PyTorch}: An Imperative Style, High-Performance Deep Learning Library},
+  booktitle = {Advances in Neural Information Processing Systems 32 (NeurIPS)},
+  year      = {2019}
+}
+
+@inproceedings{amdahl1967,
+  author    = {Gene M. Amdahl},
+  title     = {Validity of the Single Processor Approach to Achieving Large Scale Computing Capabilities},
+  booktitle = {Proceedings of the AFIPS Spring Joint Computer Conference},
+  pages     = {483--485},
+  year      = {1967}
+}

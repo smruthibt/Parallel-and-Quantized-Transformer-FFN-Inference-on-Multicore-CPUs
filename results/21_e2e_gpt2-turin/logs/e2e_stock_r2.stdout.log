@@ -1,0 +1,4 @@
+stock  P=32   prefill    29.62 ms (FFN 39%)  decode median  19.073 ms  p95  19.973 ms  (FFN 40%, 7.722 ms/token)
+stock  P=256  prefill    83.13 ms (FFN 42%)  decode median  18.607 ms  p95  19.098 ms  (FFN 39%, 7.322 ms/token)
+stock  OpenMP runtimes /opt/ohpc/pub/compiler/gcc/12.4.0/lib64/libgomp.so.1.0.0; 36 threads
+stock  FFN weights 216.2 MiB, workspace 0.0 MiB, other parameters 258.5 MiB, process memory at start 441 / after setup 834 / after runs 1063 MiB, prep 0 ms

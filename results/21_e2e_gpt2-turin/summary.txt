@@ -1,0 +1,102 @@
+GPT-2 end to end: model gpt2, 16 threads, host c2, torch 2.15.0+cpu; 3 processes per configuration, each 2 warm-up + 5 timed runs of prefill + 64 decode steps; medians over processes.
+  fp32: parallel_fp32 decomp=auto | M>1: midterm_fp32 decomp=auto tile=64 d_model=768 d_ff=3072 max_tokens=256
+  int8: opt_int8 decomp=tiles | M>1: opt_int8 decomp=auto kernel=x86_vnni512 w:per_channel a:asym/per_token place=main release_fp32=1 d_model=768 d_ff=3072 max_tokens=256
+
+Latency (ms): prefill = one call on the P prompt tokens; decode = one generated token with the KV cache
+config     P=32 prefill  decode med      p95  x prefill  x decode   P=256 prefill  decode med      p95  x prefill  x decode
+stock             28.94      18.679   19.527       1.00      1.00           83.13      18.729   19.502       1.00      1.00
+fp32              21.85      12.637   12.768       1.32      1.48           88.14      13.211   13.354       0.94      1.42
+int8              17.74      10.707   11.028       1.63      1.74           56.83      11.602   11.827       1.46      1.61
+x = stock time / this configuration's time
+
+FFN share of the step (FFN calls timed inside the model); per decode step (ms, all layers): FFN time and
+the time outside the FFN (attention, layer norms, embeddings, LM head, Python), which Amdahl assumes fixed
+config     P=32 prefill FFN  decode FFN  FFN ms/token  rest ms   P=256 prefill FFN  decode FFN  FFN ms/token  rest ms
+stock                   38%         40%         7.516    11.28                 42%         39%         7.455    11.48
+fp32                    27%         17%         2.124    10.54                 40%         16%         2.161    11.09
+int8                    13%          6%         0.612    10.15                 14%          6%         0.682    10.86
+
+Predicted against measured whole-model speedup of INT8 (Amdahl, see the header of this script)
+phase          baseline  FFN share  FFN speedup  predicted  measured
+prefill P=32      stock        38%         4.59       1.42      1.63   (in-model)
+                   fp32        27%         2.50       1.20      1.23   (in-model)
+                   fp32        27%         3.00       1.22      1.23   (isolated: step 20 cycle+gap, M=32)
+decode P=32       stock        40%        12.28       1.58      1.74   (in-model)
+                   fp32        17%         3.47       1.14      1.18   (in-model)
+                   fp32        17%         5.31       1.16      1.18   (isolated: step 20 cycle+gap, M=1)
+prefill P=256     stock        42%         4.45       1.49      1.46   (in-model)
+                   fp32        40%         4.46       1.45      1.55   (in-model)
+                   fp32        40%         4.07       1.43      1.55   (isolated: step 20 cycle+gap, M=256)
+decode P=256      stock        39%        10.93       1.56      1.61   (in-model)
+                   fp32        16%         3.17       1.13      1.14   (in-model)
+                   fp32        16%         5.31       1.15      1.14   (isolated: step 20 cycle+gap, M=1)
+
+Memory (MiB): FFN weights held, native workspace, other parameters; process private memory at start, after
+setup and after the timed runs (medians over processes); prep = building the native weights (INT8: packing)
+config   FFN weights  workspace    other   start   setup  after runs  prep ms
+stock          216.2        0.0    258.5     439     833        1058        0
+fp32           216.2       36.1    258.5     439     867        1069        0
+int8            54.7       47.3    258.5     439     717         916      139
+
+Process after the runs: OS threads (median over processes) and the OpenMP runtimes loaded (D-73)
+stock     36 threads   libgomp.so.1.0.0
+fp32      36 threads   libgomp.so.1.0.0
+int8      36 threads   libgomp.so.1.0.0
+
+Quality: WikiText-2 perplexity; generated tokens (greedy, first timed run) that match stock before the first
+difference, and stock's gap between its best and second-best logit at that token (a small gap is a near-tie)
+config  perplexity  windows          P=32 tokens as stock         P=256 tokens as stock
+stock      29.9508      280                         65/65                         65/65
+fp32       29.9508      280                         65/65                         65/65
+int8       29.9821      280              16/65 (gap 0.01)               0/65 (gap 0.03)
+
+OpenMP symbols of the library inside a PyTorch process, by the runtime they bind to (count, file):
+     13 /opt/ohpc/pub/compiler/gcc/12.4.0/lib64/libgomp.so.1
+
+Tables regenerated on the Mac after the run with two added columns (decode time outside the FFN; memory at
+start and after the runs), every other number unchanged: see tables_commands.txt. ARC's own table is
+logs/table.stdout.log.
+
+Findings (ARC turin, node c2, job 358450: steps 00 + 21, all 26 commands exit 0; decisions D-69, D-70, D-72, D-73)
+  GPT-2 small, 16 threads, batch 1; prompts of 32 and 256 WikiText-2 tokens, then 64 greedy tokens with the KV
+  cache; 3 processes per configuration x 5 timed runs. Native kernels picked from step 20 on the same node
+  (job 358371, 20 minutes earlier: results/20_layer_cycle-turin-c2): FP32 parallel_fp32 at decode and the
+  midterm kernel (tile 64) above; INT8 opt_int8 with column tiles at decode and auto above, first-touch pages.
+  1. Generating text: median time per new token 18.7 ms with stock PyTorch, 12.6-13.2 ms with the native FP32 FFN
+     (1.42-1.48x faster) and 10.7-11.6 ms with the native INT8 FFN (1.61-1.74x faster than stock, 1.14-1.18x
+     faster than native FP32). The 95th percentile is at most 4.5% above the median in every configuration.
+  2. Reading the prompt: 32 tokens take 28.9 / 21.9 / 17.7 ms (stock / FP32 / INT8), 256 tokens 83.1 / 88.1 /
+     56.8 ms: INT8 is 1.46-1.63x faster than stock; native FP32 is 0.94x stock at 256 tokens.
+  3. Why INT8 gains little over native FP32 at decode: the FFN is only 16-17% of a native-FP32 decode step, so
+     even an infinitely fast FFN would give at most 1.20x. INT8 makes the FFN 3.2-3.5x faster in the model
+     (2.12 -> 0.61 and 2.16 -> 0.68 ms per token). Stock spends 39-40% of decode in the FFN because PyTorch's own
+     FFN is slow for one token: 0.62 ms per layer against 0.18 for native FP32. At 256 tokens they are equal
+     (2.94 and 2.93 ms per layer).
+  4. Amdahl against measured. Against native FP32 the prediction is within 8%: decode 1.14 / 1.13 predicted
+     from the in-model FFN speedup and 1.16 / 1.15 from step 20's isolated speedup, against 1.18 / 1.14 measured
+     (P = 32 / 256); prefill 1.20 and 1.22 against 1.23 (P = 32), 1.45 and 1.43 against 1.55 (P = 256). Against
+     stock it under-predicts by up to 13% (decode 1.58 against 1.74, prefill 1.42 against 1.63 at P = 32): Amdahl
+     assumes the time outside the FFN is fixed, but it was 11.3-11.5 ms per decode step with stock's FFN, 10.5-11.1
+     with native FP32 and 10.15-10.86 with INT8. Cause not measured (candidates: the cache contents the FFN leaves
+     for attention, the state of the shared thread pool).
+  5. In the model each native FFN call takes about 0.02 ms longer than in step 20's isolated cycle+gap runs:
+     INT8 0.051-0.057 ms per layer at decode against 0.030 ms, FP32 0.177-0.180 against 0.161. The difference
+     includes the Python wrapper, the ctypes call and the model's own cache state. It cuts the FFN-only INT8 /
+     FP32 speedup from 5.3x (isolated) to 3.2-3.5x (in the model); at a 16-17% FFN share the whole-model
+     prediction moves by only 0.01-0.02.
+  6. Memory: the FFN weights shrink from 216.2 to 54.7 MiB (3.95x); INT8 keeps 47.3 MiB of workspace (FP32
+     36.1 MiB). Process private memory after setup is 833 / 867 / 717 MiB (stock / FP32 / INT8) and 1058 / 1069 /
+     916 MiB after the timed runs: INT8 saves 116 MiB (14%) and 142 MiB (13%) against stock. The rest is the
+     other 258.5 MiB of parameters and about 440 MiB of PyTorch and Python at start. Packing the 12 layers takes
+     139 ms (median). The transient peak during setup (mapped checkpoint plus copies) is not measured (D-70).
+  7. Quality: WikiText-2 perplexity over all 280 windows (286,440 scored tokens) is 29.9508 for stock and for
+     native FP32 and 29.9821 for INT8 (+0.10%). Step 11's emulation on the Mac gave 29.9501 and 29.9859. Native
+     FP32 generates the same 65 tokens as stock for both prompts. INT8 first differs at token 16 (P = 32) and
+     at the first token (P = 256), where stock's two best logits are 0.01 and 0.03 apart (near-ties).
+  8. One OpenMP runtime per process: the library is linked to PyTorch's libgomp.so.1, but the GCC module's
+     library path makes PyTorch load the module's libgomp.so.1, and the loader reuses it for the library. All 13
+     OpenMP symbols of the library bind to that file, every process of every configuration maps only it, and
+     each has 36 threads (D-73).
+  Caveats: one node and one model size; batch 1; PyTorch's attention and LM head are not optimised and set the
+  floor (10-11 ms per token); the native per-call overhead is inside the FFN times; the first attempt (job
+  358371) stopped before running because the compute nodes lack the login node's Python (D-73).

@@ -1,0 +1,250 @@
+Best FP32 and best INT8 (accurate recipe) per eviction mode: median over 3 processes per configuration, ms per FFN call; x = FP32 / INT8.
+
+== data/gpt2-medium/layer12.ffnw (cycle: 24 layers; gap: 16 MB per layer)
+   M             warm       cycle   cycle+gap  write:main   read:main write:local  read:local
+   1 fp32      0.0927      0.2494      0.2441      0.1471      0.1331      0.1594      0.1345
+   1 int8      0.0141      0.0472      0.0540      0.0565      0.0347      0.0904      0.0590
+   1    x        6.57        5.28        4.53        2.60        3.83        1.76        2.28
+   8 fp32      0.2205      0.5159      0.5394      0.3451      0.3856      0.3079      0.3755
+   8 int8      0.0416      0.0769      0.0808      0.0553      0.0546      0.1123      0.0759
+   8    x        5.30        6.71        6.68        6.25        7.06        2.74        4.95
+  32 fp32      0.7260      0.9794      1.0903      0.8496      0.9611      0.7608      0.8430
+  32 int8      0.0981      0.1921      0.2186      0.1251      0.1254      0.1741      0.1480
+  32    x        7.40        5.10        4.99        6.79        7.66        4.37        5.69
+  64 fp32      1.6243      1.9127      2.0363      1.7216      1.9269      1.5823      1.9016
+  64 int8      0.1880      0.3476      0.3490      0.1961      0.2135      0.2044      0.2154
+  64    x        8.64        5.50        5.83        8.78        9.02        7.74        8.83
+ 128 fp32      1.9503      2.1868      2.3466      1.9707      2.1995      1.8236      2.0867
+ 128 int8      0.3795      0.6168      0.6132      0.3517      0.3968      0.3589      0.3967
+ 128    x        5.14        3.55        3.83        5.60        5.54        5.08        5.26
+ 256 fp32      2.9206      3.1974      3.1299      2.8827      3.1034      2.7223      2.9471
+ 256 int8      0.7067      1.2103      1.1963      0.7025      0.7888      0.7065      0.7898
+ 256    x        4.13        2.64        2.62        4.10        3.93        3.85        3.73
+Closest protocol to cycle+gap (ratio protocol / cycle+gap; speedup under it against cycle+gap):
+   1   fp32 write:local 0.65;  int8 write:main 1.05;  speedup read:main 3.83 vs 4.53
+   8   fp32 read:main 0.71;  int8 read:local 0.94;  speedup read:main 7.06 vs 6.68
+  32   fp32 read:main 0.88;  int8 write:local 0.80;  speedup write:local 4.37 vs 4.99
+  64   fp32 read:main 0.95;  int8 read:local 0.62;  speedup write:local 7.74 vs 5.83
+ 128   fp32 read:main 0.94;  int8 read:main 0.65;  speedup write:local 5.08 vs 3.83
+ 256   fp32 read:main 0.99;  int8 read:local 0.66;  speedup read:local 3.73 vs 2.62
+
+== data/gpt2/layer6.ffnw (cycle: 12 layers; gap: 9 MB per layer)
+   M             warm       cycle   cycle+gap  write:main   read:main write:local  read:local
+   1 fp32      0.0399      0.1496      0.1561      0.1041      0.0754      0.1209      0.0976
+   1 int8      0.0125      0.0149      0.0303      0.0399      0.0274      0.0617      0.0431
+   1    x        3.20       10.04        5.15        2.61        2.75        1.96        2.26
+   8 fp32      0.0983      0.2617      0.2562      0.1807      0.1747      0.1964      0.1880
+   8 int8      0.0285      0.0319      0.0460      0.0393      0.0402      0.0755      0.0521
+   8    x        3.45        8.21        5.58        4.60        4.34        2.60        3.61
+  32 fp32      0.3831      0.5134      0.5601      0.4241      0.4768      0.4168      0.4639
+  32 int8      0.0703      0.1008      0.1095      0.0849      0.0847      0.1300      0.1117
+  32    x        5.45        5.09        5.11        5.00        5.63        3.21        4.15
+  64 fp32      0.7313      0.8403      0.9493      0.7590      0.8582      0.7520      0.8325
+  64 int8      0.1109      0.1860      0.2073      0.1256      0.1323      0.1411      0.1391
+  64    x        6.60        4.52        4.58        6.05        6.49        5.33        5.99
+ 128 fp32      1.0019      1.2203      1.2148      0.9824      1.0970      0.9817      1.0741
+ 128 int8      0.2167      0.3553      0.3606      0.2147      0.2392      0.2225      0.2386
+ 128    x        4.62        3.43        3.37        4.58        4.59        4.41        4.50
+ 256 fp32      1.4764      1.5806      1.7623      1.4108      1.5881      1.4080      1.5519
+ 256 int8      0.4300      0.6860      0.7161      0.4044      0.4660      0.4131      0.4639
+ 256    x        3.43        2.30        2.46        3.49        3.41        3.41        3.35
+Closest protocol to cycle+gap (ratio protocol / cycle+gap; speedup under it against cycle+gap):
+   1   fp32 write:local 0.77;  int8 read:main 0.91;  speedup read:main 2.75 vs 5.15
+   8   fp32 write:local 0.77;  int8 read:local 1.13;  speedup write:main 4.60 vs 5.58
+  32   fp32 read:main 0.85;  int8 read:local 1.02;  speedup write:main 5.00 vs 5.11
+  64   fp32 read:main 0.90;  int8 write:local 0.68;  speedup write:local 5.33 vs 4.58
+ 128   fp32 read:main 0.90;  int8 read:main 0.66;  speedup write:local 4.41 vs 3.37
+ 256   fp32 read:main 0.90;  int8 read:main 0.65;  speedup read:local 3.35 vs 2.46
+
+Best configuration per cell (placement, variant, decomposition, tile, threads):
+  data/gpt2-medium/layer12.ffnw warm        M=1    fp32: parallel_fp32 tiles first t16
+  data/gpt2-medium/layer12.ffnw warm        M=1    int8: opt_int8 tiles block t16
+  data/gpt2-medium/layer12.ffnw warm        M=8    fp32: midterm_fp32 midterm il t16 tile32
+  data/gpt2-medium/layer12.ffnw warm        M=8    int8: opt_int8 tiles block t16
+  data/gpt2-medium/layer12.ffnw warm        M=32   fp32: midterm_fp32 midterm il t16 tile32
+  data/gpt2-medium/layer12.ffnw warm        M=32   int8: opt_int8 tiles first t16
+  data/gpt2-medium/layer12.ffnw warm        M=64   fp32: openblas auto il t16
+  data/gpt2-medium/layer12.ffnw warm        M=64   int8: opt_int8 tiles block t16
+  data/gpt2-medium/layer12.ffnw warm        M=128  fp32: openblas auto il t16
+  data/gpt2-medium/layer12.ffnw warm        M=128  int8: opt_int8 auto block t16
+  data/gpt2-medium/layer12.ffnw warm        M=256  fp32: openblas auto first t16
+  data/gpt2-medium/layer12.ffnw warm        M=256  int8: opt_int8 auto block t16
+  data/gpt2-medium/layer12.ffnw cycle       M=1    fp32: parallel_fp32 auto first t16
+  data/gpt2-medium/layer12.ffnw cycle       M=1    int8: opt_int8 auto first t16
+  data/gpt2-medium/layer12.ffnw cycle       M=8    fp32: midterm_fp32 midterm il t16 tile32
+  data/gpt2-medium/layer12.ffnw cycle       M=8    int8: opt_int8 tiles first t16
+  data/gpt2-medium/layer12.ffnw cycle       M=32   fp32: midterm_fp32 midterm first t16 tile32
+  data/gpt2-medium/layer12.ffnw cycle       M=32   int8: opt_int8 tiles first t16
+  data/gpt2-medium/layer12.ffnw cycle       M=64   fp32: openblas auto first t16
+  data/gpt2-medium/layer12.ffnw cycle       M=64   int8: opt_int8 tiles il t16
+  data/gpt2-medium/layer12.ffnw cycle       M=128  fp32: openblas auto il t16
+  data/gpt2-medium/layer12.ffnw cycle       M=128  int8: opt_int8 tiles il t16
+  data/gpt2-medium/layer12.ffnw cycle       M=256  fp32: openblas auto il t16
+  data/gpt2-medium/layer12.ffnw cycle       M=256  int8: opt_int8 auto first t16
+  data/gpt2-medium/layer12.ffnw cycle+gap   M=1    fp32: parallel_fp32 auto il t16
+  data/gpt2-medium/layer12.ffnw cycle+gap   M=1    int8: opt_int8 auto first t16
+  data/gpt2-medium/layer12.ffnw cycle+gap   M=8    fp32: midterm_fp32 midterm il t16 tile32
+  data/gpt2-medium/layer12.ffnw cycle+gap   M=8    int8: opt_int8 tiles first t16
+  data/gpt2-medium/layer12.ffnw cycle+gap   M=32   fp32: midterm_fp32 midterm il t16 tile32
+  data/gpt2-medium/layer12.ffnw cycle+gap   M=32   int8: opt_int8 tiles il t16
+  data/gpt2-medium/layer12.ffnw cycle+gap   M=64   fp32: openblas auto first t16
+  data/gpt2-medium/layer12.ffnw cycle+gap   M=64   int8: opt_int8 tiles il t16
+  data/gpt2-medium/layer12.ffnw cycle+gap   M=128  fp32: openblas auto il t16
+  data/gpt2-medium/layer12.ffnw cycle+gap   M=128  int8: opt_int8 tiles block t16
+  data/gpt2-medium/layer12.ffnw cycle+gap   M=256  fp32: openblas auto il t16
+  data/gpt2-medium/layer12.ffnw cycle+gap   M=256  int8: opt_int8 tiles il t16
+  data/gpt2-medium/layer12.ffnw write:main  M=1    fp32: parallel_fp32 tiles first t16
+  data/gpt2-medium/layer12.ffnw write:main  M=1    int8: opt_int8 auto block t16
+  data/gpt2-medium/layer12.ffnw write:main  M=8    fp32: midterm_fp32 midterm first t16 tile32
+  data/gpt2-medium/layer12.ffnw write:main  M=8    int8: opt_int8 tiles block t16
+  data/gpt2-medium/layer12.ffnw write:main  M=32   fp32: midterm_fp32 midterm first t16 tile32
+  data/gpt2-medium/layer12.ffnw write:main  M=32   int8: opt_int8 auto il t16
+  data/gpt2-medium/layer12.ffnw write:main  M=64   fp32: openblas auto first t16
+  data/gpt2-medium/layer12.ffnw write:main  M=64   int8: opt_int8 tiles block t16
+  data/gpt2-medium/layer12.ffnw write:main  M=128  fp32: openblas auto first t16
+  data/gpt2-medium/layer12.ffnw write:main  M=128  int8: opt_int8 tiles il t16
+  data/gpt2-medium/layer12.ffnw write:main  M=256  fp32: openblas auto first t16
+  data/gpt2-medium/layer12.ffnw write:main  M=256  int8: opt_int8 auto il t16
+  data/gpt2-medium/layer12.ffnw read:main   M=1    fp32: parallel_fp32 tiles first t16
+  data/gpt2-medium/layer12.ffnw read:main   M=1    int8: opt_int8 auto block t16
+  data/gpt2-medium/layer12.ffnw read:main   M=8    fp32: midterm_fp32 midterm first t16 tile32
+  data/gpt2-medium/layer12.ffnw read:main   M=8    int8: opt_int8 tiles first t16
+  data/gpt2-medium/layer12.ffnw read:main   M=32   fp32: midterm_fp32 midterm first t16 tile32
+  data/gpt2-medium/layer12.ffnw read:main   M=32   int8: opt_int8 tiles first t16
+  data/gpt2-medium/layer12.ffnw read:main   M=64   fp32: openblas auto il t16
+  data/gpt2-medium/layer12.ffnw read:main   M=64   int8: opt_int8 tiles first t16
+  data/gpt2-medium/layer12.ffnw read:main   M=128  fp32: openblas auto il t16
+  data/gpt2-medium/layer12.ffnw read:main   M=128  int8: opt_int8 tiles block t16
+  data/gpt2-medium/layer12.ffnw read:main   M=256  fp32: openblas auto il t16
+  data/gpt2-medium/layer12.ffnw read:main   M=256  int8: opt_int8 tiles block t16
+  data/gpt2-medium/layer12.ffnw write:local M=1    fp32: parallel_fp32 tiles il t16
+  data/gpt2-medium/layer12.ffnw write:local M=1    int8: opt_int8 auto block t16
+  data/gpt2-medium/layer12.ffnw write:local M=8    fp32: midterm_fp32 midterm il t16 tile32
+  data/gpt2-medium/layer12.ffnw write:local M=8    int8: opt_int8 tiles il t16
+  data/gpt2-medium/layer12.ffnw write:local M=32   fp32: midterm_fp32 midterm il t16 tile32
+  data/gpt2-medium/layer12.ffnw write:local M=32   int8: opt_int8 auto block t16
+  data/gpt2-medium/layer12.ffnw write:local M=64   fp32: openblas auto first t16
+  data/gpt2-medium/layer12.ffnw write:local M=64   int8: opt_int8 tiles il t16
+  data/gpt2-medium/layer12.ffnw write:local M=128  fp32: openblas auto first t16
+  data/gpt2-medium/layer12.ffnw write:local M=128  int8: opt_int8 tiles block t16
+  data/gpt2-medium/layer12.ffnw write:local M=256  fp32: openblas auto il t16
+  data/gpt2-medium/layer12.ffnw write:local M=256  int8: opt_int8 tiles il t16
+  data/gpt2-medium/layer12.ffnw read:local  M=1    fp32: parallel_fp32 tiles il t16
+  data/gpt2-medium/layer12.ffnw read:local  M=1    int8: opt_int8 tiles block t16
+  data/gpt2-medium/layer12.ffnw read:local  M=8    fp32: midterm_fp32 midterm il t16 tile32
+  data/gpt2-medium/layer12.ffnw read:local  M=8    int8: opt_int8 tiles il t16
+  data/gpt2-medium/layer12.ffnw read:local  M=32   fp32: midterm_fp32 midterm il t16 tile32
+  data/gpt2-medium/layer12.ffnw read:local  M=32   int8: opt_int8 tiles first t16
+  data/gpt2-medium/layer12.ffnw read:local  M=64   fp32: openblas auto first t16
+  data/gpt2-medium/layer12.ffnw read:local  M=64   int8: opt_int8 tiles block t16
+  data/gpt2-medium/layer12.ffnw read:local  M=128  fp32: openblas auto il t16
+  data/gpt2-medium/layer12.ffnw read:local  M=128  int8: opt_int8 tiles block t16
+  data/gpt2-medium/layer12.ffnw read:local  M=256  fp32: openblas auto first t16
+  data/gpt2-medium/layer12.ffnw read:local  M=256  int8: opt_int8 auto block t16
+  data/gpt2/layer6.ffnw warm        M=1    fp32: parallel_fp32 tiles il t16
+  data/gpt2/layer6.ffnw warm        M=1    int8: opt_int8 auto block t16
+  data/gpt2/layer6.ffnw warm        M=8    fp32: midterm_fp32 midterm il t16 tile32
+  data/gpt2/layer6.ffnw warm        M=8    int8: opt_int8 tiles block t16
+  data/gpt2/layer6.ffnw warm        M=32   fp32: midterm_fp32 midterm il t16 tile64
+  data/gpt2/layer6.ffnw warm        M=32   int8: opt_int8 tiles block t16
+  data/gpt2/layer6.ffnw warm        M=64   fp32: midterm_fp32 midterm il t16 tile64
+  data/gpt2/layer6.ffnw warm        M=64   int8: opt_int8 tiles block t16
+  data/gpt2/layer6.ffnw warm        M=128  fp32: openblas auto first t16
+  data/gpt2/layer6.ffnw warm        M=128  int8: opt_int8 tiles block t16
+  data/gpt2/layer6.ffnw warm        M=256  fp32: openblas auto first t16
+  data/gpt2/layer6.ffnw warm        M=256  int8: opt_int8 auto block t16
+  data/gpt2/layer6.ffnw cycle       M=1    fp32: parallel_fp32 auto first t16
+  data/gpt2/layer6.ffnw cycle       M=1    int8: opt_int8 tiles first t16
+  data/gpt2/layer6.ffnw cycle       M=8    fp32: midterm_fp32 midterm il t16 tile32
+  data/gpt2/layer6.ffnw cycle       M=8    int8: opt_int8 tiles il t16
+  data/gpt2/layer6.ffnw cycle       M=32   fp32: midterm_fp32 midterm first t16 tile64
+  data/gpt2/layer6.ffnw cycle       M=32   int8: opt_int8 tiles first t16
+  data/gpt2/layer6.ffnw cycle       M=64   fp32: midterm_fp32 midterm il t16 tile64
+  data/gpt2/layer6.ffnw cycle       M=64   int8: opt_int8 tiles block t16
+  data/gpt2/layer6.ffnw cycle       M=128  fp32: openblas auto first t16
+  data/gpt2/layer6.ffnw cycle       M=128  int8: opt_int8 tiles block t16
+  data/gpt2/layer6.ffnw cycle       M=256  fp32: openblas auto first t16
+  data/gpt2/layer6.ffnw cycle       M=256  int8: opt_int8 auto il t16
+  data/gpt2/layer6.ffnw cycle+gap   M=1    fp32: parallel_fp32 auto il t16
+  data/gpt2/layer6.ffnw cycle+gap   M=1    int8: opt_int8 auto il t16
+  data/gpt2/layer6.ffnw cycle+gap   M=8    fp32: midterm_fp32 midterm il t16 tile32
+  data/gpt2/layer6.ffnw cycle+gap   M=8    int8: opt_int8 tiles il t16
+  data/gpt2/layer6.ffnw cycle+gap   M=32   fp32: midterm_fp32 midterm first t16 tile32
+  data/gpt2/layer6.ffnw cycle+gap   M=32   int8: opt_int8 tiles first t16
+  data/gpt2/layer6.ffnw cycle+gap   M=64   fp32: midterm_fp32 midterm il t16 tile64
+  data/gpt2/layer6.ffnw cycle+gap   M=64   int8: opt_int8 tiles block t16
+  data/gpt2/layer6.ffnw cycle+gap   M=128  fp32: openblas auto first t16
+  data/gpt2/layer6.ffnw cycle+gap   M=128  int8: opt_int8 tiles il t16
+  data/gpt2/layer6.ffnw cycle+gap   M=256  fp32: openblas auto first t16
+  data/gpt2/layer6.ffnw cycle+gap   M=256  int8: opt_int8 auto first t16
+  data/gpt2/layer6.ffnw write:main  M=1    fp32: parallel_fp32 tiles first t16
+  data/gpt2/layer6.ffnw write:main  M=1    int8: opt_int8 auto block t16
+  data/gpt2/layer6.ffnw write:main  M=8    fp32: midterm_fp32 midterm il t16 tile32
+  data/gpt2/layer6.ffnw write:main  M=8    int8: opt_int8 tiles block t16
+  data/gpt2/layer6.ffnw write:main  M=32   fp32: midterm_fp32 midterm first t16 tile64
+  data/gpt2/layer6.ffnw write:main  M=32   int8: opt_int8 auto il t16
+  data/gpt2/layer6.ffnw write:main  M=64   fp32: midterm_fp32 midterm first t16 tile64
+  data/gpt2/layer6.ffnw write:main  M=64   int8: opt_int8 tiles block t16
+  data/gpt2/layer6.ffnw write:main  M=128  fp32: openblas auto first t16
+  data/gpt2/layer6.ffnw write:main  M=128  int8: opt_int8 tiles first t16
+  data/gpt2/layer6.ffnw write:main  M=256  fp32: openblas auto first t16
+  data/gpt2/layer6.ffnw write:main  M=256  int8: opt_int8 auto first t16
+  data/gpt2/layer6.ffnw read:main   M=1    fp32: parallel_fp32 tiles first t16
+  data/gpt2/layer6.ffnw read:main   M=1    int8: opt_int8 auto block t16
+  data/gpt2/layer6.ffnw read:main   M=8    fp32: midterm_fp32 midterm first t16 tile32
+  data/gpt2/layer6.ffnw read:main   M=8    int8: opt_int8 tiles first t16
+  data/gpt2/layer6.ffnw read:main   M=32   fp32: midterm_fp32 midterm il t16 tile64
+  data/gpt2/layer6.ffnw read:main   M=32   int8: opt_int8 auto block t16
+  data/gpt2/layer6.ffnw read:main   M=64   fp32: midterm_fp32 midterm first t16 tile64
+  data/gpt2/layer6.ffnw read:main   M=64   int8: opt_int8 tiles il t16
+  data/gpt2/layer6.ffnw read:main   M=128  fp32: openblas auto il t16
+  data/gpt2/layer6.ffnw read:main   M=128  int8: opt_int8 tiles il t16
+  data/gpt2/layer6.ffnw read:main   M=256  fp32: openblas auto il t16
+  data/gpt2/layer6.ffnw read:main   M=256  int8: opt_int8 tiles il t16
+  data/gpt2/layer6.ffnw write:local M=1    fp32: parallel_fp32 tiles il t16
+  data/gpt2/layer6.ffnw write:local M=1    int8: opt_int8 tiles first t16
+  data/gpt2/layer6.ffnw write:local M=8    fp32: midterm_fp32 midterm first t16 tile32
+  data/gpt2/layer6.ffnw write:local M=8    int8: opt_int8 tiles first t16
+  data/gpt2/layer6.ffnw write:local M=32   fp32: midterm_fp32 midterm first t16 tile64
+  data/gpt2/layer6.ffnw write:local M=32   int8: opt_int8 auto block t16
+  data/gpt2/layer6.ffnw write:local M=64   fp32: midterm_fp32 midterm il t16 tile64
+  data/gpt2/layer6.ffnw write:local M=64   int8: opt_int8 tiles block t16
+  data/gpt2/layer6.ffnw write:local M=128  fp32: openblas auto first t16
+  data/gpt2/layer6.ffnw write:local M=128  int8: opt_int8 tiles first t16
+  data/gpt2/layer6.ffnw write:local M=256  fp32: openblas auto il t16
+  data/gpt2/layer6.ffnw write:local M=256  int8: opt_int8 auto il t16
+  data/gpt2/layer6.ffnw read:local  M=1    fp32: parallel_fp32 tiles first t16
+  data/gpt2/layer6.ffnw read:local  M=1    int8: opt_int8 tiles first t16
+  data/gpt2/layer6.ffnw read:local  M=8    fp32: midterm_fp32 midterm il t16 tile32
+  data/gpt2/layer6.ffnw read:local  M=8    int8: opt_int8 tiles block t16
+  data/gpt2/layer6.ffnw read:local  M=32   fp32: midterm_fp32 midterm il t16 tile64
+  data/gpt2/layer6.ffnw read:local  M=32   int8: opt_int8 tiles first t16
+  data/gpt2/layer6.ffnw read:local  M=64   fp32: midterm_fp32 midterm il t16 tile64
+  data/gpt2/layer6.ffnw read:local  M=64   int8: opt_int8 tiles il t16
+  data/gpt2/layer6.ffnw read:local  M=128  fp32: openblas auto il t16
+  data/gpt2/layer6.ffnw read:local  M=128  int8: opt_int8 tiles il t16
+  data/gpt2/layer6.ffnw read:local  M=256  fp32: openblas auto il t16
+  data/gpt2/layer6.ffnw read:local  M=256  int8: opt_int8 auto first t16
+
+Findings (ARC turin, node c0, job 358333; 672 benchmark processes, all exit 0; decision D-71)
+  Modes: warm = one layer called repeatedly; cycle = 12 (small) or 24 (medium) weight copies called in turn;
+  cycle+gap = the same with an attention-sized read (9 / 16 MB per layer) between calls, the mode closest to
+  a model's decode step; the four protocols = step 19's 256 MB eviction before every call.
+  1. On turin no eviction protocol reproduces layer-after-layer execution. The 256 MB eviction leaves part of
+     the weights in cache: FP32 at M = 1 reads its weights at 156-252 GB/s under the protocols, above the
+     180 GB/s read ceiling of step 07, but at 121-137 GB/s when the layers are cycled (1.3-2.1x slower than
+     under the protocols). This answers the open question in finding 4 of step 19.
+  2. Decode as a model runs it (cycle+gap, M = 1): 4.53x for the medium layer and 5.15x for the small layer,
+     against 1.76-3.83x and 1.96-2.75x under the protocols. Both kernels then read from memory (FP32 137 /
+     121 GB/s, INT8 156 GB/s), so the speedup is near the 4x byte ratio or above it. The protocol-dependent
+     cold decode of step 19 understates what a model sees on this machine.
+  3. From M = 64 up the protocols overstate the speedup: INT8 is 1.5-1.8x slower cycled than under any
+     protocol, FP32 only 1.0-1.3x. Under the protocols INT8 runs at its warm time (medium M = 256: 0.70-0.79 ms,
+     warm 0.71 ms, cycled 1.20 ms); the extra time is in both matrix multiplies (opt_int8 auto, first touch:
+     0.38 -> 0.60 and 0.31 -> 0.60 ms). Medium: 5.8 / 3.8 / 2.6x at M = 64 / 128 / 256 (protocols 7.7-9.0 /
+     5.1-5.6 / 3.7-4.1x); small: 4.6 / 3.4 / 2.5x (protocols 5.3-6.5 / 4.4-4.6 / 3.4-3.5x). Fetching INT8's
+     8.4 MB from memory would add about 0.06 ms at 150 GB/s, so most of the slowdown is not explained by the
+     bytes; cause not identified.
+  4. The attention-sized read matters. Without it, GPT-2 small's 12 INT8 FFNs (57 MB) nearly fit in the two
+     32 MB L3s: INT8 at M = 1 takes 0.015 ms (warm 0.0125) and the speedup is 10.0x, against 5.2x with the read.
+  Caveats: one job on one node (step 19 found turin INT8 decode times node-dependent); no hardware counters.

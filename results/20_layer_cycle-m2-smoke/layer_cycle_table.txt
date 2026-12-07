@@ -1,0 +1,43 @@
+Best FP32 and best INT8 (accurate recipe) per eviction mode: median over 2 processes per configuration, ms per FFN call; x = FP32 / INT8.
+
+== data/gpt2/layer6.ffnw (cycle: 12 layers; gap: 9 MB per layer)
+   M             warm       cycle   cycle+gap  write:main
+   1 fp32      0.2562      0.3761      0.3854      0.4034
+   1 int8      0.1155      0.1215      0.1293      0.1594
+   1    x        2.22        3.10        2.98        2.53
+  32 fp32      0.9461      1.2001      1.2113      1.1943
+  32 int8      0.4300      0.4333      0.4447      0.4642
+  32    x        2.20        2.77        2.72        2.57
+ 256 fp32      6.0037      6.4190      6.3556      6.3316
+ 256 int8      1.6529      1.6534      1.6637      1.6447
+ 256    x        3.63        3.88        3.82        3.85
+Closest protocol to cycle+gap (ratio protocol / cycle+gap; speedup under it against cycle+gap):
+   1   fp32 write:main 1.05;  int8 write:main 1.23;  speedup write:main 2.53 vs 2.98
+  32   fp32 write:main 0.99;  int8 write:main 1.04;  speedup write:main 2.57 vs 2.72
+ 256   fp32 write:main 1.00;  int8 write:main 0.99;  speedup write:main 3.85 vs 3.82
+
+Best configuration per cell (placement, variant, decomposition, tile, threads):
+  data/gpt2/layer6.ffnw warm        M=1    fp32: midterm_fp32 midterm first t12 tile32
+  data/gpt2/layer6.ffnw warm        M=1    int8: opt_int8 auto first t12
+  data/gpt2/layer6.ffnw warm        M=32   fp32: midterm_fp32 midterm first t12 tile64
+  data/gpt2/layer6.ffnw warm        M=32   int8: opt_int8 tiles first t12
+  data/gpt2/layer6.ffnw warm        M=256  fp32: midterm_fp32 midterm first t12 tile64
+  data/gpt2/layer6.ffnw warm        M=256  int8: opt_int8 auto first t12
+  data/gpt2/layer6.ffnw cycle       M=1    fp32: midterm_fp32 midterm first t12 tile64
+  data/gpt2/layer6.ffnw cycle       M=1    int8: opt_int8 tiles block t12
+  data/gpt2/layer6.ffnw cycle       M=32   fp32: midterm_fp32 midterm first t12 tile64
+  data/gpt2/layer6.ffnw cycle       M=32   int8: opt_int8 tiles block t12
+  data/gpt2/layer6.ffnw cycle       M=256  fp32: midterm_fp32 midterm first t12 tile64
+  data/gpt2/layer6.ffnw cycle       M=256  int8: opt_int8 auto first t12
+  data/gpt2/layer6.ffnw cycle+gap   M=1    fp32: midterm_fp32 midterm first t12 tile32
+  data/gpt2/layer6.ffnw cycle+gap   M=1    int8: opt_int8 auto first t12
+  data/gpt2/layer6.ffnw cycle+gap   M=32   fp32: midterm_fp32 midterm first t12 tile32
+  data/gpt2/layer6.ffnw cycle+gap   M=32   int8: opt_int8 tiles first t12
+  data/gpt2/layer6.ffnw cycle+gap   M=256  fp32: midterm_fp32 midterm first t12 tile64
+  data/gpt2/layer6.ffnw cycle+gap   M=256  int8: opt_int8 auto block t12
+  data/gpt2/layer6.ffnw write:main  M=1    fp32: midterm_fp32 midterm first t12 tile64
+  data/gpt2/layer6.ffnw write:main  M=1    int8: opt_int8 auto block t12
+  data/gpt2/layer6.ffnw write:main  M=32   fp32: midterm_fp32 midterm first t12 tile64
+  data/gpt2/layer6.ffnw write:main  M=32   int8: opt_int8 tiles first t12
+  data/gpt2/layer6.ffnw write:main  M=256  fp32: midterm_fp32 midterm first t12 tile64
+  data/gpt2/layer6.ffnw write:main  M=256  int8: opt_int8 auto first t12

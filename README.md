@@ -11,6 +11,10 @@ make            # build/ffn_bench, ffn_test, ffn_accuracy, ffn_peak, ffn_membw, 
                 #   (macOS: needs `brew install libomp openblas`)
 make test       # run the tests
 make OPENBLAS=0 # without the OpenBLAS reference
+make lib        # build/libffn.so (Linux): the FFN as a shared library for Python (D-69)
+# macOS: link PyTorch's OpenMP runtime, so that one runtime serves both (step 21 does this itself)
+TORCH_LIB=$(.venv/bin/python -c "import torch, os; print(os.path.join(os.path.dirname(torch.__file__), 'lib'))")
+make lib LIB_OMP_LIBS="-L$TORCH_LIB -lomp -Wl,-rpath,$TORCH_LIB"
 ```
 
 ## ARC
@@ -32,7 +36,7 @@ CPUs), then the listed steps, writing `results/<step>-<partition>/`.
 ## Data
 
 ```sh
-uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python torch transformers numpy matplotlib pyarrow
+uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python -r requirements.txt   # pinned versions
 .venv/bin/python scripts/export_gpt2.py --model gpt2          # layers 0, 6, 11 -> data/gpt2/
 .venv/bin/python scripts/export_gpt2.py --model gpt2-medium   # layers 0, 12, 23 -> data/gpt2-medium/
 ```
@@ -58,6 +62,21 @@ otherwise the ISA priority from D-46. Explicit `--kernel=` overrides it.
 Other tools: `ffn_accuracy` (INT8 error per layer and quantisation config, prefill/decode, W/X/H
 attribution), `ffn_peak` (measured compute peaks), `ffn_membw` (read bandwidth vs working set), `ffn_coldread` (cold read probe, step 15),
 `stream` (the course STREAM), `scripts/perplexity.py` (WikiText-2 perplexity with emulated INT8 FFNs).
+
+## GPT-2 with the native FFN
+
+```sh
+# Quick correctness check (seconds): native FP32 against PyTorch's MLP and native INT8 against the INT8
+# emulation on recorded activations of GPT-2 small; prints PASS, or FAIL and exits 1 above tolerance.
+.venv/bin/python scripts/native_ffn.py --check
+
+# Main comparison: stock GPT-2 small vs native FP32 FFN vs native INT8 FFN (latency per prompt and per
+# generated token, FFN share and Amdahl prediction, memory, WikiText-2 perplexity). Step 20 first, on the
+# same machine: step 21 takes its kernels from it (D-72).
+bash scripts/steps/20_layer_cycle.sh
+LAYER_CSV=results/20_layer_cycle/layer_cycle.csv bash scripts/steps/21_e2e_gpt2.sh
+cat results/21_e2e_gpt2/summary.txt
+```
 
 ## Experiments
 
@@ -89,6 +108,8 @@ ARC runs write `results/<step>-<partition>/` (see ARC above).
 | 17_cold_followup | Real FFN write/read eviction, short/settled warm-up, stage timings and page reports across main/block/block_thp/interleaved placement |
 | 18_flush_placement | Isolate eviction-buffer placement from weight placement; original allocation, matching base-page mapping, and worker-local pages under both flush protocols |
 | 19_cold_protocol | Step 13's cold FP32 vs INT8 (accurate recipe) comparison repeated under write/read eviction with the original and worker-local eviction buffers, 3 processes each (`scripts/cold_protocol_compare.py`) |
+| 20_layer_cycle | Each model's FFN called layer after layer as in a decode step (`ffn_bench --cycle`: 12 weight copies for small, 24 for medium; with and without an attention-sized read between calls), next to warm and step 19's four eviction protocols (`scripts/cycle_compare.py`) |
+| 21_e2e_gpt2 | GPT-2 small end to end: stock vs native FP32 vs native INT8 FFN; prefill and per-token decode latency, FFN share with an Amdahl prediction, memory, WikiText-2 perplexity, generated tokens (`scripts/e2e_gpt2.py`, `scripts/e2e_table.py`; kernels from step 20 via `scripts/pick_native_config.py`) |
 
 Tables for every step folder: `scripts/make_tables.sh results/<step>[-<partition>] ...`; roofline:
 `python3 scripts/roofline.py results/07_machine-<p> results/06_cold_cache-<p>/cold.csv`.
@@ -100,6 +121,10 @@ bash scripts/steps/16_arm_selection.sh       # Mac with both ARM kernels and exp
 scripts/arc/submit.sh "rome turin" 00_build_and_tests 17_cold_followup
 scripts/arc/submit.sh "rome turin" 00_build_and_tests 18_flush_placement
 scripts/arc/submit.sh "rome turin" 00_build_and_tests 19_cold_protocol
+scripts/arc/submit.sh "rome turin" 00_build_and_tests 20_layer_cycle
+scripts/arc/setup_python.sh                  # once, on the ARC login node: .venv + GPT-2/WikiText-2 cache
+LAYER_CSV=results/20_layer_cycle-turin/layer_cycle.csv NODELIST=<step 20's node> \
+  scripts/arc/submit.sh turin 00_build_and_tests 21_e2e_gpt2   # same node as step 20 (results: 21_e2e_gpt2-turin)
 python3 scripts/test_bench_cli.py build/ffn_bench
 python3 scripts/test_followup_tables.py
 ```
@@ -121,5 +146,11 @@ comparison; see decisions D-65/D-66 before treating the historical cold times as
 
 ## Report
 
-`report/` holds the drafted sections of the final report, `figures/` the figures (regenerate with
+`report/` holds the sections of the final report, `figures/` the figures (regenerate with
 `python3 scripts/make_figures.py`), and `report/outline.md` the cross-step conclusions with their evidence.
+`.venv/bin/python scripts/build_report.py` assembles the sections into `report/report.md`, `report.html` and
+`report.pdf` (title, numbered references; D-68).
+`python3 scripts/build_report_acm.py` builds the submitted version in ACM two-column format (acmart `sigconf`):
+the LaTeX folder `report/acm/` (also zipped as `report/acm.zip` for Overleaf's "Upload Project") and, with
+[Tectonic](https://tectonic-typesetting.github.io) installed (`brew install tectonic`), `report/report_acm.pdf`
+(D-74). Edit the Markdown sections, not the generated `main.tex`.

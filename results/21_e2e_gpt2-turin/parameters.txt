@@ -1,0 +1,4 @@
+MODEL=gpt2 THREADS=16 PROMPTS=32,256 GEN=64 RUNS=5 WARMUP=2 REPEATS=3
+PPL_WINDOWS=100000 CONFIGS=stock fp32 int8 PYTHON=.venv/bin/python LAYER_CSV=results/20_layer_cycle-turin/layer_cycle.csv
+TORCH_GOMP=/home/sbangal6/Parallel_Project_e2e_20261207/.venv/lib/python3.12/site-packages/torch/lib/libgomp.so.1
+FP32_CFG=variant=parallel_fp32 decomp=auto split=1 large_variant=midterm_fp32 large_tile=64  INT8_CFG=variant=opt_int8 decomp=tiles wq=per_channel aq=asym agran=per_token place=main split=1 large_decomp=auto

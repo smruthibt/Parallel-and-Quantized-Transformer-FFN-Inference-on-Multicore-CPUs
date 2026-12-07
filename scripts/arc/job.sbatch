@@ -28,6 +28,9 @@ case $P in
   turin) export TILE_B=${TILE_B:-48} ;;
 esac
 export SWEEP_THREADS=${SWEEP_THREADS:-1,8,16}
+# Step 21 reads GPT-2 and WikiText-2 from the cache that scripts/arc/setup_python.sh filled on the login
+# node; never download on a compute node (D-73)
+export HF_HUB_OFFLINE=1
 
 echo "job ${SLURM_JOB_ID} on $(hostname), partition $P, $(nproc) CPUs usable ($(taskset -cp $$))"
 echo "modules: ${LOADEDMODULES:-}"

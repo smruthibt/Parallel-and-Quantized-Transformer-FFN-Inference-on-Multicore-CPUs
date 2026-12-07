@@ -1,0 +1,41 @@
+{
+ "config": "stock",
+ "model": "gpt2",
+ "threads": 16,
+ "label": "",
+ "gen": 64,
+ "runs": 5,
+ "warmup": 2,
+ "offset": 2000,
+ "dataset_sha256": "5f1bea067869d04849c0f975a2b29c4ff47d867f484f5010ea5e861eab246d91",
+ "host": "c2",
+ "platform": "Linux-5.19.9-1.el8.x86_64-x86_64-with-glibc2.28",
+ "python": "3.12.12",
+ "torch": "2.15.0+cpu",
+ "torch_threads": 16,
+ "torch_parallel": "ATen/Parallel:\n\tat::get_num_threads() : 16\n\tat::get_num_interop_threads() : 1\nOpenMP 201511 (a.k.a. OpenMP 4.5)\n\tomp_get_max_threads() : 16\nIntel(R) oneAPI Math Kernel Library Version 2024.2-Product Build 20240605 for Intel(R) 64 architecture applications\n\tmkl_get_max_threads() : 16\nIntel(R) MKL-DNN v3.13.3 (Git Hash b38f97eb6f2173513112f15a0481750b8a66e901)\nstd::thread::hardware_concurrency() : 16\nEnvironment variables:\n\tOMP_NUM_THREADS : [not set]\n\tMKL_NUM_THREADS : [not set]\nATen parallel backend: OpenMP\n",
+ "env": {
+  "OMP_NUM_THREADS": null,
+  "OMP_PLACES": "cores",
+  "OMP_PROC_BIND": "spread",
+  "OMP_WAIT_POLICY": null,
+  "GOMP_SPINCOUNT": null,
+  "KMP_BLOCKTIME": null,
+  "OPENBLAS_NUM_THREADS": null
+ },
+ "rss_start_mib": 443.7578125,
+ "rss_setup_mib": 835.90625,
+ "ffn_weight_bytes": 226676736,
+ "other_param_bytes": 271082496,
+ "native_workspace_bytes": 0,
+ "max_tokens": 1024,
+ "prep_ms": 0.0,
+ "perplexity": 29.950836349664442,
+ "ppl_windows": 280,
+ "ppl_tokens": 286440,
+ "ppl_seconds": 83.03576159477234,
+ "omp_runtimes": [
+  "/opt/ohpc/pub/compiler/gcc/12.4.0/lib64/libgomp.so.1.0.0"
+ ],
+ "os_threads": 36
+}
