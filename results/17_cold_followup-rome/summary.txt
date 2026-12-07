@@ -1,0 +1,46 @@
+M=1 opt_int8, tiles. Median across process medians (milliseconds).
+Read flush changes eviction traffic; it is not a full-model decode measurement.
+threads  warmup placement    flush    n      total      gemm1      gemm2     quantX     quantH        min        max
+     16       3 block        none     3   0.031790   0.013661   0.011883   0.001894   0.003913   0.031620   0.033068
+     16       3 block        read     3   0.175935   0.085658   0.079652   0.006142   0.003637   0.174652   0.176160
+     16       3 block        write    3   0.408832   0.201618   0.190207   0.007375   0.005164   0.407495   0.414232
+     16       3 block_thp    none     3   0.031790   0.013656   0.011827   0.001934   0.003877   0.031645   0.031946
+     16       3 block_thp    read     3   0.174733   0.085192   0.079085   0.006006   0.003717   0.174608   0.235543
+     16       3 block_thp    write    3   0.398598   0.169863   0.191559   0.007304   0.004624   0.377222   0.433724
+     16       3 interleave   none     3   0.032252   0.013952   0.012153   0.001884   0.003797   0.031805   0.032562
+     16       3 interleave   read     3   0.142526   0.069041   0.062905   0.006257   0.003717   0.141324   0.146749
+     16       3 interleave   write    3   0.288409   0.131465   0.144645   0.006432   0.003853   0.231400   0.291104
+     16       3 main         none     3   0.031665   0.013706   0.011837   0.001894   0.003783   0.031264   0.031905
+     16       3 main         read     3   0.232803   0.113917   0.109063   0.006052   0.003887   0.232522   0.240904
+     16       3 main         write    3   0.498913   0.246860   0.232787   0.006963   0.005080   0.491299   0.505331
+     16    1000 block        none     3   0.033339   0.014317   0.012423   0.002043   0.004048   0.032877   0.033369
+     16    1000 block        read     3   0.175945   0.085848   0.079992   0.006137   0.003647   0.175809   0.176936
+     16    1000 block        write    3   0.407285   0.200437   0.190282   0.007303   0.004869   0.403111   0.407500
+     16    1000 block_thp    none     3   0.032076   0.013771   0.012017   0.001914   0.003892   0.031730   0.032376
+     16    1000 block_thp    read     3   0.175062   0.085087   0.079461   0.006322   0.003697   0.175023   0.175604
+     16    1000 block_thp    write    3   0.433745   0.224712   0.190808   0.007324   0.005185   0.431586   0.433906
+     16    1000 interleave   none     3   0.032056   0.014056   0.012033   0.001874   0.003817   0.031815   0.032232
+     16    1000 interleave   read     3   0.142697   0.067904   0.064072   0.006312   0.003757   0.142240   0.142772
+     16    1000 interleave   write    3   0.292106   0.134155   0.144675   0.006522   0.003998   0.258221   0.292121
+     16    1000 main         none     3   0.031901   0.013651   0.012098   0.001893   0.003787   0.031304   0.031976
+     16    1000 main         read     3   0.233950   0.113756   0.109628   0.006242   0.003707   0.233028   0.284396
+     16    1000 main         write    3   0.491489   0.238288   0.233258   0.007054   0.005346   0.485198   0.493804
+
+Write/read ratio (>1 means repeated write-touch eviction is slower):
+data/gpt2-medium/layer12.ffnw T=16 warmup=3 block: 2.324
+data/gpt2-medium/layer12.ffnw T=16 warmup=3 block_thp: 2.281
+data/gpt2-medium/layer12.ffnw T=16 warmup=3 interleave: 2.024
+data/gpt2-medium/layer12.ffnw T=16 warmup=3 main: 2.143
+data/gpt2-medium/layer12.ffnw T=16 warmup=1000 block: 2.315
+data/gpt2-medium/layer12.ffnw T=16 warmup=1000 block_thp: 2.478
+data/gpt2-medium/layer12.ffnw T=16 warmup=1000 interleave: 2.047
+data/gpt2-medium/layer12.ffnw T=16 warmup=1000 main: 2.101
+
+Findings and caveats (ARC rome, node c25, job 355428; decisions D-65, D-66)
+  1. The flush mode matters in the real kernel: write-touch eviction is 2.0-2.5x slower than read-only
+     eviction for every placement (block 0.407 vs 0.176 ms, interleave 0.292 vs 0.143 ms at warm-up 1000).
+     This is far more than the 0.04 ms of write-back inferred from the bare-read probe of step 15.
+  2. Warm-up 3 and 1000 give the same cold times within 9%, so the cold numbers are not a start-up effect.
+  3. Caveat: the eviction buffer here is the original allocation (zeroed by the main thread, inherits the
+     numactl policy), so the block-vs-interleave ordering in this table is confounded with where the eviction
+     buffer lives. Step 18 separates the two; use it, not this table, for weight-placement conclusions.

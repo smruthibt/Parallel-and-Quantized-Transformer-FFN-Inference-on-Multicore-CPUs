@@ -1,0 +1,43 @@
+# ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --kernel=neon_dot --tokens=1,8,32,64,128,256 --threads=1,8 --reps=80 --warmup=10 --stages --label=r1 --csv=results/16_arm_selection-m2-validated/arm_selection.csv
+# cpu            : Apple M2 Pro
+# cores          : 12 physical, 12 logical
+# core types     : 8 performance + 4 efficiency
+# caches (P-core): L1d 128 KiB, L2 16384 KiB (shared per cluster), line 128 B
+# compiler       : c++ (Apple LLVM 21.0.0 (clang-2100.1.1.101))
+# flags          : -O3 -march=native -std=c++17 -ffp-contract=fast -g -Wall -Wextra -Xpreprocessor -fopenmp -I/opt/homebrew/opt/libomp/include -DHAVE_OPENBLAS -I/opt/homebrew/opt/openblas/include -Iinclude -I/tmp/ffn-project-audit-build
+# simd (compiled): neon dotprod i8mm 
+# int8 kernel    : auto -> neon_i8mm; x86 flavor: unavailable
+# midterm fp32   : neon 4x16 (port of the midterm AVX2 kernel)
+# openmp         : 202011, procs 12, max threads 12, schedule(runtime)=static
+# env            : OMP_NUM_THREADS=(unset) OMP_PROC_BIND=(unset) OMP_PLACES=(unset) OMP_SCHEDULE=(unset)
+# blas           : OpenBLAS 0.3.29 DYNAMIC_ARCH NO_AFFINITY USE_OPENMP neoversen1 MAX_THREADS=56
+# data           : data/gpt2-medium/layer12.ffnw (d_model=1024 d_ff=4096), activations: data/gpt2-medium/layer12.ffna (256 tokens)
+# config         : w:per_channel a:sym/per_tensor kernel=neon_dot fuse=1 decomp=auto place=main midterm_tile=64 reps=80 warmup=10 flush=0MB flush_mode=write par_threshold=8192
+
+variant        kernel        M  thr  median_ms       p10       p90    cv%      tok/s    GOP/s  x_sfp32  relL2_fp32 relL2_torch
+opt_int8       neon_dot      1    1     0.1994    0.1975    0.2165    9.2       5015     84.1      nan   5.409e-01   5.409e-01
+                       stages(ms): quant_x=0.0004 gemm1=0.1072 quant_h=0.0011 gemm2=0.0895
+opt_int8       neon_dot      1    8     0.1029    0.0966    0.1091    6.8       9721    163.1      nan   5.409e-01   5.409e-01
+                       stages(ms): quant_x=0.0009 gemm1=0.0518 quant_h=0.0019 gemm2=0.0491
+opt_int8       neon_dot      8    1     0.4434    0.4223    0.4973    6.4      18043    302.7      nan   1.616e-01   1.616e-01
+                       stages(ms): quant_x=0.0022 gemm1=0.2513 quant_h=0.0082 gemm2=0.1765
+opt_int8       neon_dot      8    8     0.3745    0.3489    0.3987    5.5      21363    358.4      nan   1.616e-01   1.616e-01
+                       stages(ms): quant_x=0.0967 gemm1=0.0972 quant_h=0.0970 gemm2=0.0812
+opt_int8       neon_dot     32    1     1.8366    1.7554    1.9302    3.8      17424    292.3      nan   1.482e-01   1.482e-01
+                       stages(ms): quant_x=0.0087 gemm1=1.0003 quant_h=0.0332 gemm2=0.7886
+opt_int8       neon_dot     32    8     0.7099    0.6826    0.7407    3.5      45074    756.2      nan   1.482e-01   1.482e-01
+                       stages(ms): quant_x=0.0988 gemm1=0.2798 quant_h=0.1039 gemm2=0.2234
+opt_int8       neon_dot     64    1     3.7197    3.5828    3.9722   27.8      17206    288.7      nan   1.484e-01   1.484e-01
+                       stages(ms): quant_x=0.0176 gemm1=2.0465 quant_h=0.0663 gemm2=1.5997
+opt_int8       neon_dot     64    8     1.0631    1.0323    1.1212    3.3      60200   1010.0      nan   1.484e-01   1.484e-01
+                       stages(ms): quant_x=0.0995 gemm1=0.4845 quant_h=0.1091 gemm2=0.3607
+opt_int8       neon_dot    128    1     7.1035    7.0407    7.2800    4.8      18019    302.3      nan   1.566e-01   1.566e-01
+                       stages(ms): quant_x=0.0325 gemm1=3.9071 quant_h=0.1267 gemm2=3.0301
+opt_int8       neon_dot    128    8     1.2249    1.1784    1.5358   12.7     104497   1753.2      nan   1.566e-01   1.566e-01
+                       stages(ms): quant_x=0.0931 gemm1=0.5696 quant_h=0.1092 gemm2=0.4528
+opt_int8       neon_dot    256    1    14.4664   14.3324   14.7651   11.2      17696    296.9      nan   1.690e-01   1.690e-01
+                       stages(ms): quant_x=0.0657 gemm1=8.0579 quant_h=0.2570 gemm2=6.0736
+opt_int8       neon_dot    256    8     2.2886    2.2385    2.8867   13.1     111861   1876.7      nan   1.690e-01   1.690e-01
+                       stages(ms): quant_x=0.1026 gemm1=1.1262 quant_h=0.1343 gemm2=0.8987
+
+# peak RSS (whole process): 56.8 MiB

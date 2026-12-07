@@ -1,0 +1,146 @@
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=3 --decomp=tiles --place=main --flush=256 --flush-mode=write --stages --page-report --label=main_r1 --csv=results/17_cold_followup-turin/cold_followup.csv
+  -> exit 0  [logs/main_write_w3_r1.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=3 --decomp=tiles --place=block --flush=256 --flush-mode=write --stages --page-report --label=block_r1 --csv=results/17_cold_followup-turin/cold_followup.csv
+  -> exit 0  [logs/block_write_w3_r1.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=3 --decomp=tiles --place=block_thp --flush=256 --flush-mode=write --stages --page-report --label=block_thp_r1 --csv=results/17_cold_followup-turin/cold_followup.csv
+  -> exit 0  [logs/block_thp_write_w3_r1.*.log]
+$ numactl --interleave=all build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=3 --decomp=tiles --place=main --flush=256 --flush-mode=write --stages --page-report --label=interleave_r1 --csv=results/17_cold_followup-turin/cold_followup.csv
+  -> exit 0  [logs/interleave_write_w3_r1.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=main --flush=256 --flush-mode=write --stages --page-report --label=main_r1 --csv=results/17_cold_followup-turin/cold_followup.csv
+  -> exit 0  [logs/main_write_w1000_r1.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=block --flush=256 --flush-mode=write --stages --page-report --label=block_r1 --csv=results/17_cold_followup-turin/cold_followup.csv
+  -> exit 0  [logs/block_write_w1000_r1.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=block_thp --flush=256 --flush-mode=write --stages --page-report --label=block_thp_r1 --csv=results/17_cold_followup-turin/cold_followup.csv
+  -> exit 0  [logs/block_thp_write_w1000_r1.*.log]
+$ numactl --interleave=all build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=main --flush=256 --flush-mode=write --stages --page-report --label=interleave_r1 --csv=results/17_cold_followup-turin/cold_followup.csv
+  -> exit 0  [logs/interleave_write_w1000_r1.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=3 --decomp=tiles --place=main --flush=256 --flush-mode=read --stages --page-report --label=main_r1 --csv=results/17_cold_followup-turin/cold_followup.csv
+  -> exit 0  [logs/main_read_w3_r1.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=3 --decomp=tiles --place=block --flush=256 --flush-mode=read --stages --page-report --label=block_r1 --csv=results/17_cold_followup-turin/cold_followup.csv
+  -> exit 0  [logs/block_read_w3_r1.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=3 --decomp=tiles --place=block_thp --flush=256 --flush-mode=read --stages --page-report --label=block_thp_r1 --csv=results/17_cold_followup-turin/cold_followup.csv
+  -> exit 0  [logs/block_thp_read_w3_r1.*.log]
+$ numactl --interleave=all build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=3 --decomp=tiles --place=main --flush=256 --flush-mode=read --stages --page-report --label=interleave_r1 --csv=results/17_cold_followup-turin/cold_followup.csv
+  -> exit 0  [logs/interleave_read_w3_r1.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=main --flush=256 --flush-mode=read --stages --page-report --label=main_r1 --csv=results/17_cold_followup-turin/cold_followup.csv
+  -> exit 0  [logs/main_read_w1000_r1.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=block --flush=256 --flush-mode=read --stages --page-report --label=block_r1 --csv=results/17_cold_followup-turin/cold_followup.csv
+  -> exit 0  [logs/block_read_w1000_r1.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=block_thp --flush=256 --flush-mode=read --stages --page-report --label=block_thp_r1 --csv=results/17_cold_followup-turin/cold_followup.csv
+  -> exit 0  [logs/block_thp_read_w1000_r1.*.log]
+$ numactl --interleave=all build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=main --flush=256 --flush-mode=read --stages --page-report --label=interleave_r1 --csv=results/17_cold_followup-turin/cold_followup.csv
+  -> exit 0  [logs/interleave_read_w1000_r1.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=3 --decomp=tiles --place=main --flush=0 --flush-mode=write --stages --page-report --label=main_r1 --csv=results/17_cold_followup-turin/cold_followup.csv
+  -> exit 0  [logs/main_none_w3_r1.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=3 --decomp=tiles --place=block --flush=0 --flush-mode=write --stages --page-report --label=block_r1 --csv=results/17_cold_followup-turin/cold_followup.csv
+  -> exit 0  [logs/block_none_w3_r1.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=3 --decomp=tiles --place=block_thp --flush=0 --flush-mode=write --stages --page-report --label=block_thp_r1 --csv=results/17_cold_followup-turin/cold_followup.csv
+  -> exit 0  [logs/block_thp_none_w3_r1.*.log]
+$ numactl --interleave=all build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=3 --decomp=tiles --place=main --flush=0 --flush-mode=write --stages --page-report --label=interleave_r1 --csv=results/17_cold_followup-turin/cold_followup.csv
+  -> exit 0  [logs/interleave_none_w3_r1.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=main --flush=0 --flush-mode=write --stages --page-report --label=main_r1 --csv=results/17_cold_followup-turin/cold_followup.csv
+  -> exit 0  [logs/main_none_w1000_r1.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=block --flush=0 --flush-mode=write --stages --page-report --label=block_r1 --csv=results/17_cold_followup-turin/cold_followup.csv
+  -> exit 0  [logs/block_none_w1000_r1.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=block_thp --flush=0 --flush-mode=write --stages --page-report --label=block_thp_r1 --csv=results/17_cold_followup-turin/cold_followup.csv
+  -> exit 0  [logs/block_thp_none_w1000_r1.*.log]
+$ numactl --interleave=all build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=main --flush=0 --flush-mode=write --stages --page-report --label=interleave_r1 --csv=results/17_cold_followup-turin/cold_followup.csv
+  -> exit 0  [logs/interleave_none_w1000_r1.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=3 --decomp=tiles --place=main --flush=0 --flush-mode=write --stages --page-report --label=main_r2 --csv=results/17_cold_followup-turin/cold_followup.csv
+  -> exit 0  [logs/main_none_w3_r2.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=3 --decomp=tiles --place=block --flush=0 --flush-mode=write --stages --page-report --label=block_r2 --csv=results/17_cold_followup-turin/cold_followup.csv
+  -> exit 0  [logs/block_none_w3_r2.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=3 --decomp=tiles --place=block_thp --flush=0 --flush-mode=write --stages --page-report --label=block_thp_r2 --csv=results/17_cold_followup-turin/cold_followup.csv
+  -> exit 0  [logs/block_thp_none_w3_r2.*.log]
+$ numactl --interleave=all build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=3 --decomp=tiles --place=main --flush=0 --flush-mode=write --stages --page-report --label=interleave_r2 --csv=results/17_cold_followup-turin/cold_followup.csv
+  -> exit 0  [logs/interleave_none_w3_r2.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=main --flush=0 --flush-mode=write --stages --page-report --label=main_r2 --csv=results/17_cold_followup-turin/cold_followup.csv
+  -> exit 0  [logs/main_none_w1000_r2.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=block --flush=0 --flush-mode=write --stages --page-report --label=block_r2 --csv=results/17_cold_followup-turin/cold_followup.csv
+  -> exit 0  [logs/block_none_w1000_r2.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=block_thp --flush=0 --flush-mode=write --stages --page-report --label=block_thp_r2 --csv=results/17_cold_followup-turin/cold_followup.csv
+  -> exit 0  [logs/block_thp_none_w1000_r2.*.log]
+$ numactl --interleave=all build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=main --flush=0 --flush-mode=write --stages --page-report --label=interleave_r2 --csv=results/17_cold_followup-turin/cold_followup.csv
+  -> exit 0  [logs/interleave_none_w1000_r2.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=3 --decomp=tiles --place=main --flush=256 --flush-mode=read --stages --page-report --label=main_r2 --csv=results/17_cold_followup-turin/cold_followup.csv
+  -> exit 0  [logs/main_read_w3_r2.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=3 --decomp=tiles --place=block --flush=256 --flush-mode=read --stages --page-report --label=block_r2 --csv=results/17_cold_followup-turin/cold_followup.csv
+  -> exit 0  [logs/block_read_w3_r2.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=3 --decomp=tiles --place=block_thp --flush=256 --flush-mode=read --stages --page-report --label=block_thp_r2 --csv=results/17_cold_followup-turin/cold_followup.csv
+  -> exit 0  [logs/block_thp_read_w3_r2.*.log]
+$ numactl --interleave=all build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=3 --decomp=tiles --place=main --flush=256 --flush-mode=read --stages --page-report --label=interleave_r2 --csv=results/17_cold_followup-turin/cold_followup.csv
+  -> exit 0  [logs/interleave_read_w3_r2.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=main --flush=256 --flush-mode=read --stages --page-report --label=main_r2 --csv=results/17_cold_followup-turin/cold_followup.csv
+  -> exit 0  [logs/main_read_w1000_r2.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=block --flush=256 --flush-mode=read --stages --page-report --label=block_r2 --csv=results/17_cold_followup-turin/cold_followup.csv
+  -> exit 0  [logs/block_read_w1000_r2.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=block_thp --flush=256 --flush-mode=read --stages --page-report --label=block_thp_r2 --csv=results/17_cold_followup-turin/cold_followup.csv
+  -> exit 0  [logs/block_thp_read_w1000_r2.*.log]
+$ numactl --interleave=all build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=main --flush=256 --flush-mode=read --stages --page-report --label=interleave_r2 --csv=results/17_cold_followup-turin/cold_followup.csv
+  -> exit 0  [logs/interleave_read_w1000_r2.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=3 --decomp=tiles --place=main --flush=256 --flush-mode=write --stages --page-report --label=main_r2 --csv=results/17_cold_followup-turin/cold_followup.csv
+  -> exit 0  [logs/main_write_w3_r2.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=3 --decomp=tiles --place=block --flush=256 --flush-mode=write --stages --page-report --label=block_r2 --csv=results/17_cold_followup-turin/cold_followup.csv
+  -> exit 0  [logs/block_write_w3_r2.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=3 --decomp=tiles --place=block_thp --flush=256 --flush-mode=write --stages --page-report --label=block_thp_r2 --csv=results/17_cold_followup-turin/cold_followup.csv
+  -> exit 0  [logs/block_thp_write_w3_r2.*.log]
+$ numactl --interleave=all build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=3 --decomp=tiles --place=main --flush=256 --flush-mode=write --stages --page-report --label=interleave_r2 --csv=results/17_cold_followup-turin/cold_followup.csv
+  -> exit 0  [logs/interleave_write_w3_r2.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=main --flush=256 --flush-mode=write --stages --page-report --label=main_r2 --csv=results/17_cold_followup-turin/cold_followup.csv
+  -> exit 0  [logs/main_write_w1000_r2.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=block --flush=256 --flush-mode=write --stages --page-report --label=block_r2 --csv=results/17_cold_followup-turin/cold_followup.csv
+  -> exit 0  [logs/block_write_w1000_r2.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=block_thp --flush=256 --flush-mode=write --stages --page-report --label=block_thp_r2 --csv=results/17_cold_followup-turin/cold_followup.csv
+  -> exit 0  [logs/block_thp_write_w1000_r2.*.log]
+$ numactl --interleave=all build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=main --flush=256 --flush-mode=write --stages --page-report --label=interleave_r2 --csv=results/17_cold_followup-turin/cold_followup.csv
+  -> exit 0  [logs/interleave_write_w1000_r2.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=3 --decomp=tiles --place=main --flush=256 --flush-mode=write --stages --page-report --label=main_r3 --csv=results/17_cold_followup-turin/cold_followup.csv
+  -> exit 0  [logs/main_write_w3_r3.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=3 --decomp=tiles --place=block --flush=256 --flush-mode=write --stages --page-report --label=block_r3 --csv=results/17_cold_followup-turin/cold_followup.csv
+  -> exit 0  [logs/block_write_w3_r3.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=3 --decomp=tiles --place=block_thp --flush=256 --flush-mode=write --stages --page-report --label=block_thp_r3 --csv=results/17_cold_followup-turin/cold_followup.csv
+  -> exit 0  [logs/block_thp_write_w3_r3.*.log]
+$ numactl --interleave=all build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=3 --decomp=tiles --place=main --flush=256 --flush-mode=write --stages --page-report --label=interleave_r3 --csv=results/17_cold_followup-turin/cold_followup.csv
+  -> exit 0  [logs/interleave_write_w3_r3.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=main --flush=256 --flush-mode=write --stages --page-report --label=main_r3 --csv=results/17_cold_followup-turin/cold_followup.csv
+  -> exit 0  [logs/main_write_w1000_r3.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=block --flush=256 --flush-mode=write --stages --page-report --label=block_r3 --csv=results/17_cold_followup-turin/cold_followup.csv
+  -> exit 0  [logs/block_write_w1000_r3.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=block_thp --flush=256 --flush-mode=write --stages --page-report --label=block_thp_r3 --csv=results/17_cold_followup-turin/cold_followup.csv
+  -> exit 0  [logs/block_thp_write_w1000_r3.*.log]
+$ numactl --interleave=all build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=main --flush=256 --flush-mode=write --stages --page-report --label=interleave_r3 --csv=results/17_cold_followup-turin/cold_followup.csv
+  -> exit 0  [logs/interleave_write_w1000_r3.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=3 --decomp=tiles --place=main --flush=256 --flush-mode=read --stages --page-report --label=main_r3 --csv=results/17_cold_followup-turin/cold_followup.csv
+  -> exit 0  [logs/main_read_w3_r3.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=3 --decomp=tiles --place=block --flush=256 --flush-mode=read --stages --page-report --label=block_r3 --csv=results/17_cold_followup-turin/cold_followup.csv
+  -> exit 0  [logs/block_read_w3_r3.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=3 --decomp=tiles --place=block_thp --flush=256 --flush-mode=read --stages --page-report --label=block_thp_r3 --csv=results/17_cold_followup-turin/cold_followup.csv
+  -> exit 0  [logs/block_thp_read_w3_r3.*.log]
+$ numactl --interleave=all build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=3 --decomp=tiles --place=main --flush=256 --flush-mode=read --stages --page-report --label=interleave_r3 --csv=results/17_cold_followup-turin/cold_followup.csv
+  -> exit 0  [logs/interleave_read_w3_r3.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=main --flush=256 --flush-mode=read --stages --page-report --label=main_r3 --csv=results/17_cold_followup-turin/cold_followup.csv
+  -> exit 0  [logs/main_read_w1000_r3.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=block --flush=256 --flush-mode=read --stages --page-report --label=block_r3 --csv=results/17_cold_followup-turin/cold_followup.csv
+  -> exit 0  [logs/block_read_w1000_r3.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=block_thp --flush=256 --flush-mode=read --stages --page-report --label=block_thp_r3 --csv=results/17_cold_followup-turin/cold_followup.csv
+  -> exit 0  [logs/block_thp_read_w1000_r3.*.log]
+$ numactl --interleave=all build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=main --flush=256 --flush-mode=read --stages --page-report --label=interleave_r3 --csv=results/17_cold_followup-turin/cold_followup.csv
+  -> exit 0  [logs/interleave_read_w1000_r3.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=3 --decomp=tiles --place=main --flush=0 --flush-mode=write --stages --page-report --label=main_r3 --csv=results/17_cold_followup-turin/cold_followup.csv
+  -> exit 0  [logs/main_none_w3_r3.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=3 --decomp=tiles --place=block --flush=0 --flush-mode=write --stages --page-report --label=block_r3 --csv=results/17_cold_followup-turin/cold_followup.csv
+  -> exit 0  [logs/block_none_w3_r3.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=3 --decomp=tiles --place=block_thp --flush=0 --flush-mode=write --stages --page-report --label=block_thp_r3 --csv=results/17_cold_followup-turin/cold_followup.csv
+  -> exit 0  [logs/block_thp_none_w3_r3.*.log]
+$ numactl --interleave=all build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=3 --decomp=tiles --place=main --flush=0 --flush-mode=write --stages --page-report --label=interleave_r3 --csv=results/17_cold_followup-turin/cold_followup.csv
+  -> exit 0  [logs/interleave_none_w3_r3.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=main --flush=0 --flush-mode=write --stages --page-report --label=main_r3 --csv=results/17_cold_followup-turin/cold_followup.csv
+  -> exit 0  [logs/main_none_w1000_r3.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=block --flush=0 --flush-mode=write --stages --page-report --label=block_r3 --csv=results/17_cold_followup-turin/cold_followup.csv
+  -> exit 0  [logs/block_none_w1000_r3.*.log]
+$ build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=block_thp --flush=0 --flush-mode=write --stages --page-report --label=block_thp_r3 --csv=results/17_cold_followup-turin/cold_followup.csv
+  -> exit 0  [logs/block_thp_none_w1000_r3.*.log]
+$ numactl --interleave=all build-turin/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=main --flush=0 --flush-mode=write --stages --page-report --label=interleave_r3 --csv=results/17_cold_followup-turin/cold_followup.csv
+  -> exit 0  [logs/interleave_none_w1000_r3.*.log]
+$ python3 scripts/cold_followup_table.py results/17_cold_followup-turin/cold_followup.csv --repeats=3
+  -> exit 0  [logs/table.*.log]

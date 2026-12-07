@@ -1,0 +1,12 @@
+$ make clean BUILD=build-turin
+  -> exit 0  [logs/clean.*.log]
+$ make -j8 BUILD=build-turin
+  -> exit 0  [logs/build.*.log]
+$ build-turin/ffn_test
+  -> exit 0  [logs/test.*.log]
+$ make clean BUILD=build-turin-novnni ARCH=-march=native\ -mno-avx512vnni\ -mno-avxvnni
+  -> exit 0  [logs/clean_novnni.*.log]
+$ make -j8 BUILD=build-turin-novnni ARCH=-march=native\ -mno-avx512vnni\ -mno-avxvnni
+  -> exit 0  [logs/build_novnni.*.log]
+$ build-turin-novnni/ffn_test
+  -> exit 0  [logs/test_novnni.*.log]

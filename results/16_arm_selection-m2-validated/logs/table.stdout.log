@@ -1,0 +1,29 @@
+Paired SMMLA / SDOT latency ratios: >1 favors SDOT. Each sample is a separate process median.
+macOS does not pin threads. Load is recorded; these measurements do not establish ARM-server behavior.
+weights                                 M thr   n    SDOT ms   SMMLA ms   ratio     min     max
+data/gpt2-medium/layer12.ffnw           1   1   5   0.206708   0.257146   1.244   1.171   1.311
+data/gpt2-medium/layer12.ffnw           1   8   5   0.103688   0.112104   1.077   0.963   1.105
+data/gpt2-medium/layer12.ffnw           8   1   5   0.449250   0.585020   1.307   1.232   1.348
+data/gpt2-medium/layer12.ffnw           8   8   5   0.371667   0.385375   1.045   0.839   1.095
+data/gpt2-medium/layer12.ffnw          32   1   5   1.830021   2.301229   1.259   1.233   1.272
+data/gpt2-medium/layer12.ffnw          32   8   5   0.709938   0.770271   1.077   1.021   1.090
+data/gpt2-medium/layer12.ffnw          64   1   5   3.697520   4.596083   1.243   1.215   1.262
+data/gpt2-medium/layer12.ffnw          64   8   5   1.062854   0.875209   0.823   0.785   1.118
+data/gpt2-medium/layer12.ffnw         128   1   5   7.207167   8.971459   1.240   1.234   1.274
+data/gpt2-medium/layer12.ffnw         128   8   5   1.231875   1.461854   1.193   1.176   1.613
+data/gpt2-medium/layer12.ffnw         256   1   5  14.478646  17.785625   1.228   1.209   1.230
+data/gpt2-medium/layer12.ffnw         256   8   5   2.301104   2.709709   1.171   1.113   1.263
+data/gpt2/layer6.ffnw                   1   1   5   0.121021   0.149042   1.231   1.224   1.264
+data/gpt2/layer6.ffnw                   1   8   5   0.086646   0.090771   1.055   1.040   1.062
+data/gpt2/layer6.ffnw                   8   1   5   0.264708   0.321937   1.237   1.187   1.240
+data/gpt2/layer6.ffnw                   8   8   5   0.197396   0.204270   1.023   0.982   1.055
+data/gpt2/layer6.ffnw                  32   1   5   1.048709   1.321604   1.261   1.239   1.291
+data/gpt2/layer6.ffnw                  32   8   5   0.530146   0.564354   1.067   1.030   1.279
+data/gpt2/layer6.ffnw                  64   1   5   2.191500   2.666438   1.216   1.209   1.236
+data/gpt2/layer6.ffnw                  64   8   5   0.755646   0.839937   1.117   1.104   1.120
+data/gpt2/layer6.ffnw                 128   1   5   4.400709   5.339271   1.212   1.200   1.231
+data/gpt2/layer6.ffnw                 128   8   5   0.831646   0.949667   1.147   0.790   1.617
+data/gpt2/layer6.ffnw                 256   1   5   8.675833  10.361396   1.199   1.189   1.215
+data/gpt2/layer6.ffnw                 256   8   5   1.415958   1.641854   1.163   1.054   1.177
+T=1: geometric mean of cell median ratios 1.239; SDOT faster in 12/12 cells
+T=8: geometric mean of cell median ratios 1.075; SDOT faster in 11/12 cells

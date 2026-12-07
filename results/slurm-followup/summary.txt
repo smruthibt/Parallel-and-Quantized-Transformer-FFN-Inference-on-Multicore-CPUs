@@ -1,0 +1,16 @@
+Follow-up jobs, 2026-11-30 (America/New_York)
+Remote checkout: ~/Parallel_Project_followup_20261130; model data reused from ~/Parallel_Project/data.
+Report and figures were not uploaded or edited.
+
+355426 / 355427: initial Rome/Turin builds stopped; old remote source copy lacked current NUMA source files. No timing experiment ran.
+355428 (Rome c25) / 355429 (Turin c1): completed build/tests and step 17.
+355434 / 355435: completed preliminary step 18 (main/local buffers). Superseded by the matched-page control; local results retained in .old-20261130-before-page-control folders.
+355442 (Rome c25) / 355443 (Turin c4): completed final step 18 (main/mapped/local), Linux CLI regression checks, and eight table/recording checks.
+Final runs: 84 timing rows per machine; all commands succeeded; numerical errors invariant across the controls.
+
+Local final evidence:
+  results/16_arm_selection-m2-validated/
+  results/17_cold_followup-{rome,turin}/
+  results/18_flush_placement-{rome,turin}/
+  results/00_build_and_tests-flush-placement-{rome,turin}/
+Interpretation and verification: decisions.md D-64 through D-66.

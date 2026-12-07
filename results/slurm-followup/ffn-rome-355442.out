@@ -1,0 +1,102 @@
+ARCH=-march=native -mno-avxvnni
+job 355442 on c25, partition rome, 16 CPUs usable (pid 3077900's current affinity list: 0-15)
+modules: autotools:prun/2.2:cuda:ohpc:gnu12/12.4.0:hwloc/2.7.2:ucx/1.15.0:libfabric/1.19.0:openmpi4/4.1.6:openblas/0.3.21
+steps: 00_build_and_tests 18_flush_placement
+=== 00_build_and_tests  start 2026-11-30 19:08:33
+note: previous results/00_build_and_tests-rome moved to results/00_build_and_tests-rome.old-20261130-190833
+recording into results/00_build_and_tests-rome
+  clean: exit 0
+  build: exit 0
+  test: exit 0
+=== 00_build_and_tests  end   2026-11-30 19:08:41
+=== 18_flush_placement  start 2026-11-30 19:08:41
+note: previous results/18_flush_placement-rome moved to results/18_flush_placement-rome.old-20261130-190841
+recording into results/18_flush_placement-rome
+  main_write_fpmain_w1000_r1: exit 0
+  block_write_fpmain_w1000_r1: exit 0
+  block_thp_write_fpmain_w1000_r1: exit 0
+  interleave_write_fpmain_w1000_r1: exit 0
+  main_write_fpmapped_w1000_r1: exit 0
+  block_write_fpmapped_w1000_r1: exit 0
+  block_thp_write_fpmapped_w1000_r1: exit 0
+  interleave_write_fpmapped_w1000_r1: exit 0
+  main_write_fplocal_w1000_r1: exit 0
+  block_write_fplocal_w1000_r1: exit 0
+  block_thp_write_fplocal_w1000_r1: exit 0
+  interleave_write_fplocal_w1000_r1: exit 0
+  main_read_fpmain_w1000_r1: exit 0
+  block_read_fpmain_w1000_r1: exit 0
+  block_thp_read_fpmain_w1000_r1: exit 0
+  interleave_read_fpmain_w1000_r1: exit 0
+  main_read_fpmapped_w1000_r1: exit 0
+  block_read_fpmapped_w1000_r1: exit 0
+  block_thp_read_fpmapped_w1000_r1: exit 0
+  interleave_read_fpmapped_w1000_r1: exit 0
+  main_read_fplocal_w1000_r1: exit 0
+  block_read_fplocal_w1000_r1: exit 0
+  block_thp_read_fplocal_w1000_r1: exit 0
+  interleave_read_fplocal_w1000_r1: exit 0
+  main_none_fpmain_w1000_r1: exit 0
+  block_none_fpmain_w1000_r1: exit 0
+  block_thp_none_fpmain_w1000_r1: exit 0
+  interleave_none_fpmain_w1000_r1: exit 0
+  main_none_fpmain_w1000_r2: exit 0
+  block_none_fpmain_w1000_r2: exit 0
+  block_thp_none_fpmain_w1000_r2: exit 0
+  interleave_none_fpmain_w1000_r2: exit 0
+  main_read_fpmain_w1000_r2: exit 0
+  block_read_fpmain_w1000_r2: exit 0
+  block_thp_read_fpmain_w1000_r2: exit 0
+  interleave_read_fpmain_w1000_r2: exit 0
+  main_read_fpmapped_w1000_r2: exit 0
+  block_read_fpmapped_w1000_r2: exit 0
+  block_thp_read_fpmapped_w1000_r2: exit 0
+  interleave_read_fpmapped_w1000_r2: exit 0
+  main_read_fplocal_w1000_r2: exit 0
+  block_read_fplocal_w1000_r2: exit 0
+  block_thp_read_fplocal_w1000_r2: exit 0
+  interleave_read_fplocal_w1000_r2: exit 0
+  main_write_fpmain_w1000_r2: exit 0
+  block_write_fpmain_w1000_r2: exit 0
+  block_thp_write_fpmain_w1000_r2: exit 0
+  interleave_write_fpmain_w1000_r2: exit 0
+  main_write_fpmapped_w1000_r2: exit 0
+  block_write_fpmapped_w1000_r2: exit 0
+  block_thp_write_fpmapped_w1000_r2: exit 0
+  interleave_write_fpmapped_w1000_r2: exit 0
+  main_write_fplocal_w1000_r2: exit 0
+  block_write_fplocal_w1000_r2: exit 0
+  block_thp_write_fplocal_w1000_r2: exit 0
+  interleave_write_fplocal_w1000_r2: exit 0
+  main_write_fpmain_w1000_r3: exit 0
+  block_write_fpmain_w1000_r3: exit 0
+  block_thp_write_fpmain_w1000_r3: exit 0
+  interleave_write_fpmain_w1000_r3: exit 0
+  main_write_fpmapped_w1000_r3: exit 0
+  block_write_fpmapped_w1000_r3: exit 0
+  block_thp_write_fpmapped_w1000_r3: exit 0
+  interleave_write_fpmapped_w1000_r3: exit 0
+  main_write_fplocal_w1000_r3: exit 0
+  block_write_fplocal_w1000_r3: exit 0
+  block_thp_write_fplocal_w1000_r3: exit 0
+  interleave_write_fplocal_w1000_r3: exit 0
+  main_read_fpmain_w1000_r3: exit 0
+  block_read_fpmain_w1000_r3: exit 0
+  block_thp_read_fpmain_w1000_r3: exit 0
+  interleave_read_fpmain_w1000_r3: exit 0
+  main_read_fpmapped_w1000_r3: exit 0
+  block_read_fpmapped_w1000_r3: exit 0
+  block_thp_read_fpmapped_w1000_r3: exit 0
+  interleave_read_fpmapped_w1000_r3: exit 0
+  main_read_fplocal_w1000_r3: exit 0
+  block_read_fplocal_w1000_r3: exit 0
+  block_thp_read_fplocal_w1000_r3: exit 0
+  interleave_read_fplocal_w1000_r3: exit 0
+  main_none_fpmain_w1000_r3: exit 0
+  block_none_fpmain_w1000_r3: exit 0
+  block_thp_none_fpmain_w1000_r3: exit 0
+  interleave_none_fpmain_w1000_r3: exit 0
+  table: exit 0
+  cli_tests: exit 0
+  table_tests: exit 0
+=== 18_flush_placement  end   2026-11-30 19:10:00

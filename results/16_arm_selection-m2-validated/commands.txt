@@ -1,0 +1,42 @@
+$ /tmp/ffn-project-audit-build/ffn_bench --weights=data/gpt2/layer6.ffnw --variants=opt_int8 --kernel=neon_dot --tokens=1\,8\,32\,64\,128\,256 --threads=1\,8 --reps=80 --warmup=10 --stages --label=r1 --csv=results/16_arm_selection-m2-validated/arm_selection.csv
+  -> exit 0  [logs/gpt2_neon_dot_r1.*.log]
+$ /tmp/ffn-project-audit-build/ffn_bench --weights=data/gpt2/layer6.ffnw --variants=opt_int8 --kernel=neon_i8mm --tokens=1\,8\,32\,64\,128\,256 --threads=1\,8 --reps=80 --warmup=10 --stages --label=r1 --csv=results/16_arm_selection-m2-validated/arm_selection.csv
+  -> exit 0  [logs/gpt2_neon_i8mm_r1.*.log]
+$ /tmp/ffn-project-audit-build/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --kernel=neon_dot --tokens=1\,8\,32\,64\,128\,256 --threads=1\,8 --reps=80 --warmup=10 --stages --label=r1 --csv=results/16_arm_selection-m2-validated/arm_selection.csv
+  -> exit 0  [logs/gpt2-medium_neon_dot_r1.*.log]
+$ /tmp/ffn-project-audit-build/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --kernel=neon_i8mm --tokens=1\,8\,32\,64\,128\,256 --threads=1\,8 --reps=80 --warmup=10 --stages --label=r1 --csv=results/16_arm_selection-m2-validated/arm_selection.csv
+  -> exit 0  [logs/gpt2-medium_neon_i8mm_r1.*.log]
+$ /tmp/ffn-project-audit-build/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --kernel=neon_i8mm --tokens=1\,8\,32\,64\,128\,256 --threads=1\,8 --reps=80 --warmup=10 --stages --label=r2 --csv=results/16_arm_selection-m2-validated/arm_selection.csv
+  -> exit 0  [logs/gpt2-medium_neon_i8mm_r2.*.log]
+$ /tmp/ffn-project-audit-build/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --kernel=neon_dot --tokens=1\,8\,32\,64\,128\,256 --threads=1\,8 --reps=80 --warmup=10 --stages --label=r2 --csv=results/16_arm_selection-m2-validated/arm_selection.csv
+  -> exit 0  [logs/gpt2-medium_neon_dot_r2.*.log]
+$ /tmp/ffn-project-audit-build/ffn_bench --weights=data/gpt2/layer6.ffnw --variants=opt_int8 --kernel=neon_i8mm --tokens=1\,8\,32\,64\,128\,256 --threads=1\,8 --reps=80 --warmup=10 --stages --label=r2 --csv=results/16_arm_selection-m2-validated/arm_selection.csv
+  -> exit 0  [logs/gpt2_neon_i8mm_r2.*.log]
+$ /tmp/ffn-project-audit-build/ffn_bench --weights=data/gpt2/layer6.ffnw --variants=opt_int8 --kernel=neon_dot --tokens=1\,8\,32\,64\,128\,256 --threads=1\,8 --reps=80 --warmup=10 --stages --label=r2 --csv=results/16_arm_selection-m2-validated/arm_selection.csv
+  -> exit 0  [logs/gpt2_neon_dot_r2.*.log]
+$ /tmp/ffn-project-audit-build/ffn_bench --weights=data/gpt2/layer6.ffnw --variants=opt_int8 --kernel=neon_dot --tokens=1\,8\,32\,64\,128\,256 --threads=1\,8 --reps=80 --warmup=10 --stages --label=r3 --csv=results/16_arm_selection-m2-validated/arm_selection.csv
+  -> exit 0  [logs/gpt2_neon_dot_r3.*.log]
+$ /tmp/ffn-project-audit-build/ffn_bench --weights=data/gpt2/layer6.ffnw --variants=opt_int8 --kernel=neon_i8mm --tokens=1\,8\,32\,64\,128\,256 --threads=1\,8 --reps=80 --warmup=10 --stages --label=r3 --csv=results/16_arm_selection-m2-validated/arm_selection.csv
+  -> exit 0  [logs/gpt2_neon_i8mm_r3.*.log]
+$ /tmp/ffn-project-audit-build/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --kernel=neon_dot --tokens=1\,8\,32\,64\,128\,256 --threads=1\,8 --reps=80 --warmup=10 --stages --label=r3 --csv=results/16_arm_selection-m2-validated/arm_selection.csv
+  -> exit 0  [logs/gpt2-medium_neon_dot_r3.*.log]
+$ /tmp/ffn-project-audit-build/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --kernel=neon_i8mm --tokens=1\,8\,32\,64\,128\,256 --threads=1\,8 --reps=80 --warmup=10 --stages --label=r3 --csv=results/16_arm_selection-m2-validated/arm_selection.csv
+  -> exit 0  [logs/gpt2-medium_neon_i8mm_r3.*.log]
+$ /tmp/ffn-project-audit-build/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --kernel=neon_i8mm --tokens=1\,8\,32\,64\,128\,256 --threads=1\,8 --reps=80 --warmup=10 --stages --label=r4 --csv=results/16_arm_selection-m2-validated/arm_selection.csv
+  -> exit 0  [logs/gpt2-medium_neon_i8mm_r4.*.log]
+$ /tmp/ffn-project-audit-build/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --kernel=neon_dot --tokens=1\,8\,32\,64\,128\,256 --threads=1\,8 --reps=80 --warmup=10 --stages --label=r4 --csv=results/16_arm_selection-m2-validated/arm_selection.csv
+  -> exit 0  [logs/gpt2-medium_neon_dot_r4.*.log]
+$ /tmp/ffn-project-audit-build/ffn_bench --weights=data/gpt2/layer6.ffnw --variants=opt_int8 --kernel=neon_i8mm --tokens=1\,8\,32\,64\,128\,256 --threads=1\,8 --reps=80 --warmup=10 --stages --label=r4 --csv=results/16_arm_selection-m2-validated/arm_selection.csv
+  -> exit 0  [logs/gpt2_neon_i8mm_r4.*.log]
+$ /tmp/ffn-project-audit-build/ffn_bench --weights=data/gpt2/layer6.ffnw --variants=opt_int8 --kernel=neon_dot --tokens=1\,8\,32\,64\,128\,256 --threads=1\,8 --reps=80 --warmup=10 --stages --label=r4 --csv=results/16_arm_selection-m2-validated/arm_selection.csv
+  -> exit 0  [logs/gpt2_neon_dot_r4.*.log]
+$ /tmp/ffn-project-audit-build/ffn_bench --weights=data/gpt2/layer6.ffnw --variants=opt_int8 --kernel=neon_dot --tokens=1\,8\,32\,64\,128\,256 --threads=1\,8 --reps=80 --warmup=10 --stages --label=r5 --csv=results/16_arm_selection-m2-validated/arm_selection.csv
+  -> exit 0  [logs/gpt2_neon_dot_r5.*.log]
+$ /tmp/ffn-project-audit-build/ffn_bench --weights=data/gpt2/layer6.ffnw --variants=opt_int8 --kernel=neon_i8mm --tokens=1\,8\,32\,64\,128\,256 --threads=1\,8 --reps=80 --warmup=10 --stages --label=r5 --csv=results/16_arm_selection-m2-validated/arm_selection.csv
+  -> exit 0  [logs/gpt2_neon_i8mm_r5.*.log]
+$ /tmp/ffn-project-audit-build/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --kernel=neon_dot --tokens=1\,8\,32\,64\,128\,256 --threads=1\,8 --reps=80 --warmup=10 --stages --label=r5 --csv=results/16_arm_selection-m2-validated/arm_selection.csv
+  -> exit 0  [logs/gpt2-medium_neon_dot_r5.*.log]
+$ /tmp/ffn-project-audit-build/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --kernel=neon_i8mm --tokens=1\,8\,32\,64\,128\,256 --threads=1\,8 --reps=80 --warmup=10 --stages --label=r5 --csv=results/16_arm_selection-m2-validated/arm_selection.csv
+  -> exit 0  [logs/gpt2-medium_neon_i8mm_r5.*.log]
+$ python3 scripts/arm_selection_table.py results/16_arm_selection-m2-validated/arm_selection.csv --repeats=5
+  -> exit 0  [logs/table.*.log]

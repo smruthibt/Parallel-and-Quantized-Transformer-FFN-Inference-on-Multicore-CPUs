@@ -1,0 +1,6 @@
+$ make clean BUILD=build-rome
+  -> exit 0  [logs/clean.*.log]
+$ make -j8 BUILD=build-rome
+  -> exit 0  [logs/build.*.log]
+$ build-rome/ffn_test
+  -> exit 0  [logs/test.*.log]

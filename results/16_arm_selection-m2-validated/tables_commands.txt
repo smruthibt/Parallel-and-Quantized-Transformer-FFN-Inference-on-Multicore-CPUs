@@ -1,0 +1,1 @@
+$ python3 scripts/arm_selection_table.py results/16_arm_selection-m2-validated/arm_selection.csv > results/16_arm_selection-m2-validated/arm_selection_table.txt

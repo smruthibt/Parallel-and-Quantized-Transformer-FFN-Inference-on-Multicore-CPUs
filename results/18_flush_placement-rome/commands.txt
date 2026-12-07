@@ -1,0 +1,174 @@
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=main --flush=256 --flush-mode=write --flush-place=main --stages --page-report --label=main_r1 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/main_write_fpmain_w1000_r1.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=block --flush=256 --flush-mode=write --flush-place=main --stages --page-report --label=block_r1 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/block_write_fpmain_w1000_r1.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=block_thp --flush=256 --flush-mode=write --flush-place=main --stages --page-report --label=block_thp_r1 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/block_thp_write_fpmain_w1000_r1.*.log]
+$ numactl --interleave=all build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=main --flush=256 --flush-mode=write --flush-place=main --stages --page-report --label=interleave_r1 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/interleave_write_fpmain_w1000_r1.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=main --flush=256 --flush-mode=write --flush-place=mapped --stages --page-report --label=main_r1 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/main_write_fpmapped_w1000_r1.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=block --flush=256 --flush-mode=write --flush-place=mapped --stages --page-report --label=block_r1 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/block_write_fpmapped_w1000_r1.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=block_thp --flush=256 --flush-mode=write --flush-place=mapped --stages --page-report --label=block_thp_r1 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/block_thp_write_fpmapped_w1000_r1.*.log]
+$ numactl --interleave=all build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=main --flush=256 --flush-mode=write --flush-place=mapped --stages --page-report --label=interleave_r1 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/interleave_write_fpmapped_w1000_r1.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=main --flush=256 --flush-mode=write --flush-place=local --stages --page-report --label=main_r1 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/main_write_fplocal_w1000_r1.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=block --flush=256 --flush-mode=write --flush-place=local --stages --page-report --label=block_r1 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/block_write_fplocal_w1000_r1.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=block_thp --flush=256 --flush-mode=write --flush-place=local --stages --page-report --label=block_thp_r1 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/block_thp_write_fplocal_w1000_r1.*.log]
+$ numactl --interleave=all build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=main --flush=256 --flush-mode=write --flush-place=local --stages --page-report --label=interleave_r1 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/interleave_write_fplocal_w1000_r1.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=main --flush=256 --flush-mode=read --flush-place=main --stages --page-report --label=main_r1 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/main_read_fpmain_w1000_r1.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=block --flush=256 --flush-mode=read --flush-place=main --stages --page-report --label=block_r1 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/block_read_fpmain_w1000_r1.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=block_thp --flush=256 --flush-mode=read --flush-place=main --stages --page-report --label=block_thp_r1 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/block_thp_read_fpmain_w1000_r1.*.log]
+$ numactl --interleave=all build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=main --flush=256 --flush-mode=read --flush-place=main --stages --page-report --label=interleave_r1 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/interleave_read_fpmain_w1000_r1.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=main --flush=256 --flush-mode=read --flush-place=mapped --stages --page-report --label=main_r1 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/main_read_fpmapped_w1000_r1.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=block --flush=256 --flush-mode=read --flush-place=mapped --stages --page-report --label=block_r1 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/block_read_fpmapped_w1000_r1.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=block_thp --flush=256 --flush-mode=read --flush-place=mapped --stages --page-report --label=block_thp_r1 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/block_thp_read_fpmapped_w1000_r1.*.log]
+$ numactl --interleave=all build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=main --flush=256 --flush-mode=read --flush-place=mapped --stages --page-report --label=interleave_r1 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/interleave_read_fpmapped_w1000_r1.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=main --flush=256 --flush-mode=read --flush-place=local --stages --page-report --label=main_r1 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/main_read_fplocal_w1000_r1.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=block --flush=256 --flush-mode=read --flush-place=local --stages --page-report --label=block_r1 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/block_read_fplocal_w1000_r1.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=block_thp --flush=256 --flush-mode=read --flush-place=local --stages --page-report --label=block_thp_r1 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/block_thp_read_fplocal_w1000_r1.*.log]
+$ numactl --interleave=all build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=main --flush=256 --flush-mode=read --flush-place=local --stages --page-report --label=interleave_r1 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/interleave_read_fplocal_w1000_r1.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=main --flush=0 --flush-mode=write --flush-place=main --stages --page-report --label=main_r1 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/main_none_fpmain_w1000_r1.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=block --flush=0 --flush-mode=write --flush-place=main --stages --page-report --label=block_r1 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/block_none_fpmain_w1000_r1.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=block_thp --flush=0 --flush-mode=write --flush-place=main --stages --page-report --label=block_thp_r1 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/block_thp_none_fpmain_w1000_r1.*.log]
+$ numactl --interleave=all build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=main --flush=0 --flush-mode=write --flush-place=main --stages --page-report --label=interleave_r1 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/interleave_none_fpmain_w1000_r1.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=main --flush=0 --flush-mode=write --flush-place=main --stages --page-report --label=main_r2 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/main_none_fpmain_w1000_r2.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=block --flush=0 --flush-mode=write --flush-place=main --stages --page-report --label=block_r2 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/block_none_fpmain_w1000_r2.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=block_thp --flush=0 --flush-mode=write --flush-place=main --stages --page-report --label=block_thp_r2 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/block_thp_none_fpmain_w1000_r2.*.log]
+$ numactl --interleave=all build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=main --flush=0 --flush-mode=write --flush-place=main --stages --page-report --label=interleave_r2 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/interleave_none_fpmain_w1000_r2.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=main --flush=256 --flush-mode=read --flush-place=main --stages --page-report --label=main_r2 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/main_read_fpmain_w1000_r2.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=block --flush=256 --flush-mode=read --flush-place=main --stages --page-report --label=block_r2 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/block_read_fpmain_w1000_r2.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=block_thp --flush=256 --flush-mode=read --flush-place=main --stages --page-report --label=block_thp_r2 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/block_thp_read_fpmain_w1000_r2.*.log]
+$ numactl --interleave=all build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=main --flush=256 --flush-mode=read --flush-place=main --stages --page-report --label=interleave_r2 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/interleave_read_fpmain_w1000_r2.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=main --flush=256 --flush-mode=read --flush-place=mapped --stages --page-report --label=main_r2 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/main_read_fpmapped_w1000_r2.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=block --flush=256 --flush-mode=read --flush-place=mapped --stages --page-report --label=block_r2 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/block_read_fpmapped_w1000_r2.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=block_thp --flush=256 --flush-mode=read --flush-place=mapped --stages --page-report --label=block_thp_r2 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/block_thp_read_fpmapped_w1000_r2.*.log]
+$ numactl --interleave=all build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=main --flush=256 --flush-mode=read --flush-place=mapped --stages --page-report --label=interleave_r2 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/interleave_read_fpmapped_w1000_r2.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=main --flush=256 --flush-mode=read --flush-place=local --stages --page-report --label=main_r2 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/main_read_fplocal_w1000_r2.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=block --flush=256 --flush-mode=read --flush-place=local --stages --page-report --label=block_r2 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/block_read_fplocal_w1000_r2.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=block_thp --flush=256 --flush-mode=read --flush-place=local --stages --page-report --label=block_thp_r2 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/block_thp_read_fplocal_w1000_r2.*.log]
+$ numactl --interleave=all build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=main --flush=256 --flush-mode=read --flush-place=local --stages --page-report --label=interleave_r2 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/interleave_read_fplocal_w1000_r2.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=main --flush=256 --flush-mode=write --flush-place=main --stages --page-report --label=main_r2 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/main_write_fpmain_w1000_r2.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=block --flush=256 --flush-mode=write --flush-place=main --stages --page-report --label=block_r2 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/block_write_fpmain_w1000_r2.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=block_thp --flush=256 --flush-mode=write --flush-place=main --stages --page-report --label=block_thp_r2 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/block_thp_write_fpmain_w1000_r2.*.log]
+$ numactl --interleave=all build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=main --flush=256 --flush-mode=write --flush-place=main --stages --page-report --label=interleave_r2 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/interleave_write_fpmain_w1000_r2.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=main --flush=256 --flush-mode=write --flush-place=mapped --stages --page-report --label=main_r2 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/main_write_fpmapped_w1000_r2.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=block --flush=256 --flush-mode=write --flush-place=mapped --stages --page-report --label=block_r2 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/block_write_fpmapped_w1000_r2.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=block_thp --flush=256 --flush-mode=write --flush-place=mapped --stages --page-report --label=block_thp_r2 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/block_thp_write_fpmapped_w1000_r2.*.log]
+$ numactl --interleave=all build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=main --flush=256 --flush-mode=write --flush-place=mapped --stages --page-report --label=interleave_r2 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/interleave_write_fpmapped_w1000_r2.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=main --flush=256 --flush-mode=write --flush-place=local --stages --page-report --label=main_r2 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/main_write_fplocal_w1000_r2.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=block --flush=256 --flush-mode=write --flush-place=local --stages --page-report --label=block_r2 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/block_write_fplocal_w1000_r2.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=block_thp --flush=256 --flush-mode=write --flush-place=local --stages --page-report --label=block_thp_r2 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/block_thp_write_fplocal_w1000_r2.*.log]
+$ numactl --interleave=all build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=main --flush=256 --flush-mode=write --flush-place=local --stages --page-report --label=interleave_r2 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/interleave_write_fplocal_w1000_r2.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=main --flush=256 --flush-mode=write --flush-place=main --stages --page-report --label=main_r3 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/main_write_fpmain_w1000_r3.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=block --flush=256 --flush-mode=write --flush-place=main --stages --page-report --label=block_r3 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/block_write_fpmain_w1000_r3.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=block_thp --flush=256 --flush-mode=write --flush-place=main --stages --page-report --label=block_thp_r3 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/block_thp_write_fpmain_w1000_r3.*.log]
+$ numactl --interleave=all build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=main --flush=256 --flush-mode=write --flush-place=main --stages --page-report --label=interleave_r3 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/interleave_write_fpmain_w1000_r3.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=main --flush=256 --flush-mode=write --flush-place=mapped --stages --page-report --label=main_r3 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/main_write_fpmapped_w1000_r3.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=block --flush=256 --flush-mode=write --flush-place=mapped --stages --page-report --label=block_r3 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/block_write_fpmapped_w1000_r3.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=block_thp --flush=256 --flush-mode=write --flush-place=mapped --stages --page-report --label=block_thp_r3 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/block_thp_write_fpmapped_w1000_r3.*.log]
+$ numactl --interleave=all build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=main --flush=256 --flush-mode=write --flush-place=mapped --stages --page-report --label=interleave_r3 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/interleave_write_fpmapped_w1000_r3.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=main --flush=256 --flush-mode=write --flush-place=local --stages --page-report --label=main_r3 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/main_write_fplocal_w1000_r3.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=block --flush=256 --flush-mode=write --flush-place=local --stages --page-report --label=block_r3 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/block_write_fplocal_w1000_r3.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=block_thp --flush=256 --flush-mode=write --flush-place=local --stages --page-report --label=block_thp_r3 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/block_thp_write_fplocal_w1000_r3.*.log]
+$ numactl --interleave=all build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=main --flush=256 --flush-mode=write --flush-place=local --stages --page-report --label=interleave_r3 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/interleave_write_fplocal_w1000_r3.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=main --flush=256 --flush-mode=read --flush-place=main --stages --page-report --label=main_r3 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/main_read_fpmain_w1000_r3.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=block --flush=256 --flush-mode=read --flush-place=main --stages --page-report --label=block_r3 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/block_read_fpmain_w1000_r3.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=block_thp --flush=256 --flush-mode=read --flush-place=main --stages --page-report --label=block_thp_r3 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/block_thp_read_fpmain_w1000_r3.*.log]
+$ numactl --interleave=all build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=main --flush=256 --flush-mode=read --flush-place=main --stages --page-report --label=interleave_r3 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/interleave_read_fpmain_w1000_r3.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=main --flush=256 --flush-mode=read --flush-place=mapped --stages --page-report --label=main_r3 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/main_read_fpmapped_w1000_r3.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=block --flush=256 --flush-mode=read --flush-place=mapped --stages --page-report --label=block_r3 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/block_read_fpmapped_w1000_r3.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=block_thp --flush=256 --flush-mode=read --flush-place=mapped --stages --page-report --label=block_thp_r3 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/block_thp_read_fpmapped_w1000_r3.*.log]
+$ numactl --interleave=all build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=main --flush=256 --flush-mode=read --flush-place=mapped --stages --page-report --label=interleave_r3 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/interleave_read_fpmapped_w1000_r3.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=main --flush=256 --flush-mode=read --flush-place=local --stages --page-report --label=main_r3 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/main_read_fplocal_w1000_r3.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=block --flush=256 --flush-mode=read --flush-place=local --stages --page-report --label=block_r3 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/block_read_fplocal_w1000_r3.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=block_thp --flush=256 --flush-mode=read --flush-place=local --stages --page-report --label=block_thp_r3 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/block_thp_read_fplocal_w1000_r3.*.log]
+$ numactl --interleave=all build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=main --flush=256 --flush-mode=read --flush-place=local --stages --page-report --label=interleave_r3 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/interleave_read_fplocal_w1000_r3.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=main --flush=0 --flush-mode=write --flush-place=main --stages --page-report --label=main_r3 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/main_none_fpmain_w1000_r3.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=block --flush=0 --flush-mode=write --flush-place=main --stages --page-report --label=block_r3 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/block_none_fpmain_w1000_r3.*.log]
+$ build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=block_thp --flush=0 --flush-mode=write --flush-place=main --stages --page-report --label=block_thp_r3 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/block_thp_none_fpmain_w1000_r3.*.log]
+$ numactl --interleave=all build-rome/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=16 --reps=100 --warmup=1000 --decomp=tiles --place=main --flush=0 --flush-mode=write --flush-place=main --stages --page-report --label=interleave_r3 --csv=results/18_flush_placement-rome/cold_followup.csv
+  -> exit 0  [logs/interleave_none_fpmain_w1000_r3.*.log]
+$ python3 scripts/cold_followup_table.py results/18_flush_placement-rome/cold_followup.csv --repeats=3
+  -> exit 0  [logs/table.*.log]
+$ python3 scripts/test_bench_cli.py build-rome/ffn_bench
+  -> exit 0  [logs/cli_tests.*.log]
+$ python3 scripts/test_followup_tables.py
+  -> exit 0  [logs/table_tests.*.log]

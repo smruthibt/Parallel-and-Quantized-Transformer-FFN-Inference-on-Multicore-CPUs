@@ -1,0 +1,1 @@
+$ python3 scripts/numa_pages_table.py results/14_numa_pages-turin > results/14_numa_pages-turin/numa_pages_table.txt

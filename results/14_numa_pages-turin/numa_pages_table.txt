@@ -1,0 +1,42 @@
+threads 16, numa_balancing 0, transparent_hugepage [always] madvise never
+
+placement  run    when           matrix local % per process    median   huge kB  madvise rc  nodes (first process)
+------------------------------------------------------------------------------------------------------------------
+first      short  after packing  W1   100,100,100               100      2048         1/1  0:1025
+first      short  after packing  W2   100,100,100               100      4096         1/1  0:1025
+first      short  after timing   W1   100,100,100               100      2048         1/1  0:1025
+first      short  after timing   W2   100,100,100               100      4096         1/1  0:1025
+first      long   after packing  W1   100,100,100               100      2048         1/1  0:1025
+first      long   after packing  W2   100,100,100               100      4096         1/1  0:1025
+first      long   after timing   W1   100,100,100               100      2048         1/1  0:1025
+first      long   after timing   W2   100,100,100               100      4096         1/1  0:1025
+il         short  after packing  W1   100,100,100               100      2048         1/1  0:1025
+il         short  after packing  W2   100,100,100               100      4096         1/1  0:1025
+il         short  after timing   W1   100,100,100               100      2048         1/1  0:1025
+il         short  after timing   W2   100,100,100               100      4096         1/1  0:1025
+il         long   after packing  W1   100,100,100               100      2048         1/1  0:1025
+il         long   after packing  W2   100,100,100               100      4096         1/1  0:1025
+il         long   after timing   W1   100,100,100               100      2048         1/1  0:1025
+il         long   after timing   W2   100,100,100               100      4096         1/1  0:1025
+block      short  after packing  W1   100,100,100               100         0         0/0  0:1025
+block      short  after packing  W2   100,100,100               100      2048         0/0  0:1025
+block      short  after timing   W1   100,100,100               100         0         0/0  0:1025
+block      short  after timing   W2   100,100,100               100      2048         0/0  0:1025
+block      long   after packing  W1   100,100,100               100         0         0/0  0:1025
+block      long   after packing  W2   100,100,100               100      2048         0/0  0:1025
+block      long   after timing   W1   100,100,100               100         0         0/0  0:1025
+block      long   after timing   W2   100,100,100               100      2048         0/0  0:1025
+block_thp  short  after packing  W1   100,100,100               100      2048         1/0  0:1025
+block_thp  short  after packing  W2   100,100,100               100      4096         1/0  0:1025
+block_thp  short  after timing   W1   100,100,100               100      2048         1/0  0:1025
+block_thp  short  after timing   W2   100,100,100               100      4096         1/0  0:1025
+block_thp  long   after packing  W1   100,100,100               100      2048         1/0  0:1025
+block_thp  long   after packing  W2   100,100,100               100      4096         1/0  0:1025
+block_thp  long   after timing   W1   100,100,100               100      2048         1/0  0:1025
+block_thp  long   after timing   W2   100,100,100               100      4096         1/0  0:1025
+
+small arrays (first process of each placement, after timing):
+  block      comp1 0:5; scale1 0:5; bias1 0:5; x quantised 0:1; h quantised 0:2; h fp32 0:5
+  block_thp  comp1 0:5; scale1 0:5; bias1 0:5; x quantised 0:1; h quantised 0:2; h fp32 0:5
+  first      comp1 0:5; scale1 0:5; bias1 0:5; x quantised 0:1; h quantised 0:2; h fp32 0:5
+  il         comp1 0:5; scale1 0:5; bias1 0:5; x quantised 0:1; h quantised 0:2; h fp32 0:5

@@ -1,0 +1,37 @@
+M=1 opt_int8, tiles. Median across process medians (milliseconds).
+Read flush changes eviction traffic; it is not a full-model decode measurement.
+threads  warmup placement    flush_place flush    n      total      gemm1      gemm2     quantX     quantH        min        max
+     16       3 block        main        read     3   0.035970   0.018360   0.013655   0.001665   0.002020   0.035871   0.044906
+     16       3 block        main        write    3   0.056880   0.029485   0.023645   0.001645   0.001855   0.056015   0.059510
+     16       3 block        none        none     3   0.013840   0.005565   0.005185   0.001140   0.001750   0.013740   0.013865
+     16       3 block_thp    main        read     3   0.040620   0.018760   0.017180   0.001600   0.002010   0.038680   0.050711
+     16       3 block_thp    main        write    3   0.063970   0.032660   0.027026   0.001710   0.001895   0.061056   0.070126
+     16       3 block_thp    none        none     3   0.014176   0.005730   0.005420   0.001120   0.001765   0.013755   0.014375
+     16       3 interleave   main        read     3   0.038915   0.021070   0.014645   0.001825   0.002020   0.032490   0.047890
+     16       3 interleave   main        write    3   0.063430   0.033120   0.026300   0.001630   0.001960   0.061876   0.064821
+     16       3 interleave   none        none     3   0.013761   0.005490   0.005250   0.001200   0.001740   0.013731   0.014090
+     16       3 main         main        read     3   0.045585   0.022671   0.020590   0.001765   0.002070   0.044546   0.049745
+     16       3 main         main        write    3   0.067251   0.032585   0.029575   0.001700   0.001870   0.064041   0.067735
+     16       3 main         none        none     3   0.013835   0.005560   0.005215   0.001180   0.001760   0.013796   0.014325
+     16    1000 block        main        read     3   0.035465   0.017595   0.013215   0.001765   0.001980   0.032700   0.036601
+     16    1000 block        main        write    3   0.054455   0.027750   0.022245   0.001780   0.001895   0.050045   0.057231
+     16    1000 block        none        none     3   0.014925   0.006026   0.005600   0.001230   0.001925   0.014820   0.015405
+     16    1000 block_thp    main        read     3   0.042205   0.017705   0.016485   0.001855   0.002010   0.036641   0.047365
+     16    1000 block_thp    main        write    3   0.063886   0.032100   0.028825   0.001660   0.001890   0.063625   0.066436
+     16    1000 block_thp    none        none     3   0.013615   0.005425   0.005065   0.001200   0.001800   0.013500   0.014930
+     16    1000 interleave   main        read     3   0.044275   0.021250   0.018320   0.001895   0.002050   0.040976   0.049870
+     16    1000 interleave   main        write    3   0.063875   0.032340   0.026435   0.001650   0.001890   0.062836   0.064555
+     16    1000 interleave   none        none     3   0.015010   0.005920   0.005775   0.001300   0.001900   0.014645   0.015260
+     16    1000 main         main        read     3   0.034860   0.017270   0.014170   0.001690   0.001980   0.034045   0.044315
+     16    1000 main         main        write    3   0.062680   0.032460   0.026125   0.001610   0.001920   0.062415   0.068401
+     16    1000 main         none        none     3   0.014845   0.005810   0.005615   0.001320   0.001940   0.014745   0.014905
+
+Write/read ratio (>1 means repeated write-touch eviction is slower):
+data/gpt2-medium/layer12.ffnw T=16 warmup=3 block flush_place=main: 1.581
+data/gpt2-medium/layer12.ffnw T=16 warmup=3 block_thp flush_place=main: 1.575
+data/gpt2-medium/layer12.ffnw T=16 warmup=3 interleave flush_place=main: 1.630
+data/gpt2-medium/layer12.ffnw T=16 warmup=3 main flush_place=main: 1.475
+data/gpt2-medium/layer12.ffnw T=16 warmup=1000 block flush_place=main: 1.535
+data/gpt2-medium/layer12.ffnw T=16 warmup=1000 block_thp flush_place=main: 1.514
+data/gpt2-medium/layer12.ffnw T=16 warmup=1000 interleave flush_place=main: 1.443
+data/gpt2-medium/layer12.ffnw T=16 warmup=1000 main flush_place=main: 1.798

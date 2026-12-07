@@ -1,0 +1,45 @@
+M=1 opt_int8, tiles. Median across process medians (milliseconds).
+Read flush changes eviction traffic; it is not a full-model decode measurement.
+threads  warmup placement    flush_place flush    n      total      gemm1      gemm2     quantX     quantH        min        max
+     16    1000 block        local       read     3   0.102345   0.046749   0.046438   0.005691   0.004017   0.100977   0.106663
+     16    1000 block        local       write    3   0.149535   0.070980   0.066687   0.006352   0.004469   0.146749   0.153192
+     16    1000 block        main        read     3   0.181334   0.087206   0.083153   0.006458   0.003757   0.180914   0.182026
+     16    1000 block        main        write    3   0.406261   0.199649   0.189716   0.007164   0.004704   0.404960   0.408216
+     16    1000 block        mapped      read     3   0.178724   0.086263   0.080197   0.006698   0.003838   0.178359   0.180187
+     16    1000 block        mapped      write    3   0.398794   0.196944   0.185398   0.007248   0.004799   0.388233   0.399404
+     16    1000 block        none        none     3   0.033409   0.014262   0.012534   0.001943   0.003988   0.031950   0.033443
+     16    1000 block_thp    local       read     3   0.145682   0.072964   0.061417   0.005601   0.003902   0.134511   0.148251
+     16    1000 block_thp    local       write    3   0.218040   0.107394   0.099323   0.006407   0.004022   0.202480   0.225664
+     16    1000 block_thp    main        read     3   0.180001   0.085648   0.083223   0.006478   0.003818   0.179596   0.187086
+     16    1000 block_thp    main        write    3   0.381971   0.223720   0.153516   0.007304   0.004854   0.347145   0.392060
+     16    1000 block_thp    mapped      read     3   0.176655   0.086535   0.078269   0.006663   0.003963   0.173765   0.234010
+     16    1000 block_thp    mapped      write    3   0.366913   0.166357   0.185628   0.007259   0.004503   0.337212   0.398152
+     16    1000 block_thp    none        none     3   0.033309   0.014217   0.012248   0.001989   0.003893   0.031440   0.033338
+     16    1000 interleave   local       read     3   0.141855   0.066902   0.064062   0.006412   0.004097   0.141583   0.143052
+     16    1000 interleave   local       write    3   0.212283   0.101367   0.099529   0.006452   0.004083   0.210655   0.213611
+     16    1000 interleave   main        read     3   0.144975   0.069277   0.064874   0.006141   0.003587   0.143668   0.151849
+     16    1000 interleave   main        write    3   0.258662   0.131104   0.112514   0.006473   0.004078   0.254119   0.285463
+     16    1000 interleave   mapped      read     3   0.139716   0.067469   0.061221   0.005912   0.003927   0.139710   0.157198
+     16    1000 interleave   mapped      write    3   0.212599   0.103442   0.099404   0.005846   0.004098   0.212394   0.214878
+     16    1000 interleave   none        none     3   0.031881   0.013962   0.012078   0.001854   0.003777   0.031765   0.032351
+     16    1000 main         local       read     3   0.215370   0.104353   0.098993   0.006798   0.004007   0.215168   0.265218
+     16    1000 main         local       write    3   0.294405   0.143598   0.138423   0.006512   0.004529   0.290818   0.326546
+     16    1000 main         main        read     3   0.301273   0.124056   0.115890   0.006427   0.003757   0.247289   0.326301
+     16    1000 main         main        write    3   0.491099   0.240467   0.232948   0.007179   0.004623   0.489975   0.515926
+     16    1000 main         mapped      read     3   0.245767   0.120218   0.111317   0.006658   0.004038   0.239885   0.292189
+     16    1000 main         mapped      write    3   0.478149   0.236825   0.224812   0.007189   0.005059   0.475079   0.502231
+     16    1000 main         none        none     3   0.033188   0.014237   0.012374   0.001964   0.004128   0.031781   0.033203
+
+Write/read ratio (>1 means repeated write-touch eviction is slower):
+data/gpt2-medium/layer12.ffnw T=16 warmup=1000 block flush_place=local: 1.461
+data/gpt2-medium/layer12.ffnw T=16 warmup=1000 block flush_place=main: 2.240
+data/gpt2-medium/layer12.ffnw T=16 warmup=1000 block flush_place=mapped: 2.231
+data/gpt2-medium/layer12.ffnw T=16 warmup=1000 block_thp flush_place=local: 1.497
+data/gpt2-medium/layer12.ffnw T=16 warmup=1000 block_thp flush_place=main: 2.122
+data/gpt2-medium/layer12.ffnw T=16 warmup=1000 block_thp flush_place=mapped: 2.077
+data/gpt2-medium/layer12.ffnw T=16 warmup=1000 interleave flush_place=local: 1.496
+data/gpt2-medium/layer12.ffnw T=16 warmup=1000 interleave flush_place=main: 1.784
+data/gpt2-medium/layer12.ffnw T=16 warmup=1000 interleave flush_place=mapped: 1.522
+data/gpt2-medium/layer12.ffnw T=16 warmup=1000 main flush_place=local: 1.367
+data/gpt2-medium/layer12.ffnw T=16 warmup=1000 main flush_place=main: 1.630
+data/gpt2-medium/layer12.ffnw T=16 warmup=1000 main flush_place=mapped: 1.946

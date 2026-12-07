@@ -1,0 +1,42 @@
+threads 16, numa_balancing 1, transparent_hugepage [always] madvise never
+
+placement  run    when           matrix local % per process    median   huge kB  madvise rc  nodes (first process)
+------------------------------------------------------------------------------------------------------------------
+first      short  after packing  W1   25,25,25                   25      2048         1/1  0:1025
+first      short  after packing  W2   25,25,25                   25      4096         1/1  0:1025
+first      short  after timing   W1   25,25,25                   25      2048         1/1  0:1025
+first      short  after timing   W2   25,25,25                   25      4096         1/1  0:1025
+first      long   after packing  W1   25,25,25                   25      2048         1/1  0:1025
+first      long   after packing  W2   25,25,25                   25      4096         1/1  0:1025
+first      long   after timing   W1   68,68,68                   68      2048         1/1  0:585, 2:183, 3:257
+first      long   after timing   W2   72,65,75                   72      4096         1/1  0:547, 2:221, 3:257
+il         short  after packing  W1   13,38,38                   38      2048         1/1  0:128, 1:128, 2:128, 3:641
+il         short  after packing  W2   12,38,24                   24      4096         1/1  0:640, 1:128, 2:129, 3:128
+il         short  after timing   W1   13,38,38                   38      2048         1/1  0:128, 1:128, 2:128, 3:641
+il         short  after timing   W2   12,38,24                   24      4096         1/1  0:640, 1:128, 2:129, 3:128
+il         long   after packing  W1   31,31,38                   31      2048         1/1  0:640, 1:128, 2:128, 3:129
+il         long   after packing  W2   12,24,12                   12      4096         1/1  0:128, 1:129, 2:128, 3:640
+il         long   after timing   W1   31,31,38                   31      2048         1/1  0:640, 1:128, 2:128, 3:129
+il         long   after timing   W2   12,24,12                   12      4096         1/1  0:128, 1:129, 2:128, 3:640
+block      short  after packing  W1   100,100,100               100         0         0/0  0:256, 1:256, 2:256, 3:257
+block      short  after packing  W2   100,100,100               100      2048         0/0  0:257, 1:256, 2:256, 3:256
+block      short  after timing   W1   100,100,100               100         0         0/0  0:256, 1:256, 2:256, 3:257
+block      short  after timing   W2   100,100,100               100      2048         0/0  0:257, 1:256, 2:256, 3:256
+block      long   after packing  W1   100,100,100               100         0         0/0  0:256, 1:256, 2:256, 3:257
+block      long   after packing  W2   100,100,100               100      2048         0/0  0:257, 1:256, 2:256, 3:256
+block      long   after timing   W1   100,100,100               100         0         0/0  0:256, 1:256, 2:256, 3:257
+block      long   after timing   W2   100,100,100               100      2048         0/0  0:256, 1:256, 2:256, 3:257
+block_thp  short  after packing  W1   75,75,57                   75      2048         1/0  0:73, 1:512, 2:183, 3:257
+block_thp  short  after packing  W2   75,75,74                   75      4096         1/0  0:257, 1:89, 2:512, 3:167
+block_thp  short  after timing   W1   75,75,57                   75      2048         1/0  0:73, 1:512, 2:183, 3:257
+block_thp  short  after timing   W2   75,75,74                   75      4096         1/0  0:257, 1:89, 2:512, 3:167
+block_thp  long   after packing  W1   57,57,57                   57      2048         1/0  0:73, 2:695, 3:257
+block_thp  long   after packing  W2   70,70,70                   70      4096         1/0  0:257, 1:563, 3:205
+block_thp  long   after timing   W1   68,75,68                   68      2048         1/0  0:585, 2:183, 3:257
+block_thp  long   after timing   W2   75,75,75                   75      4096         1/0  0:256, 1:51, 2:512, 3:206
+
+small arrays (first process of each placement, after timing):
+  block      comp1 ; scale1 0:5; bias1 0:5; x quantised 0:1; h quantised 0:2; h fp32 0:5
+  block_thp  comp1 ; scale1 0:5; bias1 0:5; x quantised 0:1; h quantised 0:2; h fp32 0:5
+  first      comp1 ; scale1 0:5; bias1 0:5; x quantised 0:1; h quantised 0:2; h fp32 0:5
+  il         comp1 ; scale1 0:1, 1:1, 2:2, 3:1; bias1 0:1, 1:1, 2:1, 3:2; x quantised 2:1; h quantised 2:1, 3:1; h fp32 0:1, 1:1, 2:2, 3:1

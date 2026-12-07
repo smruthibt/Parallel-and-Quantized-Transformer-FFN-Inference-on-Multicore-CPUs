@@ -1,0 +1,38 @@
+$ build/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=1 --reps=3 --warmup=3 --decomp=tiles --place=main --flush=4 --flush-mode=write --stages --page-report --label=main_r1 --csv=results/17_cold_followup-m2-smoke/cold_followup.csv
+  -> exit 0  [logs/main_write_w3_r1.*.log]
+$ build/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=1 --reps=3 --warmup=3 --decomp=tiles --place=block --flush=4 --flush-mode=write --stages --page-report --label=block_r1 --csv=results/17_cold_followup-m2-smoke/cold_followup.csv
+  -> exit 0  [logs/block_write_w3_r1.*.log]
+$ build/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=1 --reps=3 --warmup=3 --decomp=tiles --place=block_thp --flush=4 --flush-mode=write --stages --page-report --label=block_thp_r1 --csv=results/17_cold_followup-m2-smoke/cold_followup.csv
+  -> exit 0  [logs/block_thp_write_w3_r1.*.log]
+$ build/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=1 --reps=3 --warmup=10 --decomp=tiles --place=main --flush=4 --flush-mode=write --stages --page-report --label=main_r1 --csv=results/17_cold_followup-m2-smoke/cold_followup.csv
+  -> exit 0  [logs/main_write_w10_r1.*.log]
+$ build/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=1 --reps=3 --warmup=10 --decomp=tiles --place=block --flush=4 --flush-mode=write --stages --page-report --label=block_r1 --csv=results/17_cold_followup-m2-smoke/cold_followup.csv
+  -> exit 0  [logs/block_write_w10_r1.*.log]
+$ build/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=1 --reps=3 --warmup=10 --decomp=tiles --place=block_thp --flush=4 --flush-mode=write --stages --page-report --label=block_thp_r1 --csv=results/17_cold_followup-m2-smoke/cold_followup.csv
+  -> exit 0  [logs/block_thp_write_w10_r1.*.log]
+$ build/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=1 --reps=3 --warmup=3 --decomp=tiles --place=main --flush=4 --flush-mode=read --stages --page-report --label=main_r1 --csv=results/17_cold_followup-m2-smoke/cold_followup.csv
+  -> exit 0  [logs/main_read_w3_r1.*.log]
+$ build/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=1 --reps=3 --warmup=3 --decomp=tiles --place=block --flush=4 --flush-mode=read --stages --page-report --label=block_r1 --csv=results/17_cold_followup-m2-smoke/cold_followup.csv
+  -> exit 0  [logs/block_read_w3_r1.*.log]
+$ build/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=1 --reps=3 --warmup=3 --decomp=tiles --place=block_thp --flush=4 --flush-mode=read --stages --page-report --label=block_thp_r1 --csv=results/17_cold_followup-m2-smoke/cold_followup.csv
+  -> exit 0  [logs/block_thp_read_w3_r1.*.log]
+$ build/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=1 --reps=3 --warmup=10 --decomp=tiles --place=main --flush=4 --flush-mode=read --stages --page-report --label=main_r1 --csv=results/17_cold_followup-m2-smoke/cold_followup.csv
+  -> exit 0  [logs/main_read_w10_r1.*.log]
+$ build/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=1 --reps=3 --warmup=10 --decomp=tiles --place=block --flush=4 --flush-mode=read --stages --page-report --label=block_r1 --csv=results/17_cold_followup-m2-smoke/cold_followup.csv
+  -> exit 0  [logs/block_read_w10_r1.*.log]
+$ build/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=1 --reps=3 --warmup=10 --decomp=tiles --place=block_thp --flush=4 --flush-mode=read --stages --page-report --label=block_thp_r1 --csv=results/17_cold_followup-m2-smoke/cold_followup.csv
+  -> exit 0  [logs/block_thp_read_w10_r1.*.log]
+$ build/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=1 --reps=3 --warmup=3 --decomp=tiles --place=main --flush=0 --flush-mode=write --stages --page-report --label=main_r1 --csv=results/17_cold_followup-m2-smoke/cold_followup.csv
+  -> exit 0  [logs/main_none_w3_r1.*.log]
+$ build/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=1 --reps=3 --warmup=3 --decomp=tiles --place=block --flush=0 --flush-mode=write --stages --page-report --label=block_r1 --csv=results/17_cold_followup-m2-smoke/cold_followup.csv
+  -> exit 0  [logs/block_none_w3_r1.*.log]
+$ build/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=1 --reps=3 --warmup=3 --decomp=tiles --place=block_thp --flush=0 --flush-mode=write --stages --page-report --label=block_thp_r1 --csv=results/17_cold_followup-m2-smoke/cold_followup.csv
+  -> exit 0  [logs/block_thp_none_w3_r1.*.log]
+$ build/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=1 --reps=3 --warmup=10 --decomp=tiles --place=main --flush=0 --flush-mode=write --stages --page-report --label=main_r1 --csv=results/17_cold_followup-m2-smoke/cold_followup.csv
+  -> exit 0  [logs/main_none_w10_r1.*.log]
+$ build/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=1 --reps=3 --warmup=10 --decomp=tiles --place=block --flush=0 --flush-mode=write --stages --page-report --label=block_r1 --csv=results/17_cold_followup-m2-smoke/cold_followup.csv
+  -> exit 0  [logs/block_none_w10_r1.*.log]
+$ build/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --variants=opt_int8 --tokens=1 --threads=1 --reps=3 --warmup=10 --decomp=tiles --place=block_thp --flush=0 --flush-mode=write --stages --page-report --label=block_thp_r1 --csv=results/17_cold_followup-m2-smoke/cold_followup.csv
+  -> exit 0  [logs/block_thp_none_w10_r1.*.log]
+$ python3 scripts/cold_followup_table.py results/17_cold_followup-m2-smoke/cold_followup.csv --repeats=1
+  -> exit 0  [logs/table.*.log]

@@ -1,0 +1,1 @@
+$ python3 scripts/cold_followup_table.py results/18_flush_placement-turin/cold_followup.csv > results/18_flush_placement-turin/cold_followup_table.txt

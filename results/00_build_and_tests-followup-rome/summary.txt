@@ -1,0 +1,4 @@
+Follow-up clean build and correctness checks
+Exact commands, source hashes and compiler output: commands.txt, env.txt and logs/.
+
+test.stdout.log: 3022 checks passed, 0 failed
