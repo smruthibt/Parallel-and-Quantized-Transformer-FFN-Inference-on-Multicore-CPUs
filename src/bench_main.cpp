@@ -9,7 +9,15 @@
 #include <vector>
 
 #include "ffn.h"
+#include "numa_report.h"
 #include "sysinfo.h"
+
+#if defined(__linux__)
+#include <linux/mempolicy.h>
+#include <sys/mman.h>
+#include <sys/syscall.h>
+#include <unistd.h>
+#endif
 
 using namespace ffn;
 
@@ -26,6 +34,8 @@ struct Options {
   Int8Kernel kernel = Int8Kernel::Auto;
   bool fuse = true;
   int flush_mb = 0;  // 0 = warm cache (no flush between repetitions)
+  std::string flush_mode = "write";
+  std::string flush_place = "main";
   bool omp_overhead = false;
   bool stages = false;
   bool page_report = false;  // --page-report: where the weight pages are (D-62)
@@ -53,6 +63,10 @@ void usage() {
       "  --place=main|block    first touch of the packed INT8 weights: calling thread (default) or one column\n"
       "                        block per thread (NUMA placement, D-60; uses the largest --threads value)\n"
       "  --flush=MB            evict caches before every timed repetition by touching MB megabytes\n"
+      "  --flush-mode=write|read  write-touch (default) or read-only eviction; read avoids repeated dirtying\n"
+      "  --flush-place=main|mapped|local  eviction allocation: original malloc (default), or 4 KB mapping\n"
+      "                        with inherited policy/serial touch (mapped), or local touch per worker (local)\n"
+      "                        (mapped/local: Linux; local overrides numactl policy for this buffer alone)\n"
       "  --par-threshold=N     element-wise stages fork threads only above N elements (default 8192)\n"
       "  --seed=N              seed for synthetic data (default 42)\n"
       "  --csv=PATH            append one row per configuration to PATH\n"
@@ -129,6 +143,17 @@ bool parse_args(int argc, char** argv, Options* o) {
     else if (key == "--place") ok = parse_place(val, &g_weight_place);
     else if (key == "--tile") ok = parse_ints(val, &ints) && (g_midterm_tile = ints[0], true);
     else if (key == "--flush") o->flush_mb = val.empty() ? 256 : std::atoi(val.c_str());
+    else if (key == "--flush-mode") {
+      ok = val == "write" || val == "read";
+      if (ok) o->flush_mode = val;
+    }
+    else if (key == "--flush-place") {
+      ok = val == "main";
+#if defined(__linux__) && defined(SYS_mbind)
+      ok = ok || val == "local" || val == "mapped";
+#endif
+      if (ok) o->flush_place = val;
+    }
     else if (key == "--par-threshold") g_par_threshold = std::atol(val.c_str());
     else if (key == "--seed") o->seed = std::strtoull(val.c_str(), nullptr, 10);
     else if (key == "--csv") o->csv = val;
@@ -195,18 +220,71 @@ Stats stats_of(std::vector<double> v) {
   return s;
 }
 
+// Keep the original allocation for historical comparisons. The diagnostic local
+// mapping overrides process-wide interleave only for the eviction buffer.
+struct FlushBuffer {
+  Buffer<uint8_t> main;
+  uint8_t* mapped = nullptr;
+  size_t mapped_bytes = 0;
+  ~FlushBuffer() {
+#if defined(__linux__)
+    if (mapped) munmap(mapped, mapped_bytes);
+#endif
+  }
+  uint8_t* prepare(size_t bytes, const std::string& place) {
+    if (place == "main") {
+      if (main.size() < bytes) main.resize(bytes);
+      return main.data();
+    }
+#if defined(__linux__) && defined(SYS_mbind)
+    if (mapped_bytes < bytes) {
+      if (mapped) munmap(mapped, mapped_bytes);
+      void* p = mmap(nullptr, bytes, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+      if (p == MAP_FAILED) { std::perror("mmap flush buffer"); std::exit(1); }
+      mapped = static_cast<uint8_t*>(p);
+      mapped_bytes = bytes;
+      // Fresh anonymous pages: no migration and no elevated capabilities needed.
+      if (place == "local" &&
+          syscall(SYS_mbind, mapped, bytes, MPOL_LOCAL, static_cast<const unsigned long*>(nullptr), 0UL, 0U) != 0) {
+        std::perror("mbind flush buffer (local)"); std::exit(1);
+      }
+      if (madvise(mapped, bytes, MADV_NOHUGEPAGE) != 0) {
+        std::perror("madvise flush buffer (NOHUGEPAGE)"); std::exit(1);
+      }
+      const long n = static_cast<long>(bytes);
+#ifdef _OPENMP
+      const int nt = omp_get_num_procs();
+#endif
+#pragma omp parallel for schedule(static) num_threads(nt) if (place == "local")
+      for (long i = 0; i < n; i += 64) mapped[i] = 0;
+    }
+    return mapped;
+#else
+    std::fprintf(stderr, "mapped/local flush placement is unavailable\n");
+    std::exit(1);
+#endif
+  }
+} flush_buffer;
+
 // Touch a buffer larger than the last-level cache on all cores so the next
 // repetition starts with cold caches (weights must come from DRAM).
-void flush_caches(size_t bytes) {
-  static Buffer<uint8_t> buf;
-  if (buf.size() < bytes) buf.resize(bytes);
-  uint8_t* p = buf.data();
+void flush_caches(size_t bytes, bool read_only, const std::string& place) {
+  uint8_t* p = flush_buffer.prepare(bytes, place);
   const long n = static_cast<long>(bytes);
 #ifdef _OPENMP
   const int nt = omp_get_num_procs();
 #endif
+  if (read_only) {
+    uint64_t sum = 0;
+#pragma omp parallel for schedule(static) num_threads(nt) reduction(+ : sum)
+    for (long i = 0; i < n; i += 64) sum += p[i];
+    static volatile uint64_t sink;
+    sink = sum;
+    (void)sink;
+  } else {
 #pragma omp parallel for schedule(static) num_threads(nt)
-  for (long i = 0; i < n; i += 64) p[i] = static_cast<uint8_t>(p[i] + 1);
+    for (long i = 0; i < n; i += 64) p[i] = static_cast<uint8_t>(p[i] + 1);
+  }
 }
 
 void omp_overhead_bench(const std::vector<int>& threads) {
@@ -246,7 +324,7 @@ const char* kCsvHeader =
     "median_ms,p10_ms,p90_ms,mean_ms,std_ms,min_ms,tokens_per_s,gops,speedup_vs_serial_fp32,"
     "rel_l2_vs_fp32,max_abs_vs_fp32,rel_l2_vs_torch,max_abs_vs_torch,"
     "t_quant_x,t_gemm1,t_bias_gelu,t_quant_h,t_gemm2,t_bias2,prep_ms,weight_bytes,meta_bytes,workspace_bytes,"
-    "peak_rss_bytes,tile";
+    "peak_rss_bytes,tile,flush_mode,flush_place";
 
 bool file_is_empty(const std::string& path) {
   std::ifstream f(path, std::ios::ate | std::ios::binary);
@@ -314,9 +392,9 @@ int main(int argc, char** argv) {
               n_avail);
   std::printf(
       "# config         : %s kernel=%s fuse=%d decomp=%s place=%s midterm_tile=%d reps=%d warmup=%d flush=%dMB "
-      "par_threshold=%ld\n",
+      "flush_mode=%s flush_place=%s par_threshold=%ld\n",
       o.qc.describe().c_str(), kernel_name(resolve_kernel(o.kernel)), o.fuse, decomp_name(g_decomp), place_name(g_weight_place), g_midterm_tile,
-      o.reps, o.warmup, o.flush_mb, g_par_threshold);
+      o.reps, o.warmup, o.flush_mb, o.flush_mode.c_str(), o.flush_place.c_str(), g_par_threshold);
 
   // ---- FP32 reference output (the FFN is row-independent, so the first M
   // rows of a max_m-row run are the reference for every M).
@@ -329,6 +407,15 @@ int main(int argc, char** argv) {
   std::FILE* csv = nullptr;
   if (!o.csv.empty()) {
     const bool header = file_is_empty(o.csv);
+    if (!header) {
+      std::ifstream existing(o.csv);
+      std::string columns;
+      std::getline(existing, columns);
+      if (columns != kCsvHeader) {
+        std::fprintf(stderr, "error: CSV schema differs in %s; use a new output file\n", o.csv.c_str());
+        return 1;
+      }
+    }
     csv = std::fopen(o.csv.c_str(), "a");
     if (!csv) {
       std::fprintf(stderr, "error: cannot open %s\n", o.csv.c_str());
@@ -364,13 +451,19 @@ int main(int argc, char** argv) {
       for (int t : thr) {
         set_threads(t);
         if (v == Variant::OpenBLAS) set_blas_threads(t);
+        // Initialize and exercise the flush before timing. In read mode this also
+        // keeps initial first-touch writes out of the first measured repetition.
+        if (o.flush_mb > 0 && o.flush_mode == "read")
+          for (int i = 0; i < 3; ++i)
+            flush_caches(static_cast<size_t>(o.flush_mb) << 20, o.flush_mode == "read", o.flush_place);
         for (int i = 0; i < o.warmup; ++i) runner.run(X.data(), M, Y.data());
 
         std::vector<double> total;
         std::vector<std::vector<double>> st(kNumStages);
         double stage[kNumStages];
         for (int r = 0; r < o.reps; ++r) {
-          if (o.flush_mb > 0) flush_caches(static_cast<size_t>(o.flush_mb) << 20);
+          if (o.flush_mb > 0)
+            flush_caches(static_cast<size_t>(o.flush_mb) << 20, o.flush_mode == "read", o.flush_place);
           const double t0 = now_ms();
           runner.run(X.data(), M, Y.data(), stage);
           total.push_back(now_ms() - t0);
@@ -415,8 +508,10 @@ int main(int argc, char** argv) {
                        S.stdev, S.min, tok_s, gops, speedup);
           std::fprintf(csv, "%.6e,%.6e,%.6e,%.6e,", e_fp32, m_fp32, e_torch, m_torch);
           for (int s = 0; s < kNumStages; ++s) std::fprintf(csv, "%.6f,", stage_med[s]);
-          std::fprintf(csv, "%.3f,%zu,%zu,%zu,%zu,%d\n", runner.prep_ms(), mem.weight_bytes, mem.meta_bytes,
-                       mem.workspace_bytes, peak_rss_bytes(), v == Variant::MidtermFP32 ? g_midterm_tile : 0);
+          std::fprintf(csv, "%.3f,%zu,%zu,%zu,%zu,%d,%s,%s\n", runner.prep_ms(), mem.weight_bytes, mem.meta_bytes,
+                       mem.workspace_bytes, peak_rss_bytes(), v == Variant::MidtermFP32 ? g_midterm_tile : 0,
+                       o.flush_mb > 0 ? o.flush_mode.c_str() : "none",
+                       o.flush_mb > 0 ? o.flush_place.c_str() : "none");
           std::fflush(csv);
         }
       }
@@ -424,6 +519,11 @@ int main(int argc, char** argv) {
     if (o.page_report && v == Variant::OptINT8) runner.report_placement(stdout, page_threads, "after timing");
   }
   if (csv) std::fclose(csv);
+  if (o.page_report && o.flush_mb > 0) {
+    const void* p = o.flush_place == "main" ? flush_buffer.main.data() : flush_buffer.mapped;
+    print_node_hist(stdout, "flush buffer", p, static_cast<size_t>(o.flush_mb) << 20);
+    std::printf("# flush mapping huge pages: %ld kB\n", vma_huge_kb(p));
+  }
   std::printf("\n# peak RSS (whole process): %.1f MiB\n", peak_rss_bytes() / 1048576.0);
   return 0;
 }

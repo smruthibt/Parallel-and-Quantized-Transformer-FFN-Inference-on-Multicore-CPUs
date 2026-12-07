@@ -27,7 +27,11 @@ calls, threads, entry/exit points or files updates this file in the same change.
 | `fair_compare.py` `main` | `scripts/fair_compare.py` | Step 13: best FP32 (interleaved pages) vs best INT8 for the default and the accurate quantisation recipe, per shape / warm-cold / M |
 | `make_figures.py` `main` | `scripts/make_figures.py` | Report figures fig1-fig6 from the recorded CSVs (`figures/`) |
 | `numa_pages_table.py` `main` | `scripts/numa_pages_table.py` | Step 14: page-level placement table from the `--page-report` logs (D-62) |
-| `make_tables.sh` | `scripts/make_tables.sh` | Regenerate a step folder's tables from its CSVs (summarize.py, best_table.py), log commands |
+| `arm_selection_table.py` `main` | `scripts/arm_selection_table.py` | Step 16: paired SDOT/SMMLA latency ratios per cell; fails on a missing or duplicate pair (D-64) |
+| `cold_followup_table.py` `main` | `scripts/cold_followup_table.py` | Steps 17-18: medians per flush mode × eviction-buffer placement × warm-up × weight placement, never pooled across them; fails on missing or duplicate evidence (D-65, D-66) |
+| `test_bench_cli.py` `main` | `scripts/test_bench_cli.py` | `ffn_bench` CLI checks: both flush modes, mapped/local eviction (Linux), unchanged numerical error, CSV append and schema protection, invalid mode rejected |
+| `test_followup_tables.py` | `scripts/test_followup_tables.py` | unittest: the two follow-up table scripts reject missing/duplicate evidence and keep protocols separate |
+| `make_tables.sh` | `scripts/make_tables.sh` | Regenerate a step folder's tables from its CSVs (summarize.py, best_table.py; numa_pages_table.py, arm_selection_table.py, cold_followup_table.py when their inputs exist), log commands; stops at the first failing command (`set -e`) |
 
 ## ARC runs (`scripts/arc/`)
 
@@ -41,6 +45,7 @@ compute node (job.sbatch):
   ├─ scripts/steps/00_build_and_tests.sh  → make (-march=native) + ffn_test [+ build-<p>-novnni on VNNI CPUs]
   │    └─ any failing command → exit 1 (later steps skipped)
   └─ scripts/steps/<next>.sh ...          → results/<step>-<p>/
+       └─ step script exits non-zero → "step <s> failed; stopping", exit 1 (later steps skipped)
   job stdout → results/slurm/ffn-<p>-<jobid>.out
 Mac:  fetch_results.sh ── rsync arc:results/ → results/  (no deletes; ARC folders carry the -<p> suffix)
 ```
@@ -52,7 +57,8 @@ main
 ├─ parse_args ──────────────── parse_variant / parse_ints / parse_wgran / parse_agran /
 │                               parse_kernel / parse_decomp / physical_cores / kernel_available
 │                               (--help → usage, exit 0; --list-kernels → available kernels, exit 0;
-│                                bad option → return 2)
+│                                bad option → return 2; --flush-mode=write|read;
+│                                --flush-place=main | mapped|local (Linux with SYS_mbind only))
 ├─ normalize_omp_schedule      runtime schedule := static unless OMP_SCHEDULE is set
 ├─ print_system_info(stdout)   cpu_model, physical_cores, caches, compiler+flags (build_info.h),
 │                               SIMD macros, resolve_kernel, OpenMP ICVs, OMP_* env, blas_info
@@ -60,20 +66,29 @@ main
 ├─ load_ffn_weights | synthetic_weights
 ├─ load_ffn_acts    | synthetic_acts      (errors → return 1)
 ├─ FFNRunner(serial_fp32).run(X, max_M) → Yref         FP32 reference for error columns
-├─ open CSV (header if new)
+├─ open CSV (header if new; existing first line ≠ kCsvHeader → error, return 1)
 ├─ for variant:
 │   ├─ FFNRunner ctor ── INT8: quantize_linear(W1), quantize_linear(W2)
 │   │                         └─ basic: keep q[K,N]; opt: pack_b(kernel)   (timed → prep_ms)
 │   │                       QAct::allocate(x), QAct::allocate(h)
 │   └─ for M in tokens, for t in threads (serial variants: t = 1 only):
 │       ├─ set_threads(t); openblas: set_blas_threads(t)
+│       ├─ [--flush, --flush-mode=read] 3 × flush_caches   allocate + first-touch the buffer outside timing
 │       ├─ warmup × runner.run
-│       ├─ reps × { [--flush] flush_caches; now_ms; runner.run(..., stage_ms); now_ms }
+│       ├─ reps × { [--flush] flush_caches(MB, read?, flush_place); now_ms; runner.run(..., stage_ms); now_ms }
 │       ├─ stats_of(total), stats_of(each stage) → medians
 │       ├─ rel_l2 / max_abs_err vs Yref and vs PyTorch Y
 │       ├─ runner.memory(M), peak_rss_bytes
-│       └─ print row (+ stages), append CSV row
+│       └─ print row (+ stages), append CSV row (… tile, flush_mode, flush_place; "none" when warm)
+├─ [--page-report, --flush] print_node_hist(eviction buffer), vma_huge_kb(eviction buffer)
 └─ print peak RSS → return 0
+
+flush_caches(bytes, read_only, place) → flush_buffer.prepare(bytes, place)   (D-65, D-66)
+    main    Buffer<uint8_t>::resize: zeroed by the calling thread, inherits the numactl policy (historical default)
+    mapped  mmap anonymous + MADV_NOHUGEPAGE, serial first touch, inherits the process policy
+    local   mmap anonymous + mbind(MPOL_LOCAL) + MADV_NOHUGEPAGE, [omp] first touch, one slice per worker
+            (mapped/local: mapped once and reused; mmap/mbind/madvise failure → exit 1, no fallback)
+  → write: [omp] p[i] += 1 every 64 B (dirty lines)  |  read: [omp reduction(+)] sum of p[i] every 64 B → volatile sink
 ```
 
 ## `FFNRunner::run` (src/ffn.cpp) — per variant
@@ -103,6 +118,8 @@ opt_int8       as above but gemm_s8_packed writes int32 acc, then dequant_epilog
 Inside the GEMMs:
 
 ```
+resolve_kernel(auto) → [Apple, SDOT compiled in, cpu_model() == "Apple M2 Pro"] neon_dot (D-64)
+                     → else first available of neon_i8mm, neon_dot, x86_vnni512, x86_vnni256, x86_avx2; else scalar
 gemm_f32_parallel / gemm_s8_parallel → ikj_parallel → choose_tiling(g_decomp) → [omp tile loop] → ikj_block
 gemm_f32_serial   / gemm_s8_serial   → ikj_block (whole matrix)
 gemm_midterm → [omp tile×tile loop, collapse(2) schedule(static)] → zero own C tile (zero_c)
@@ -129,7 +146,8 @@ All threading is OpenMP (LLVM libomp on macOS, GCC libgomp on Linux) except Open
 | Quantise | `quantize_act` | `collapse(2)` rows × 256-column chunks | same |
 | Bias+GELU / bias / dequantise | `bias_gelu_inplace`, `bias_add_inplace`, `dequant_epilogue` | `collapse(2)` rows × 256-column chunks | M·N ≥ `g_par_threshold` |
 | Weight packing (first touch) | `pack_b` (gemm_int8_opt.cpp) | one column block per thread, `schedule(static)` (D-60) | `--place=block` |
-| Cache flush | `flush_caches` (bench_main.cpp) | 64-byte strides, `num_threads(omp_get_num_procs())` | `--flush` |
+| Cache flush | `flush_caches` (bench_main.cpp) | 64-byte strides, `num_threads(omp_get_num_procs())`; write: increment, read: `reduction(+)` | `--flush` (`--flush-mode`) |
+| Eviction-buffer first touch | `FlushBuffer::prepare` (bench_main.cpp) | 64-byte strides, `schedule(static)`, `num_threads(omp_get_num_procs())`, same slices as the flush | `--flush-place=local` (once; `mapped` touches serially) |
 | Overhead probe | `omp_overhead_bench` | empty regions, barriers | `--omp-overhead` |
 | Peak probe | `ffn_peak` `main` | one register-only loop per thread | every form × thread count |
 | Bandwidth probe | `ffn_membw` `main` | first touch, then timed passes per thread, barriers | every working set × thread count |
@@ -174,12 +192,13 @@ perplexity.py     → --validate: read .ffnw/.ffna + C++ dumps → Int8MLP per c
 | Program | Code | Meaning |
 |---|---|---|
 | `ffn_bench` | 0 | success (also after `--help`, `--omp-overhead`) |
-| | 1 | cannot load data / open CSV / no usable token count |
-| | 2 | bad command-line option |
+| | 1 | cannot load data / open CSV / no usable token count / existing CSV has another schema / eviction mapping failed (mmap, mbind, madvise) |
+| | 2 | bad command-line option (including `--flush-place=mapped|local` where unavailable) |
 | | abort | `FFNRunner::run` called with M > max_tokens (programming error) |
 | `ffn_test` | 0 / 1 | all checks passed / at least one failed |
 | `ffn_accuracy`, `ffn_peak`, `ffn_membw` | 0 / 1 / 2 | success / cannot load or write data / bad command line |
-| step scripts | — | each `record` notes its command's exit code in `commands.txt`; scripts continue on failure |
+| step scripts | — | each `record` notes its command's exit code in `commands.txt` and returns it; steps 00-15 continue on failure, steps 16-18 (`set -e`) stop at the first failing command |
+| `job.sbatch` | 1 | a step script failed, or a step 00 command failed; later steps are skipped |
 
 ## Files
 
@@ -204,6 +223,8 @@ perplexity.py     → --validate: read .ffnw/.ffna + C++ dumps → Int8MLP per c
 | `scripts/lib_record.sh`, `scripts/steps/*.sh` | Experiment recording (`BUILD`, `STEP_SUFFIX` from the environment) |
 | `scripts/arc/sync_to_arc.sh`, `fetch_results.sh`, `submit.sh`, `job.sbatch` | Running the steps on ARC (D-35–D-38) |
 | `scripts/summarize.py`, `scripts/best_table.py`, `scripts/best_vs_best.py`, `scripts/make_tables.sh` | CSV → tables (full; best per thread count; best FP32 vs best INT8; per-folder driver) |
+| `scripts/arm_selection_table.py`, `scripts/cold_followup_table.py` | Tables for steps 16 and 17-18 (D-64-D-66) |
+| `scripts/test_bench_cli.py`, `scripts/test_followup_tables.py` | Regression checks for the eviction options and the follow-up tables |
 | `midterm_ref/` | Verbatim copy of the midterm GEMM project (reference only; only `tools/stream.c` is built, unchanged); `PROVENANCE.txt` |
 | `data/` | Exported GPT-2 data (not source); `data/acc_dumps/` INT8 outputs from step 10 |
 | `results/NN_*/` | One folder per experiment (Mac); `results/NN_*-<partition>/` on ARC; `results/slurm/` ARC job logs |

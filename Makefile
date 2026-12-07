@@ -99,7 +99,7 @@ $(BUILD):
 	@mkdir -p $(BUILD)
 
 test: $(BUILD)/ffn_test
-	./$(BUILD)/ffn_test
+	"$(abspath $(BUILD)/ffn_test)"
 
 clean:
 	rm -rf $(BUILD)

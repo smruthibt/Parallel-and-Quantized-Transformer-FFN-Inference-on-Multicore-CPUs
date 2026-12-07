@@ -3,7 +3,7 @@
 #   scripts/make_tables.sh results/02_decomposition-rome results/03_midterm_fp32-rome ...
 # Each table file is regenerated from the folder's CSVs; the exact commands are appended to the
 # folder's tables_commands.txt (decisions.md D-43).
-set -u
+set -eu
 cd "$(dirname "$0")/.."
 run() {  # run OUT CMD...   -> write CMD's stdout to OUT, log the command
   local out=$1; shift
@@ -47,5 +47,8 @@ for dir in "$@"; do
   [[ -f $dir/schedule.csv ]] && run "$dir/schedule_table.txt" python3 scripts/step_tables.py schedule "$dir/schedule.csv"
   [[ -f $dir/cold_numa.csv ]] && run "$dir/cold_numa_table.txt" python3 scripts/step_tables.py coldnuma "$dir/cold_numa.csv"
   [[ $dir == *07_machine* ]] && run "$dir/machine_table.txt" python3 scripts/step_tables.py machine "$dir"
+  [[ $dir == *14_numa_pages* ]] && run "$dir/numa_pages_table.txt" python3 scripts/numa_pages_table.py "$dir"
+  [[ -f $dir/arm_selection.csv ]] && run "$dir/arm_selection_table.txt" python3 scripts/arm_selection_table.py "$dir/arm_selection.csv"
+  [[ -f $dir/cold_followup.csv ]] && run "$dir/cold_followup_table.txt" python3 scripts/cold_followup_table.py "$dir/cold_followup.csv"
   echo "tables written for $dir"
 done

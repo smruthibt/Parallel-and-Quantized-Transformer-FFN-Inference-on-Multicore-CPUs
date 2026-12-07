@@ -52,7 +52,8 @@ The midterm source is kept verbatim in `midterm_ref/`.
 `opt_int8` kernels (`--kernel=`, `ffn_bench --list-kernels`): `neon_dot` (SDOT 4×4), `neon_i8mm`
 (SMMLA 4×8), `x86` (first x86 kernel, 2×4 dot-product layout), `x86_avx2` (4×16 broadcast),
 `x86_vnni256` (4×32, unsigned activations + compensation), `x86_vnni512` (4×64), `scalar`.
-Auto picks the best available (decisions.md D-46).
+Auto uses the measured kernel preference: SDOT on Apple M2 Pro (step 16, D-64),
+otherwise the ISA priority from D-46. Explicit `--kernel=` overrides it.
 
 Other tools: `ffn_accuracy` (INT8 error per layer and quantisation config, prefill/decode, W/X/H
 attribution), `ffn_peak` (measured compute peaks), `ffn_membw` (read bandwidth vs working set), `ffn_coldread` (cold read probe, step 15),
@@ -84,9 +85,37 @@ ARC runs write `results/<step>-<partition>/` (see ARC above).
 | 13_fair_baseline | FP32 on interleaved pages (fair baseline) and opt_int8 with the default vs the accurate quantisation recipe (rome, turin; `scripts/fair_compare.py`, fig6) |
 | 14_numa_pages | Page-level NUMA placement of the packed weights (`ffn_bench --page-report`): default, interleave, block, block_thp; short and long runs (rome, turin) |
 | 15_cold_roof | Cold M = 1 vs the DRAM roof: `ffn_coldread` (write-flush vs read-flush, fork/join, size sweep fit, thread counts) next to the real kernel cold (rome, turin) |
+| 16_arm_selection | Five paired processes per ARM kernel, alternating order, both model sizes and 1/8 threads; checks SDOT vs SMMLA before selecting the default |
+| 17_cold_followup | Real FFN write/read eviction, short/settled warm-up, stage timings and page reports across main/block/block_thp/interleaved placement |
+| 18_flush_placement | Isolate eviction-buffer placement from weight placement; original allocation, matching base-page mapping, and worker-local pages under both flush protocols |
 
 Tables for every step folder: `scripts/make_tables.sh results/<step>[-<partition>] ...`; roofline:
 `python3 scripts/roofline.py results/07_machine-<p> results/06_cold_cache-<p>/cold.csv`.
+
+Follow-up commands (run timing experiments without simultaneous builds or benchmarks):
+
+```sh
+bash scripts/steps/16_arm_selection.sh       # Mac with both ARM kernels and exported weights
+scripts/arc/submit.sh "rome turin" 00_build_and_tests 17_cold_followup
+scripts/arc/submit.sh "rome turin" 00_build_and_tests 18_flush_placement
+python3 scripts/test_bench_cli.py build/ffn_bench
+python3 scripts/test_followup_tables.py
+```
+
+Step 17 requires ARC measurements to address the multi-node placement questions; Mac runs only
+validate the experiment plumbing. `--flush-mode=read` controls repeated dirty-line traffic in the
+real FFN benchmark; the default remains `write`. On Linux, `--flush-place=local` uses a separate
+anonymous mapping with local first touch by each eviction worker, overriding the process-wide policy
+only for that buffer. `--flush-place=mapped` is the matching base-page allocation control, with serial
+first touch and the inherited process policy. The original allocation remains the default (`main`).
+New CSVs include `flush_mode` and `flush_place`; appending to an older schema is rejected to protect
+the recorded data. Use `cold_followup_table.py` for mixed flush modes,
+since older comparison scripts group cold runs without distinguishing the eviction protocol.
+
+The November 30 follow-ups are in `results/16_arm_selection-m2-validated/`,
+`results/17_cold_followup-{rome,turin}/` and `results/18_flush_placement-{rome,turin}/`.
+Step 18 identifies eviction-buffer placement as a major confound in the earlier Rome cold-cache
+comparison; see decisions D-65/D-66 before treating the historical cold times as an intrinsic kernel limit.
 
 ## Report
 

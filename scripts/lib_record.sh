@@ -25,13 +25,19 @@ step_init() {
     echo "uname:     $(uname -a)"
     echo "load:      $(uptime)"
     if [[ "$(uname -s)" == Darwin ]]; then
-      echo "cpu:       $(sysctl -n machdep.cpu.brand_string) ($(sysctl -n hw.perflevel0.physicalcpu 2>/dev/null)P + $(sysctl -n hw.perflevel1.physicalcpu 2>/dev/null)E cores)"
-      echo "memory:    $(( $(sysctl -n hw.memsize) / 1073741824 )) GiB"
+      echo "cpu:       $(sysctl -n machdep.cpu.brand_string 2>/dev/null || echo unavailable) ($(sysctl -n hw.perflevel0.physicalcpu 2>/dev/null || echo '?')P + $(sysctl -n hw.perflevel1.physicalcpu 2>/dev/null || echo '?')E cores)"
+      local memory_bytes
+      memory_bytes=$(sysctl -n hw.memsize 2>/dev/null || true)
+      if [[ $memory_bytes =~ ^[0-9]+$ ]]; then
+        echo "memory:    $((memory_bytes / 1073741824)) GiB"
+      else
+        echo "memory:    unavailable (sysctl denied)"
+      fi
     else
       echo "--- lscpu"
-      lscpu 2>/dev/null
+      lscpu 2>/dev/null || true
       echo "--- slurm"
-      env | grep -E '^SLURM_(JOB_ID|JOB_NAME|JOB_PARTITION|JOB_NODELIST|CPUS_ON_NODE)=' 2>/dev/null
+      env | grep -E '^SLURM_(JOB_ID|JOB_NAME|JOB_PARTITION|JOB_NODELIST|CPUS_ON_NODE)=' 2>/dev/null || true
       echo "modules:   ${LOADEDMODULES:-}"
       echo "--- cache topology (level type size: CPUs sharing one instance)"
       for c in /sys/devices/system/cpu/cpu*/cache/index[0-9]*; do
@@ -40,7 +46,7 @@ step_init() {
     fi
     echo "--- environment"
     echo "BUILD=${BUILD:-build}"
-    env | grep -E '^(OMP_|KMP_|OPENBLAS_|GOMP_)' | sort
+    env | grep -E '^(OMP_|KMP_|OPENBLAS_|GOMP_)' | sort || true
     echo "--- compiler"
     ${CXX:-c++} --version 2>&1 | head -2
     echo "--- source hashes (sha256)"
@@ -54,8 +60,8 @@ record() {
   local name="$1"
   shift
   { printf '$'; printf ' %q' "$@"; printf '\n'; } >> "$STEP_DIR/commands.txt"
-  "$@" > "$STEP_DIR/logs/$name.stdout.log" 2> "$STEP_DIR/logs/$name.stderr.log"
-  local rc=$?
+  local rc=0
+  "$@" > "$STEP_DIR/logs/$name.stdout.log" 2> "$STEP_DIR/logs/$name.stderr.log" || rc=$?
   printf '  -> exit %d  [logs/%s.*.log]\n' "$rc" "$name" >> "$STEP_DIR/commands.txt"
   echo "  $name: exit $rc"
   return $rc

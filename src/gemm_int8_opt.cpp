@@ -16,6 +16,7 @@
 //    row count 1..MR, so M = 1 does no work on padding rows.
 #include "gemm.h"
 #include "numa_report.h"
+#include "sysinfo.h"
 
 #include <map>
 #include <string>
@@ -417,6 +418,12 @@ bool kernel_available(Int8Kernel k) {
 
 Int8Kernel resolve_kernel(Int8Kernel k) {
   if (k != Int8Kernel::Auto) return k;
+#if defined(__APPLE__) && defined(__ARM_FEATURE_DOTPROD)
+  // Step 16: paired repeats favor SDOT on the measured M2 Pro. Do not
+  // extrapolate this tuning choice to unmeasured ARM cores (D-64).
+  static const bool prefer_sdot = cpu_model() == "Apple M2 Pro";
+  if (prefer_sdot) return Int8Kernel::NeonDot;
+#endif
   for (Int8Kernel c : {Int8Kernel::NeonI8mm, Int8Kernel::NeonDot, Int8Kernel::X86Vnni512, Int8Kernel::X86Vnni256,
                        Int8Kernel::X86Avx2})
     if (kernel_available(c)) return c;

@@ -37,7 +37,10 @@ for s in "$@"; do
     echo "no $BUILD/ffn_bench: run 00_build_and_tests first"; exit 1
   fi
   echo "=== $s  start $(date '+%F %T')"
-  bash "scripts/steps/$s.sh"
+  if ! bash "scripts/steps/$s.sh"; then
+    echo "step $s failed; stopping"
+    exit 1
+  fi
   echo "=== $s  end   $(date '+%F %T')"
   if [[ $s == 00_build_and_tests ]] && grep -q -- '-> exit [1-9]' "results/00_build_and_tests$STEP_SUFFIX/commands.txt"; then
     echo "a step 00 command failed (see results/00_build_and_tests$STEP_SUFFIX/commands.txt); stopping"
