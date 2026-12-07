@@ -42,6 +42,12 @@ Three regimes appear, and the hardware explains each:
    a run takes only 30-300 us, and fork/join, quantisation and the epilogue cost a visible fraction; turin's
    best ratios (up to 8.8x at M = 64) occur here.
 
+All cold numbers in this section use the benchmark's default eviction protocol (Section 2.4), for FP32 and
+INT8 alike. A later control (Section 4.4, steps 17-18) shows that the protocol itself changes INT8's cold
+decode time by up to 2.7x on rome and 1.75x on turin. FP32 was not re-measured under the controlled
+protocols, so the cold ratios above hold for the default protocol; how they change under another one was
+not measured.
+
 The sensitivity of these numbers to the FP32 baseline is itself a result. With the default first-touch page
 placement, rome's cold decode looked like 6.8x (medium), more than the byte ratio, because the FP32 kernels run twice
 as slowly when all weight pages sit on one NUMA node (Section 4.4); Figure 1 shows those earlier numbers and
@@ -67,8 +73,13 @@ the GEMM reaches 99 GOP/s, 97% of the single-core `vpmaddubsw` peak of 102 GOP/s
 is at the limit of the instruction set; the remaining INT8 advantage on this machine is data movement.
 
 **Apple M2 Pro (NEON).** SDOT and SMMLA both reach 216 GMAC/s per core, 4.3 times the FP32 FMA rate. On one
-core the SDOT 4x4 kernel is 1.2-1.3x faster than the SMMLA 4x8 kernel (79% of the SDOT peak), within noise
-at 8 threads [step 05, M2; development machine]. The portable scalar kernel is 3-10x slower than any SIMD
+core the SDOT 4x4 kernel is 1.2-1.3x faster than the SMMLA 4x8 kernel (79% of the SDOT peak) [step 05, M2;
+development machine]. Because the first comparison was within noise at 8 threads, it was repeated with five
+separate processes per kernel in alternating order, both model sizes, M = 1-256 and 80 timed repetitions
+(step 16): SDOT is faster in all 12 cells on one core (geometric mean of the per-cell median ratios 1.24x)
+and in 11 of 12 on eight threads (1.08x; the exception is the medium layer at M = 64, 0.82x). The `auto`
+kernel therefore selects SDOT on this machine (D-64); other ARM CPUs, which were not measured, keep the
+previous order. The portable scalar kernel is 3-10x slower than any SIMD
 kernel on the x86 machines (2-3x on the M2).
 
 ## 4.3 Which limit binds: the roofline
@@ -79,14 +90,19 @@ The figure uses the step 06 data (default page placement) [step 07].
 
 - **Turin, cold decode (M = 1):** memory-bound. The roof is 90 GOP/s for FP32 and 361 GOP/s for INT8, and the
   measured values are 83-102 (93-113%) and 319-321 GOP/s (88-89%): both run at the DRAM limit, and INT8's
-  four-times higher intensity is exactly its gain.
+  four-times higher intensity is exactly its gain. This holds for the default protocol, whose eviction
+  buffer is backed by huge pages (step 18); with a base-page eviction buffer the same INT8 call is 1.75x slower
+  (Section 4.4).
 - **Turin, M >= 64:** compute-bound; FP32 reaches 20-51% of the FMA-512 peak and INT8 30-49% of the VNNI-512
   peak for the whole FFN including GELU and requantisation (the INT8 GEMM alone reaches 61% of the
   single-core peak, Section 4.2).
 - **Rome, warm:** INT8 reaches 80-91% of the compute roof at M >= 64 against 42-46% for FP32 at M >= 128:
   the AVX2 kernel is at the instruction-set limit.
 - **Rome, cold, default placement:** far below the DRAM roof (M = 1: FP32 13-14%, INT8 21-24%). This is not
-  the DRAM; it is the placement and decomposition effect of Section 4.4.
+  the DRAM. Part of it is the placement and decomposition effect of Section 4.4, and much of the rest is the
+  cold-cache protocol: with the eviction buffer first-touched by the threads that later evict through it,
+  block placement and tiles, the INT8 call at M = 1 takes 0.150 ms instead of 0.41 ms, within 15% of a bare
+  cold read of the same 8.4 MB in the same thread layout (0.132 ms, step 15) [step 18].
 
 So INT8 relieves the DRAM bandwidth at decode (4x fewer bytes) and, where the hardware has a faster INT8
 multiply-add, the multiply throughput at prefill.
@@ -111,8 +127,10 @@ column block of the weights from DRAM; fine column tiles (`tiles`) read every we
   equal within 1-3%.
 - Placement alone is a smaller lever: interleaving the pages (`numactl`) helps 1.8x at M = 1; our block
   placement (each thread first-touches the weights it later reads, Section 3.6) gives 1.2-1.5x on its own
-  and does not match interleaving at M = 1. The page-level check below shows that this is not because
-  the weights are badly placed; the cause is still open [D-60, D-62].
+  and does not match interleaving at M = 1 under this protocol. The page-level check below shows that this
+  is not because the weights are badly placed, and the eviction-buffer control at the end of this section
+  shows that the ordering reverses once the eviction buffer is placed locally [D-60, D-62, D-66].
+
 Where the pages really are (step 14, `move_pages(2)` query, medium layer 12, 16 threads, three processes per
 cell; Table 4.3). The share is the fraction of the packed-weight pages on the NUMA node of the thread that
 reads their column block at M = 1.
@@ -128,21 +146,68 @@ reads their column block at M = 1.
 placement is 100% local.
 
 - Block placement does what it is meant to do, so the gap to interleaving at M = 1 (1.2x against 1.8x) is not
-  a placement failure of the weights. One untested candidate remains: the small arrays (scales, bias,
-  activations) stay on node 0 with block placement and are spread with interleaving.
+  a placement failure of the weights; Table 4.4 below shows where it comes from.
 - Default first touch is partly repaired by automatic balancing (it is on on rome, off on turin) in runs of
   seconds but not in the short timed runs, which is one source of the run-to-run drift of the default
   numbers above.
 - The warm advantage of block placement on turin (13.7-13.9 us against 14.3-16.3 us for the default at M = 1)
-  cannot come from page placement, since every placement is 100% local there, and it disappears in longer runs;
-  we suspect cache state left by the thread that wrote each block (untested). These step 14 timings are warm
-  (the 4 MB weights fit in cache) and say nothing about DRAM behaviour.
+  cannot come from page placement, since every placement is 100% local there, and it disappears in longer runs.
+  It did not reproduce in step 17 either (three processes per placement): 13.84 us for both block and default
+  placement after 3 warm-up calls, and all placements within 10% (13.6-15.0 us) after 1000. It is not a robust
+  effect, and its source was not isolated [D-65]. These timings are warm (the 4 MB weights fit in cache) and
+  say nothing about DRAM behaviour.
 
 - Turin, one NUMA node, is the control: interleaving and block placement change nothing beyond noise, while
   tiles still help at M = 8 (0.116 to 0.064 ms), the same duplicate-read effect.
 - The FP32 variants are hurt more by first-touch placement than INT8 is (INT8's 8.4 MB stays in the L3
   slices): interleaving makes 16-thread `parallel_fp32` twice as fast at M = 1 [step 08], which is why
   Section 4.1 gives FP32 interleaved pages.
+
+**The cold-cache protocol.** Before every cold call the benchmark writes one byte per cache line of a 256 MB
+buffer. That buffer is allocated once and zeroed by the main thread, so its pages follow the process's
+policy: on node 0 by first touch (later partly spread by automatic balancing), or interleaved under
+`numactl --interleave`, the same command that interleaves the weights. Comparing block and interleaved
+weights therefore also compared two placements of the eviction buffer. Steps 17 and 18 separate the two:
+`--flush-mode=read` evicts by reading (no dirty lines), and `--flush-place` allocates the eviction buffer as
+before (`main`), as a fresh base-page mapping touched serially under the inherited policy (`mapped`, the
+allocation control), or as the same mapping with each evicting thread first-touching its own slice
+(`local`). Nothing else changes: the GEMMs, packed weights, small arrays and thread binding are the same
+(D-65, D-66).
+
+| rome, cold, M = 1 (ms) | eviction buffer `main` | `mapped` | `local` |
+|---|---|---|---|
+| block weights, write eviction | 0.406 | 0.399 | 0.150 |
+| interleaved weights, write eviction | 0.259 | 0.213 | 0.212 |
+| block weights, read eviction | 0.181 | 0.179 | 0.102 |
+| interleaved weights, read eviction | 0.145 | 0.140 | 0.142 |
+
+*Table 4.4: cold `opt_int8` on rome by eviction protocol and eviction-buffer placement; GPT-2 medium layer 12,
+16 threads, tiles, 1000 warm-up calls, 100 repetitions, median of three processes; warm: 0.032-0.033 ms*
+[step 18, one job].
+
+- **The eviction buffer's placement is a large part of the cold time.** With block-placed weights a
+  worker-local buffer makes the call 2.7x faster than the matched base-page control under write eviction
+  (0.150 against 0.399 ms) and 1.7x faster under read eviction.
+- **It reverses the placement ranking.** With the original buffer, interleaved weights beat block weights
+  (0.259 against 0.406 ms); with a worker-local buffer block weights win (0.150 against 0.212 ms with write
+  eviction, 0.102 against 0.142 ms with read eviction). The block-versus-interleave gap of step 12 was a
+  property of the eviction protocol, not of where the weights are.
+- **Page size does not explain it on rome:** the original buffer is backed by huge pages and the controls by
+  base pages, yet with block weights `main` and `mapped` give the same times (0.406 and 0.399 ms; 0.181 and
+  0.179 ms with read eviction).
+- **Dirty lines matter as well:** write eviction is 1.4-2.2x slower than read eviction with the same buffer
+  (2.0-2.5x in step 17), far more than the 0.04 ms of write-back estimated from the bare read of step 15.
+- **With the eviction buffer local, the cold kernel is close to a bare read of its weights:** 0.150 against
+  0.132 ms with write eviction and 0.102 against 0.094 ms with read eviction. The second number of each pair
+  is step 15's bare-read probe, whose eviction buffer is also first-touched by all cores (a different program
+  and job). The large cold gap to the DRAM roof on rome was mostly the protocol, not the kernel.
+- **Turin (one node) is again the control, with a twist.** `mapped` and `local` agree (0.094 and 0.095 ms,
+  block weights, write eviction), as they should on one node, but the original buffer gives 0.054 ms. Its
+  mapping had huge pages and the controls did not, so on turin the buffer's page size, not NUMA, changes the
+  cold time by 1.75x. The mechanism (for instance TLB state after the flush) was not measured.
+- These controls ran in one job per machine without hardware counters, and FP32 was not re-measured under
+  them. The cold numbers elsewhere in Section 4 and in Figures 1, 2, 5 and 6 are kept as measured, under the
+  default protocol for both sides.
 
 ## 4.5 Ablations
 
@@ -177,7 +242,7 @@ FP32) is the cost that matters for use:
 | per-channel, symmetric per-token | +0.36% | +0.07% |
 | per-channel, asymmetric per-token (accurate recipe) | +0.12% | +0.08% |
 
-*Table 4.3: perplexity increase over FP32* [step 11] [check].
+*Table 4.5: perplexity increase over FP32* [step 11] [check].
 With per-channel weights and per-token scales an INT8 FFN costs almost nothing, and the larger model is
 1.5-5 times less sensitive in every configuration. Decode is per-token by construction, so decode runs in the
 good case. The accurate recipe has no speed price: its time relative to the default recipe has a median of

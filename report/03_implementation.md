@@ -178,14 +178,18 @@ The tests (`ffn_test`) are exact where the arithmetic is exact (D-24):
 - the FFNs agree with a PyTorch reference on real GPT-2 layer data (FP32 within 6e-7 relative L2; INT8
   within the quantisation error of the chosen recipe).
 
-On the ARC machines the tests pass with no compiler warnings: 4058 checks on the VNNI machine, 2834 on the
-AVX2-only build [check against `results/00_build_and_tests-*`]. To test both x86 dot-product paths on one
-machine, the VNNI machine is also built and tested with VNNI disabled (D-37).
+On the ARC machines the final code passes with no compiler warnings: 4366 checks on the VNNI machine and
+3022 on the AVX2 machine [`results/00_build_and_tests-flush-placement-*`]. To test both x86 dot-product paths
+on one machine, the VNNI machine is also built and tested with VNNI disabled (D-37; 3022 checks). Two script
+checks cover the benchmark's measurement options: `scripts/test_bench_cli.py` runs both eviction modes (and,
+on Linux, both controlled eviction buffers), checks that they leave the numerical results unchanged and that
+a CSV with an older column set is never appended to; `scripts/test_followup_tables.py` checks that the
+follow-up tables refuse missing or duplicate measurements and never pool different protocols.
 
 ## 3.9 Known limitations of the implementation
 
-- The `auto` kernel on Apple silicon picks SMMLA, but SDOT measured 1.2 to 1.3 times faster on one core
-  (D-12, step 05 on the M2); not yet re-checked on a quiet machine.
+- The `auto` kernel picks SDOT on the M2 Pro, where a paired re-check measured it faster (D-64, step 16).
+  Other ARM CPUs keep the ISA order (SMMLA first), which was not measured on them.
 - Packed weights are the only NUMA-aware part: the FP32 and basic-INT8 weights stay `[K, N]`, where a thread's
   column block is smaller than a page, so they rely on `numactl --interleave` (D-60).
 - Attention, layer norms and the LM head stay FP32; only the FFN is quantised.

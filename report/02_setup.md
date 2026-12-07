@@ -71,8 +71,12 @@ M = 1, 8, 32, 64, 128 and 256 (decode to prefill), with 1 to 16 threads.
 - **Warm and cold.** "Warm" repeats the call back to back, so the weights are cache-resident if they fit.
   "Cold" touches a 256 MB buffer on every core before each repetition (larger than the last-level cache of
   every machine), so the weights must come from DRAM, as for a model whose layers stream through once per
-  token (D-52). The flush also evicts the activations and leaves dirty lines whose write-back overlaps the
-  timed call, which is a caveat of the method.
+  token (D-52). The flush also evicts the activations. This default protocol writes one byte per cache line,
+  so it leaves dirty lines whose write-back overlaps the timed call, and its buffer is zeroed by the main
+  thread, so its pages follow the process's placement policy. Both details turned out to matter
+  (Section 4.4): `--flush-mode=read` (evict by reading) and `--flush-place=mapped|local` (a base-page
+  eviction buffer, touched serially or by each evicting thread) control them (D-65, D-66). Unless stated
+  otherwise, cold numbers use the default protocol, for FP32 and INT8 alike.
 - **Best configuration.** The speedups of Section 4 compare the fastest configuration of each side (any
   thread count, decomposition and tile size), so that neither side is held back by its tuning. For FP32 this
   includes the midterm kernel at several tile sizes, OpenBLAS, and, on the NUMA machine, interleaved pages

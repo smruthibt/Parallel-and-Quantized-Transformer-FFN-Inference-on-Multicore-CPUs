@@ -21,41 +21,46 @@
   conclusions. A repeat of step 13 (rome on the same node, turin on a different one) reproduced the 24 headline speedups of
   each machine to a median of 3.1% (rome) and 1.7% (turin), with a few points moving 13-32% (rome's medium
   cold decode, turin's warm M = 8); a second rome node was not measured.
-- **The cold-cache protocol** touches 256 MB before each call. It also evicts the activations and leaves
-  dirty lines whose write-back overlaps the timed call; it approximates a model whose layers stream through
-  once per token and is not a full-model measurement.
+- **The cold-cache protocol** touches 256 MB before each call. It also evicts the activations; it
+  approximates a model whose layers stream through once per token and is not a full-model measurement. How
+  it evicts matters (Section 4.4): dirty lines, the eviction buffer's NUMA placement and its page size change
+  cold times by up to 2.7x (rome) and 1.75x (turin). The cold INT8:FP32 ratios of Section 4.1 are for the
+  default protocol applied to both sides; FP32 was not re-measured under the controlled protocols, and the
+  controls ran in one job per machine without hardware counters.
 - **Microbenchmark peaks are upper bounds** (no loads, no epilogue), and the 1 GB read test is a lower bound
   of what the memory system delivers, so the DRAM roof is good to about 15%.
 - **The Apple machine is a development machine**: no thread pinning and background load. Its kernel
-  comparison (SDOT vs SMMLA) is within the machine's noise at 8 threads, and its steps 02-04 predate the final
-  code; ARC numbers are the reference.
+  comparison was therefore repeated with five alternating processes per cell (step 16): SDOT wins every cell
+  on one core and 11 of 12 on eight threads, where the ratios are less stable. Its steps 02-04 predate the
+  final code; ARC numbers are the reference.
 - **Accuracy by emulation.** Perplexity is computed with a PyTorch emulation of the INT8 pipeline that was
   checked against the C++ outputs (agreement to 1e-7 in 42 of 48 cases, 2.4e-4 in the rest, step 11); the
   windows are non-overlapping, so absolute perplexities are higher than with a sliding window, but the FP32
   versus INT8 comparison is like for like.
 
-## 6.3 Results we could not explain
+## 6.3 Results explained late, and what is still open
 
-- Block placement of the packed weights trails `numactl --interleave` at M = 1 (1.2x against 1.8x over the
-  default) although the decomposition matches there. A page-level check (`move_pages`, step 14) shows that block
-  placement puts 100% of the weight pages on the node of the thread that reads them and that automatic NUMA
-  balancing does not move them, so the gap is not a placement failure of the weights. The huge-page request
-  works (NOHUGEPAGE returns 0, no huge pages), and allowing huge pages places worse (57-75% local) without a large
-  timing change. The remaining candidate, untested, is that the small per-column and activation arrays stay on
-  node 0 under block placement but are spread under interleave.
-- Block placement is up to 6-17% faster with warm caches on the one-node machine, where all placements are 100%
-  local (step 14), so page placement is not the cause; the advantage disappears in runs of several seconds. We
-  suspect cache state left by the thread that wrote each block (untested).
-- Cold decode on the multi-node machine reaches only about 28% of the DRAM roof, even with good placement and
-  decomposition. A probe that reads the same 8.4 MB once after a flush (`ffn_coldread`, step 15) reaches 64%
-  of the roof with the benchmark's write flush and about 90% with a read-only flush, and fork/join costs
-  under 0.006 ms; so DRAM and start-up cost are not the limit, and the kernel's cold M = 1 call is about
-  2.3x slower than a bare read of its weights (1.4x on turin). The flush by writing also adds 0.04 ms of
-  write-back (rome) to every cold time. Not explained: why the kernel is faster with interleaved pages although
-  the bare read is faster with local ones. Untested candidates: TLB misses after the flush and the two
-  dependent parallel regions (W1, W2) each starting on cold data.
-- On the Apple machine `auto` selects SMMLA although SDOT measured 1.2-1.3x faster on one core; a re-check on
-  a quiet machine is pending.
+Three results looked unexplained until the follow-up steps 16-18:
+
+- *Block placement trailing interleave at cold M = 1, and cold decode at about 28% of the DRAM roof on rome.*
+  Both came mostly from the cold-cache protocol. The eviction buffer was zeroed by the main thread and
+  inherited the process's page policy, so changing the weights' placement with `numactl` also changed the
+  eviction buffer's. With a worker-local eviction buffer, block placement is the fastest and the cold call
+  is within 15% of a bare cold read of its weights (Section 4.4; step 18, D-66). The page-level check of
+  step 14 had already shown that the weights themselves were placed correctly, and the bare-read probe of
+  step 15 that DRAM and fork/join were not the limit.
+- *The warm advantage of block placement on turin* (6-17% in step 14) did not reproduce in step 17: all
+  placements are within 10% (D-65).
+- *SDOT against SMMLA on the M2* was confirmed by a paired re-check, and `auto` now selects SDOT there
+  (step 16, D-64).
+
+Still open:
+
+- Why the eviction buffer's placement (rome) and page size (turin) have such large effects. Remote
+  write-backs of dirty lines and TLB state after the flush are plausible mechanisms, but no hardware
+  counters were collected, so neither is claimed.
+- How the cold INT8:FP32 ratios change under the controlled protocol (FP32 was not re-measured).
+- The source of the transient warm differences between placements on turin.
 
 ## 6.4 Future work
 
@@ -69,5 +74,7 @@
    page), replacing `numactl --interleave`.
 4. **Other ISAs and sizes**: ARM server cores with SMMLA, AMX on recent Intel parts, larger models whose
    weights never fit in cache.
-5. **Understanding the placement residual** with page-level inspection (`numa_maps`) and a placement of the
-   activations as well.
+5. **Cold baselines under the controlled protocol, with hardware counters**: re-measure the FP32 variants
+   with read eviction and a worker-local, base-page eviction buffer, so that the cold INT8:FP32 ratios are
+   known under it, and collect TLB and remote-memory counters to attribute the eviction effects of
+   Section 4.4.

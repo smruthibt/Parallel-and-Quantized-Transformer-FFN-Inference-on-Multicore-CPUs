@@ -11,7 +11,7 @@ kernel, data layout and parallel decomposition change to exploit it, and what do
 
 | Regime | Limit that binds | What INT8 changes | Measured gain over the best FP32 |
 |---|---|---|---|
-| Decode, cold weights (M = 1) | DRAM bandwidth | 4x fewer weight bytes | **4x, the byte ratio, on both machines and both sizes:** rome 4.1x (medium) / 4.4x (small), turin 3.6x / 3.4x, against a fair FP32 baseline (interleaved pages); at the DRAM roof on turin (88-89% of it) [13, fig6, 07-turin]. With the default first-touch placement rome showed 6.8x, which was the handicapped FP32 (fig1) |
+| Decode, cold weights (M = 1) | DRAM bandwidth | 4x fewer weight bytes | **4x, the byte ratio, on both machines and both sizes:** rome 4.1x (medium) / 4.4x (small), turin 3.6x / 3.4x, against a fair FP32 baseline (interleaved pages); at the DRAM roof on turin (88-89% of it) [13, fig6, 07-turin]. All under the default cold protocol for both sides; the protocol changes INT8 cold times by up to 2.7x (rome) / 1.75x (turin), FP32 not re-measured under the controls [17, 18; D-65, D-66]. With the default first-touch placement rome showed 6.8x, which was the handicapped FP32 (fig1) |
 | Decode, warm weights | cache bandwidth / latency | 4x fewer bytes stay in L3 | medium: turin 6.7x, rome 7.3x; small: turin 3.7x, rome 1.9x (the 4.7 MB / 18.9 MB weights both fit on chip on rome, so the byte ratio does not bind) [13, fig6] |
 | Small batch (M = 8-32) | still memory-bound by the roof, but per-call overhead dominates (18-55% of roof) | fewer bytes + fused epilogue | medium, fair baseline: cold rome 2.7-4.2x, turin 6.0-6.8x; warm rome 3.7-4.4x, turin 5.1-7.3x [13] |
 | Prefill (M >= 64) | arithmetic throughput | only if the ISA INT8 multiply-add beats FP32 FMA | M = 256: turin (VNNI-512, 3.6x the FMA peak) 3.4-4.3x (medium) and 3.4-3.7x (small), up to 8.8x at M = 64; rome (AVX2, 1.0x the FMA peak) 1.7-1.9x (medium), 1.8x (small), from bytes and register blocking only [13, 07] |
@@ -29,7 +29,9 @@ Take-aways, in the order the report should make them:
 3. **Decomposition and placement matter as much as the arithmetic when weights are cold.** On rome the
    default (rows-first) split makes 2 to 8 threads read each column block; fine column tiles read each
    weight once and are 2.8x (M = 8) to 3.7x (M = 32) faster cold; interleave or first-touch placement adds
-   a further 5-35% [fig2, 12-rome]. Block placement alone (`--place=block`) gives only 1.2-1.3x (D-60).
+   a further 5-35% [fig2, 12-rome]. Block placement alone (`--place=block`) gives only 1.2-1.3x (D-60) under
+   the default cold protocol; with a worker-local eviction buffer block placement beats interleave
+   (0.150 vs 0.212 ms at M = 1) [18-rome, D-66].
 4. **Accuracy depends on the quantisation recipe far more than on INT8 itself.** Per-channel weights plus
    per-token asymmetric activations cost +0.12% (small) / +0.08% (medium) perplexity; the configuration the
    speed benchmarks use costs +31.6% / +6.5%; per-tensor weights are worst (+67% / +14%) [11, fig3].
@@ -39,6 +41,10 @@ Take-aways, in the order the report should make them:
    numbers in fig6 and the table above use the recipe with +0.12% (small) / +0.08% (medium) perplexity, so
    speed and quality refer to the same configuration. The benchmark default (D-09) is only slower to
    argue for, never faster.
+6. **The cold-cache protocol is itself a variable.** Write vs read eviction and the eviction buffer's
+   placement and page size change cold decode by up to 2.7x on rome and 1.75x on turin and reversed the
+   block-vs-interleave ranking; with a local eviction buffer the cold kernel is within 15% of a bare read of
+   its weights [15, 17, 18; D-63, D-65, D-66].
 
 ## 2. Proposed structure
 
@@ -51,9 +57,9 @@ numbers (the decisions log cites proposal sections 3, 4.1, 4.2, 4.4). I did not 
 | 2 | Setup | Machines (rome, turin, M2 Pro), GPT-2 small layer 6 (768x3072) and medium layer 12 (1024x4096), variants, methodology: medians of 20 reps, one variant per process, warm and cold (256 MB flush), 16 threads pinned, exclusive nodes | D-21, D-26, D-28, D-35, D-52; table of ceilings from 07 |
 | 3 | Implementation | Quantisation scheme (D-07..D-10); packed layouts (D-11); micro-kernels (D-12..D-14, D-46); fused epilogue and vectorised GELU (D-15, D-45); decomposition (D-27); FP32 baselines, tuned fairly (D-23, D-33, D-51) | `flow.md` call tree |
 | 4.1 | Speedup by token count | INT8 vs a fair best FP32 (interleaved pages), accurate recipe, warm and cold, both machines and both sizes; fig1 = the default-placement runs of steps 04/06, both sizes, kept to show how much the FP32 handicap mattered | **fig6** (headline), fig1, 04, 06, 13 |
-| 4.2 | Kernels | What each redesign step buys; ISA limits | **fig4**, 05 |
+| 4.2 | Kernels | What each redesign step buys; ISA limits; paired SDOT vs SMMLA re-check | **fig4**, 05, 16 |
 | 4.3 | Roofline | Which limit binds at each M; how close each side gets | **fig5**, 07 |
-| 4.4 | Cold weights, decomposition and NUMA | The auto-vs-tiles result; interleave; `place_block`; run-to-run drift | **fig2**, 06, 08, 12 |
+| 4.4 | Cold weights, decomposition and NUMA | The auto-vs-tiles result; interleave; `place_block`; page-level placement; the cold-cache protocol (Table 4.4); run-to-run drift | **fig2**, 06, 08, 12, 14, 17, 18 |
 | 4.5 | Ablations | Fused vs separate epilogue (1.1-1.2x at M = 1-8, neutral at M >= 64); static vs dynamic schedule (dynamic slower in nearly every case); naive i-k-j INT8 is slower than FP32 on Zen 2 for M >= 8 | 09, 02 |
 | 4.6 | Accuracy | FFN error by layer and config, attribution W / X / H, perplexity | **fig3**, 10, 11 |
 | 5 | Discussion | The table in section 1; what a deployment should do per regime | section 1 |
@@ -70,7 +76,9 @@ numbers (the decisions log cites proposal sections 3, 4.1, 4.2, 4.4). I did not 
 | Zen 5 VNNI-512 3.6x the FMA-512 peak | 07-turin: 3.8x per core, 3.6x on 16 cores | clock drop explains the gap |
 | Best FP32 is a fair opponent | 03, 04: midterm kernel tiles 32-64 (its Rome tile 256 is the worst), OpenBLAS at large M | D-33, D-51; use best_vs_best.txt |
 | Tiles beat auto cold on rome | 12-rome (3 processes per label): M = 8 2.8x, M = 32 3.7x | single node, single job; treat as +-30% across jobs |
-| Placement helps only with a good decomposition | 12-rome, D-60 | huge-page hypothesis tested and not supported |
+| Placement helps only with a good decomposition | 12-rome, D-60 | huge-page hypothesis tested and not supported; block vs interleave ordering depends on the eviction buffer (18) |
+| The cold protocol changes cold times and placement rankings | 17, 18; D-65, D-66 | one job per machine, no hardware counters, FP32 not re-measured; turin effect is page size, not NUMA |
+| auto = SDOT on the M2 Pro | 16-m2-validated; D-64 | 12/12 cells at T = 1, 11/12 at T = 8; unpinned laptop |
 | Default quantisation is lossy | 10, 11 | D-09 flagged this in advance |
 
 ## 4. Limitations to state, and open items
@@ -92,9 +100,14 @@ Open items (not done):
 
 | Item | Why it matters | Needs |
 |---|---|---|
-| SDOT 4x4 is 1.2-1.3x faster than SMMLA 4x8 on one M2 core but `auto` picks SMMLA | possible free win on ARM; step 05-m2 follow-up | quiet Mac; if it holds, make `neon_dot` the auto kernel |
-| Partly explained (D-62): block pages are 100% local and stable, so the M = 1 gap to interleave is not weight placement; warm advantage on turin is not placement and fades in long runs | page-level check done | untested: small arrays on node 0; cache state of the writing thread |
-| Cold rome M = 1 reaches only ~28% of the DRAM roof (D-63: a bare cold read of the same bytes reaches 64-90%, so it is the kernel's cold execution, not DRAM; write-back of the flush costs 0.04 ms) | 15-rome, 15-turin | why interleave beats block for the kernel but not for the bare read; TLB; the two dependent regions |
+| Cold FP32 not re-measured under the controlled protocol (read eviction, local base-page eviction buffer) | the cold INT8:FP32 ratios are known only for the default protocol | one ARC job per machine with steps 17/18's options on the FP32 variants |
+| Mechanism of the eviction effects (rome: buffer placement; turin: buffer page size) | stated as measured, not explained | hardware counters (TLB, remote memory) |
+| Source of transient warm differences between placements on turin | short runs only; not reproduced in step 17 | low priority |
+
+Resolved since the first draft: SDOT vs SMMLA on the M2 (step 16, D-64: `auto` now picks SDOT); the block vs
+interleave gap and the ~28%-of-roof cold decode on rome (step 18, D-66: eviction-buffer placement); the turin
+warm block advantage (step 17, D-65: not robust).
+
 | Attention | stretch goal in D-01, not started | only if time allows |
 
 ## 5. Writing order I would use

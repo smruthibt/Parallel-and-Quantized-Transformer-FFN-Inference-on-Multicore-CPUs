@@ -15,7 +15,10 @@ multiply-adds run at the same rate. Reaching these numbers required redesigning 
 layout, unsigned activations with compensation, 512-bit registers, one instance per row count: up to 3.2 times
 over a first kernel), splitting columns instead of rows so that each weight is read once (2.8-3.9 times when
 the weights are cold), and a fair, NUMA-aware FP32 baseline, which cut the apparent cold-decode gain on one
-machine from 6.8 to 3.4-4.1 times. The quantisation recipe decides quality, not speed: per-channel weights with
+machine from 6.8 to 3.4-4.1 times. A control on the cold-cache protocol itself showed that where the
+eviction buffer's pages live changes cold decode times by up to 2.7 times and reverses the ranking of two
+weight placements, so cold numbers must name their protocol; the cold ratios above use one protocol for both
+sides. The quantisation recipe decides quality, not speed: per-channel weights with
 asymmetric per-token activations cost +0.1% WikiText-2 perplexity at no speed penalty, while the common
 per-tensor activation scale costs +6.5% (GPT-2 medium) to +31.6% (GPT-2 small).
 
@@ -52,8 +55,9 @@ decomposition, the roofline analysis, and the accuracy evaluation.
    relieves DRAM bandwidth at decode and multiply throughput at prefill only where the ISA provides it
    (Sections 2.2, 4.3).
 4. Evidence that the parallel decomposition matters as much as the arithmetic when weights are cold on a
-   machine with several NUMA nodes, and that an unfair FP32 baseline can overstate the INT8 gain by two thirds or more
-   (Sections 4.1, 4.4).
+   machine with several NUMA nodes, that an unfair FP32 baseline can overstate the INT8 gain by two thirds or more,
+   and that the eviction protocol of a cold-cache benchmark can change cold times by up to 2.7 times and reverse
+   a placement ranking (Sections 4.1, 4.4).
 5. A quantisation-quality evaluation at the level of FFN error and WikiText-2 perplexity, showing that the
    recipe decides quality and costs nothing in speed (Section 4.6).
 

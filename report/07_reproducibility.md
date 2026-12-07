@@ -27,8 +27,10 @@ aside rather than deleting it.
 ## 7.3 Build, test, run
 
 ```sh
-make                  # build/ffn_bench, ffn_test, ffn_accuracy, ffn_peak, ffn_membw, stream
-make test             # 4058 checks on the VNNI machine, 2834 on the AVX2 build [check]
+make                  # build/ffn_bench, ffn_test, ffn_accuracy, ffn_peak, ffn_membw, ffn_coldread, stream
+make test             # 4366 checks on the VNNI machine, 3022 on the AVX2 machine
+python3 scripts/test_bench_cli.py build/ffn_bench   # eviction options, CSV schema protection
+python3 scripts/test_followup_tables.py             # follow-up tables refuse missing/duplicate data
 ./build/ffn_bench --weights=data/gpt2-medium/layer12.ffnw --tokens=1,8,256 --threads=16 --stages
 ```
 
@@ -54,6 +56,11 @@ environment (`torch 2.15`, `transformers 5.23`); the SHA-256 of every exported f
 | 11 | WikiText-2 perplexity | 4.6 |
 | 12 | cold cache x page placement x decomposition | 4.4 |
 | 13 | fair FP32 baseline and the accurate recipe | 4.1, 4.6 |
+| 14 | page-level NUMA placement of the packed weights (`--page-report`) | 4.4 |
+| 15 | bare cold read of the weights' size against the kernel (`ffn_coldread`) | 4.3, 4.4 |
+| 16 | paired re-check of SDOT against SMMLA on the M2 | 4.2 |
+| 17 | write against read eviction, short against settled warm-up | 4.4 |
+| 18 | eviction-buffer placement separated from weight placement | 4.3, 4.4, 6.3 |
 
 On the cluster, one command submits a step to both machines and a table script regenerates its tables:
 
